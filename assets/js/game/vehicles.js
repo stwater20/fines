@@ -1,13 +1,58 @@
-// Stylised car & pedestrian models
+// Stylised vehicles, pedestrians and labels
 import * as THREE from 'three';
 import { toon, box, outline, outlineBox, canvasTex, FONT } from './toon.js';
 
 const wheelGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.38, 14);
 wheelGeo.rotateZ(Math.PI / 2);
+const capGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.4, 10).rotateZ(Math.PI / 2);
 const glass = () => toon(0x3d5a8c);
+const HEAD = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.1, 1.7) });
+const TAIL = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 0.15, 0.2) });
+const IND_OFF = new THREE.MeshBasicMaterial({ color: 0x8a6a2a });
+const IND_ON = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.8, 0.2) });
 
-/** Car facing local +z. Returns group with .userData.{lights, wheels} */
-export function makeCar(color = 0xff8fa8, { police = false, player = false } = {}) {
+function textTex(text, bg, fg, w = 256, h = 64, size = 40) {
+  return canvasTex(w, h, (c) => {
+    c.fillStyle = bg; c.fillRect(0, 0, w, h);
+    c.fillStyle = fg; c.font = `900 ${size}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w / 2, h / 2 + 2);
+  });
+}
+function sidePanels(g, tex, width, len, y, z = 0, h = 0.6) {
+  for (const s of [-1, 1]) {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(len, h), new THREE.MeshBasicMaterial({ map: tex }));
+    p.position.set(s * (width / 2 + 0.012), y, z); p.rotation.y = s * Math.PI / 2; g.add(p);
+  }
+}
+
+/** headlights, tail lights, indicators and wheels. Vehicle faces local +z. */
+function addRunningGear(g, { w = 2.1, front = 2.16, back = -2.16, y = 0.85, wheelZ = [1.4, -1.35], wheelX = 1.02, wheelR = 1 } = {}) {
+  for (const s of [-1, 1]) {
+    const h = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.06), HEAD); h.position.set(s * (w / 2 - 0.37), y, front); g.add(h);
+    const t = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.06), TAIL); t.position.set(s * (w / 2 - 0.37), y, back); g.add(t);
+  }
+  const indicators = { left: [], right: [] };
+  for (const s of [-1, 1]) for (const z of [front + 0.01, back - 0.01]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.06), IND_OFF);
+    m.position.set(s * (w / 2 - 0.07), y - 0.23, z); g.add(m);
+    indicators[s > 0 ? 'left' : 'right'].push(m); // local +x is the driver's left
+  }
+  const wheels = [];
+  const wmat = toon(0x2b2b38);
+  for (const z of wheelZ) for (const s of [-1, 1]) {
+    const wh = new THREE.Mesh(wheelGeo, wmat); wh.position.set(s * wheelX, 0.44, z); wh.scale.setScalar(wheelR); outline(wh, 1.08); g.add(wh); wheels.push(wh);
+    const cap = new THREE.Mesh(capGeo, toon(0xe8e8f0)); cap.position.copy(wh.position); g.add(cap);
+  }
+  g.userData.indicators = indicators;
+  g.userData.wheels = wheels;
+}
+
+function finish(g) {
+  g.traverse(o => { if (o.isMesh && o.material && o.material.side === THREE.FrontSide && !o.material.isMeshBasicMaterial) o.castShadow = true; });
+  return g;
+}
+
+/** Sedan facing +z */
+export function makeCar(color = 0xff8fb1, { police = false, player = false, roofColor } = {}) {
   const g = new THREE.Group();
   const body = box(2.1, 0.75, 4.3, police ? 0xf6f8ff : color, { t: 0.07 });
   body.position.y = 0.72; g.add(body);
@@ -15,77 +60,192 @@ export function makeCar(color = 0xff8fa8, { police = false, player = false } = {
   skirt.position.y = 0.42; g.add(skirt);
   const cabin = box(1.78, 0.72, 2.3, glass(), { t: 0.06 });
   cabin.position.set(0, 1.44, -0.25); g.add(cabin);
-  const roof = box(1.84, 0.14, 2.1, police ? 0xf6f8ff : (player ? 0xffe3ec : color), { t: 0.05 });
+  const roof = box(1.84, 0.14, 2.1, roofColor ?? (police ? 0xf6f8ff : (player ? 0xffe3ec : color)), { t: 0.05 });
   roof.position.set(0, 1.86, -0.3); g.add(roof);
   if (police) {
     const stripe = box(2.16, 0.22, 3.6, 0x2a5bd7, { outline: false }); stripe.position.set(0, 0.85, 0); g.add(stripe);
-    const tex = canvasTex(256, 64, (c) => { c.fillStyle = '#2a5bd7'; c.fillRect(0, 0, 256, 64); c.fillStyle = '#fff'; c.font = `900 40px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('警察 POLICE', 128, 34); });
-    for (const s of [-1, 1]) {
-      const p = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.62), new THREE.MeshBasicMaterial({ map: tex }));
-      p.position.set(s * 1.081, 0.9, 0.2); p.rotation.y = s * Math.PI / 2; g.add(p);
-    }
-    const bar = box(1.4, 0.22, 0.42, 0x333849, { t: 0.04 }); bar.position.set(0, 2.03, -0.3); g.add(bar);
-    const red = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.24, 0.44), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.3, 0.4) }));
-    const blue = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.24, 0.44), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.8, 4.5) }));
-    red.position.set(-0.36, 2.06, -0.3); blue.position.set(0.36, 2.06, -0.3);
-    g.add(red, blue);
-    g.userData.beacon = { red, blue };
+    sidePanels(g, textTex('警察 POLICE', '#2a5bd7', '#fff'), 2.16, 2.6, 0.9, 0.2, 0.62);
+    addBeacon(g, 2.03, -0.3, [4, 0.3, 0.4], [0.3, 0.8, 4.5]);
   }
-  // lights
-  const head = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.1, 1.7) });
-  const tail = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 0.15, 0.2) });
-  for (const s of [-1, 1]) {
-    const h = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.06), head); h.position.set(s * 0.68, 0.85, 2.16); g.add(h);
-    const t = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.06), tail); t.position.set(s * 0.68, 0.85, -2.16); g.add(t);
-  }
-  // indicators
-  const indOff = new THREE.MeshBasicMaterial({ color: 0x8a6a2a });
-  const indicators = { left: [], right: [] };
-  for (const s of [-1, 1]) for (const z of [2.17, -2.17]) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.06), indOff);
-    m.position.set(s * 0.98, 0.62, z); g.add(m);
-    indicators[s > 0 ? 'left' : 'right'].push(m); // car faces +z: local +x is the driver's left
-  }
-  g.userData.indicators = indicators;
-  g.userData.indOff = indOff;
-  g.userData.indOn = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.8, 0.2) });
-  // wheels
-  const wheels = [];
-  const wmat = toon(0x2b2b38);
-  for (const [x, z] of [[-1.02, 1.4], [1.02, 1.4], [-1.02, -1.35], [1.02, -1.35]]) {
-    const w = new THREE.Mesh(wheelGeo, wmat); w.position.set(x, 0.44, z); outline(w, 1.08); g.add(w); wheels.push(w);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.4, 10).rotateZ(Math.PI / 2), toon(0xe8e8f0)); cap.position.copy(w.position); g.add(cap);
-  }
-  g.userData.wheels = wheels;
-  g.traverse(o => { if (o.isMesh && o.material !== undefined && !o.material.side) o.castShadow = true; });
+  addRunningGear(g);
+  return finish(g);
+}
+
+function addBeacon(g, y, z, c1, c2) {
+  const bar = box(1.4, 0.22, 0.42, 0x333849, { t: 0.04 }); bar.position.set(0, y, z); g.add(bar);
+  const a = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.24, 0.44), new THREE.MeshBasicMaterial({ color: new THREE.Color(...c1) }));
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.24, 0.44), new THREE.MeshBasicMaterial({ color: new THREE.Color(...c2) }));
+  a.position.set(-0.36, y + 0.03, z); b.position.set(0.36, y + 0.03, z);
+  g.add(a, b);
+  g.userData.beacon = { red: a, blue: b };
+}
+
+export function makeTaxi() {
+  const g = makeCar(0xffcf1f, { roofColor: 0xffcf1f });
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.36, 0.34), [toon(0xffffff), toon(0xffffff), toon(0xffffff), toon(0xffffff),
+    new THREE.MeshBasicMaterial({ map: textTex('計程車', '#fff7d0', '#1d2a6b', 128, 48, 30) }), new THREE.MeshBasicMaterial({ map: textTex('TAXI', '#fff7d0', '#1d2a6b', 128, 48, 30) })]);
+  sign.position.set(0, 2.12, -0.3); outlineBox(sign, 1, 0.36, 0.34, 0.04); g.add(sign);
+  sidePanels(g, textTex('晴空計程車行', '#ffcf1f', '#1d2a6b', 256, 48, 30), 2.12, 2.2, 0.9, 0.3, 0.42);
   return g;
 }
 
+export function makePickup() {
+  const g = new THREE.Group();
+  const col = 0xe6eef8;
+  const cab = box(2.0, 1.55, 1.7, col, { t: 0.07 }); cab.position.set(0, 1.2, 1.4); g.add(cab);
+  const win = box(1.8, 0.62, 0.1, glass(), { outline: false }); win.position.set(0, 1.62, 2.26); g.add(win);
+  const stripe = box(2.04, 0.2, 1.74, 0x2a6fd7, { outline: false }); stripe.position.set(0, 0.9, 1.4); g.add(stripe);
+  const chassis = box(2.0, 0.3, 4.4, 0x5a6078, { t: 0.05 }); chassis.position.set(0, 0.55, 0.1); g.add(chassis);
+  const bed = box(2.0, 0.12, 2.7, 0xd8dde8, { t: 0.05 }); bed.position.set(0, 0.76, -0.75); g.add(bed);
+  for (const s of [-1, 1]) { const side = box(0.1, 0.5, 2.7, col, { t: 0.04 }); side.position.set(s * 0.95, 1.05, -0.75); g.add(side); }
+  const tail = box(2.0, 0.5, 0.1, col, { t: 0.04 }); tail.position.set(0, 1.05, -2.1); g.add(tail);
+  const cab2 = new THREE.SphereGeometry(0.42, 10, 8);
+  const cm = toon(0x9be37a);
+  for (let i = 0; i < 9; i++) { const c = new THREE.Mesh(cab2, cm); c.position.set(-0.55 + (i % 3) * 0.55, 1.15 + (i > 5 ? 0.35 : 0), -0.2 - Math.floor(i / 3) * 0.7); outline(c, 1.1); g.add(c); }
+  addRunningGear(g, { front: 2.26, back: -2.11, y: 0.75, wheelZ: [1.35, -1.25] });
+  return finish(g);
+}
+
+export function makeGarbage() {
+  const g = new THREE.Group();
+  const yel = 0xffc21f;
+  const cab = box(2.2, 1.8, 1.8, yel, { t: 0.08 }); cab.position.set(0, 1.35, 2.0); g.add(cab);
+  const win = box(2.0, 0.7, 0.1, glass(), { outline: false }); win.position.set(0, 1.8, 2.92); g.add(win);
+  const body = box(2.3, 2.3, 3.8, yel, { t: 0.09 }); body.position.set(0, 1.65, -0.85); g.add(body);
+  const band = box(2.34, 0.35, 3.84, 0x2f7d4a, { outline: false }); band.position.set(0, 1.0, -0.85); g.add(band);
+  const hopper = box(2.2, 1.4, 0.7, 0x4a5068, { t: 0.06 }); hopper.position.set(0, 1.0, -3.0); g.add(hopper);
+  sidePanels(g, textTex('晴空市清潔隊', '#ffc21f', '#174a2a', 256, 64, 38), 2.3, 3.2, 2.1, -0.85, 0.8);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.6, 0.2) })); lamp.position.set(0, 2.35, 2.0); g.add(lamp);
+  addRunningGear(g, { w: 2.2, front: 2.92, back: -3.36, y: 0.75, wheelZ: [1.9, -0.6, -2.0], wheelX: 1.07, wheelR: 1.1 });
+  g.userData.radius = 2.7;
+  return finish(g);
+}
+
+export function makeItasha() {
+  const g = makeCar(0xffb3d9, { roofColor: 0x9fd8ff });
+  const tex = canvasTex(512, 128, (c) => {
+    const gr = c.createLinearGradient(0, 0, 512, 0); gr.addColorStop(0, '#ff8fc8'); gr.addColorStop(0.5, '#b49cff'); gr.addColorStop(1, '#7fd8ff');
+    c.fillStyle = gr; c.fillRect(0, 0, 512, 128);
+    c.fillStyle = '#fff';
+    for (let i = 0; i < 26; i++) { const x = (i * 97) % 512, y = (i * 53) % 128, r = 4 + (i % 4) * 3; star(c, x, y, r); }
+    c.font = `900 54px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineWidth = 8; c.strokeStyle = '#ff4f9a'; c.strokeText('罰單物語 ♡', 256, 66); c.fillText('罰單物語 ♡', 256, 66);
+  });
+  sidePanels(g, tex, 2.12, 3.8, 0.78, 0, 0.62);
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 4.6), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.6, 2.2), transparent: true, opacity: 0.55 }));
+  glow.rotation.x = -Math.PI / 2; glow.position.y = 0.08; g.add(glow);
+  g.userData.underglow = glow;
+  return g;
+}
+function star(c, x, y, r) {
+  c.beginPath();
+  for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  c.fill();
+}
+
+export function makeGold() {
+  const g = makeCar(0xffcf4a, { roofColor: 0xfff1b0 });
+  g.traverse(o => { if (o.isMesh && o.material.isMeshToonMaterial && o.material.color.getHex() === 0xffcf4a) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0x6a4200); } });
+  const emb = new THREE.Mesh(new THREE.CircleGeometry(0.45, 24), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (c) => { c.fillStyle = '#b2362f'; c.beginPath(); c.arc(64, 64, 60, 0, 7); c.fill(); c.fillStyle = '#ffe7a8'; c.font = `900 80px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('罰', 64, 70); }) }));
+  emb.rotation.x = -Math.PI / 2; emb.position.set(0, 1.105, 1.3); g.add(emb);
+  return g;
+}
+
+export function makeSkin(id, color) {
+  switch (id) {
+    case 'taxi': return makeTaxi();
+    case 'pickup': return makePickup();
+    case 'garbage': return makeGarbage();
+    case 'itasha': return makeItasha();
+    case 'gold': return makeGold();
+    default: return makeCar(color ?? 0xff8fb1, { player: true });
+  }
+}
+
+export function makeAmbulance() {
+  const g = new THREE.Group();
+  const body = box(2.2, 2.2, 3.6, 0xffffff, { t: 0.08 }); body.position.set(0, 1.55, -0.6); g.add(body);
+  const cab = box(2.2, 1.5, 1.6, 0xffffff, { t: 0.08 }); cab.position.set(0, 1.2, 1.9); g.add(cab);
+  const win = box(2.0, 0.6, 0.1, glass(), { outline: false }); win.position.set(0, 1.55, 2.72); g.add(win);
+  const stripe = box(2.24, 0.3, 5.3, 0xe8323f, { outline: false }); stripe.position.set(0, 1.0, 0.2); g.add(stripe);
+  sidePanels(g, canvasTex(256, 96, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 96); c.fillStyle = '#e8323f'; c.fillRect(20, 38, 56, 20); c.fillRect(38, 20, 20, 56); c.font = `900 40px ${FONT}`; c.fillText('救護車', 96, 64); }), 2.2, 2.6, 1.9, -0.6, 0.95);
+  addBeacon(g, 2.72, 0.8, [4, 0.3, 0.4], [3, 3, 3]);
+  addRunningGear(g, { w: 2.2, front: 2.71, back: -2.41, y: 0.8, wheelZ: [1.8, -1.5], wheelX: 1.07 });
+  return finish(g);
+}
+
+/** Scooter with rider, facing +z */
+const RIDER = [0xff8a8a, 0x7cc4ff, 0xffd36b, 0x9be39b, 0xc8a6ff, 0xffffff, 0x5b6b9a];
+const HELMET = [0xffffff, 0xff6b6b, 0x5ec7ff, 0xffd36b, 0x2b2b38, 0x9b7bff];
+const rp = (a) => a[Math.floor(Math.random() * a.length)];
+export function makeScooter({ delivery = false } = {}) {
+  const g = new THREE.Group();
+  const col = rp([0xffffff, 0xff9fb8, 0x9ed8ff, 0xd0d4de, 0x2b2b38, 0xffe08a]);
+  const deck = box(0.5, 0.28, 1.5, col, { t: 0.05 }); deck.position.set(0, 0.42, 0); g.add(deck);
+  const shield = box(0.56, 0.85, 0.22, col, { t: 0.05 }); shield.position.set(0, 0.8, 0.62); shield.rotation.x = -0.25; g.add(shield);
+  const seat = box(0.42, 0.2, 0.75, 0x2b2b38, { t: 0.04 }); seat.position.set(0, 0.78, -0.25); g.add(seat);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.07, 0.07), toon(0x55596e)); bar.position.set(0, 1.22, 0.62); g.add(bar);
+  const wgeo = new THREE.CylinderGeometry(0.26, 0.26, 0.12, 12).rotateZ(Math.PI / 2);
+  const wheels = [];
+  for (const z of [0.6, -0.55]) { const w = new THREE.Mesh(wgeo, toon(0x2b2b38)); w.position.set(0, 0.26, z); outline(w, 1.1); g.add(w); wheels.push(w); }
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.42, 4, 8), toon(rp(RIDER))); torso.position.set(0, 1.25, -0.15); torso.rotation.x = 0.2; outline(torso, 1.1); g.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), toon(rp(HELMET))); head.position.set(0, 1.8, -0.05); outline(head, 1.08); g.add(head);
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.08), toon(0x3d5a8c)); visor.position.set(0, 1.8, 0.18); g.add(visor);
+  if (delivery) {
+    const bx = box(0.6, 0.55, 0.55, 0xff8a1f, { t: 0.05 }); bx.position.set(0, 1.25, -0.75); g.add(bx);
+    const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.3), new THREE.MeshBasicMaterial({ map: textTex('外送', '#ff8a1f', '#fff', 128, 64, 44) }));
+    lab.position.set(0, 1.25, -1.03); lab.rotation.y = Math.PI; g.add(lab);
+  }
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.05), TAIL); tail.position.set(0, 0.6, -0.76); g.add(tail);
+  const headl = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.05), HEAD); headl.position.set(0, 1.0, 0.75); g.add(headl);
+  g.userData.wheels = wheels;
+  return finish(g);
+}
+
 export function setIndicators(car, left, right, on) {
-  const { indicators, indOn, indOff } = car.userData;
-  indicators.left.forEach(m => (m.material = left && on ? indOn : indOff));
-  indicators.right.forEach(m => (m.material = right && on ? indOn : indOff));
+  const ind = car.userData.indicators;
+  if (!ind) return;
+  ind.left.forEach(m => (m.material = left && on ? IND_ON : IND_OFF));
+  ind.right.forEach(m => (m.material = right && on ? IND_ON : IND_OFF));
 }
 
 const SKIN = [0xffe0c8, 0xf6cfae, 0xe8b894];
 const HAIR = [0x3a2a3e, 0x6b3f2a, 0xf2c76b, 0x8e6ad8, 0x2a3e6b, 0xe66a8a];
 const CLOTH = [0xff8a8a, 0x7cc4ff, 0xffd36b, 0x9be39b, 0xc8a6ff, 0xffffff, 0xff9fd0];
-const rp = (a) => a[Math.floor(Math.random() * a.length)];
 
 /** chibi pedestrian, ~1.7m, facing +z */
-export function makePed() {
+export function makePed({ cloth, hair, phone = false } = {}) {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.6, 4, 10), toon(rp(CLOTH)));
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.6, 4, 10), toon(cloth ?? rp(CLOTH)));
   body.position.y = 0.75; outline(body, 1.1); body.castShadow = true; g.add(body);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 12), toon(rp(SKIN)));
   head.position.y = 1.45; outline(head, 1.08); head.castShadow = true; g.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.39, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), toon(rp(HAIR)));
-  hair.position.y = 1.5; hair.rotation.x = -0.25; g.add(hair);
+  const hr = new THREE.Mesh(new THREE.SphereGeometry(0.39, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), toon(hair ?? rp(HAIR)));
+  hr.position.y = 1.5; hr.rotation.x = -0.25; g.add(hr);
   const legs = [];
   for (const s of [-1, 1]) {
     const l = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.35, 3, 6), toon(0x404a6a));
     l.position.set(s * 0.14, 0.28, 0); g.add(l); legs.push(l);
   }
+  if (phone) {
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.4, 3, 6), toon(cloth ?? 0x2b2b38)); arm.position.set(0.3, 1.25, 0.25); arm.rotation.x = -1.2; g.add(arm);
+    const ph = box(0.26, 0.42, 0.05, 0x22243a, { t: 0.02 }); ph.position.set(0.3, 1.45, 0.52); g.add(ph);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.34), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 1.2, 2.2) })); scr.position.set(0.3, 1.45, 0.49); scr.rotation.y = Math.PI; g.add(scr);
+    g.userData.screen = scr;
+  }
   g.userData.legs = legs;
   return g;
+}
+
+/** floating label sprite */
+export function makeLabel(text, bg = '#ff4f6d', fg = '#fff', scale = 1) {
+  const tex = canvasTex(256, 80, (c) => {
+    c.fillStyle = bg; c.beginPath(); c.roundRect(4, 4, 248, 60, 18); c.fill();
+    c.beginPath(); c.moveTo(118, 62); c.lineTo(138, 62); c.lineTo(128, 76); c.fill();
+    c.fillStyle = fg; c.font = `900 36px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 128, 36);
+  });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, fog: false }));
+  s.scale.set(3.2 * scale, 1 * scale, 1);
+  s.renderOrder = 5;
+  return s;
 }

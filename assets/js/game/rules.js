@@ -4,7 +4,9 @@ import { roadInfo, zoneAt, laneDir, lightFor, ONE_WAY_X, HALF } from './world.js
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Rules {
-  constructor(world, traffic, report) {
+  constructor(world, traffic, report, onEvent = () => {}) {
+    this.onEvent = onEvent;
+    this.yieldCool = new Map();
     this.world = world;
     this.traffic = traffic;
     this.report = (slug, data = {}) => {
@@ -63,7 +65,7 @@ export class Rules {
       if (this.entry.red) this.report(turn === 'right' ? 'red-light-right-turn' : 'red-light');
       if (turn !== 'straight' && kmh > 3) {
         const ok = turn === 'left' ? this.entry.sigL : this.entry.sigR;
-        if (!ok) this.report('no-turn-signal');
+        if (!ok) this.report('no-turn-signal'); else this.onEvent('signalTurn');
         p.cancelSignals = true;
       }
       this.entry = null;
@@ -136,6 +138,23 @@ export class Rules {
         if (this.traffic.crossingOn(cw)) { this.cwCool.set(cw.id, this.t + 6); this.report('pedestrian-yield', { cool: 3 }); }
       }
     }
+
+    /* --- stopping for pedestrians (achievement) & scooter box --- */
+    if (kmh < 3) {
+      for (const cw of this.world.crosswalks) {
+        const cx = (cw.rect[0] + cw.rect[1]) / 2, cz = (cw.rect[2] + cw.rect[3]) / 2;
+        if (Math.hypot(cx - p.x, cz - p.z) > 13 || (this.yieldCool.get(cw.id) || 0) > this.t) continue;
+        if (this.traffic.crossingOn(cw)) { this.yieldCool.set(cw.id, this.t + 15); this.onEvent('yield'); }
+      }
+    }
+    let inBox = false;
+    if (kmh < 2 && !suppress) {
+      for (const b of this.world.scooterBoxes) {
+        const [x0, x1, z0, z1] = b.rect;
+        if (p.x >= x0 - 0.6 && p.x <= x1 + 0.6 && p.z >= z0 - 0.6 && p.z <= z1 + 0.6 && lightFor(b.ix, b.axis, this.world.time) !== 'g') { inBox = true; break; }
+      }
+    }
+    if (this.timer('sbox', inBox, dt) > 1.5) { this.report('scooter-box', { cool: 15 }); this.timers.sbox = -20; }
 
     /* --- red curb parking --- */
     let onRed = false;

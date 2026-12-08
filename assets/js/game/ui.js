@@ -1,14 +1,21 @@
 // DOM HUD, ticket gacha reveal, codex, start screen, touch controls
 import { VIOLATIONS, BY_SLUG } from '../violations-data.js';
 import { LINES, HALF, RING, ONE_WAY_X } from './world.js';
+import { ACHIEVEMENTS, SKINS, defaultStats, isUnlocked } from './progress.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const fmt = (n) => n.toLocaleString('zh-TW');
 const STORE = 'fines.save.v1';
 
 export function loadSave() {
-  try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && s.collected) return s; } catch { /* ignore */ }
-  return { collected: {}, total: 0, tickets: 0, best: 0 };
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(STORE)); } catch { /* ignore */ }
+  if (!s || !s.collected) s = { collected: {}, total: 0, tickets: 0, best: 0 };
+  s.stats = Object.assign(defaultStats(), s.stats || {});
+  s.ach = s.ach || {};
+  s.skin = s.skin || 'sakura';
+  s.color = s.color ?? 0xff8fb1;
+  return s;
 }
 export function storeSave(s) { try { localStorage.setItem(STORE, JSON.stringify(s)); } catch { /* ignore */ } }
 
@@ -32,7 +39,7 @@ export class UI {
       <div class="hud hud-tr">
         <div class="panel money"><small>累計罰鍰</small><b id="m-total">NT$ 0</b><small id="m-count">0 張罰單</small></div>
         <div class="minimap"><canvas id="minimap" width="200" height="200"></canvas><span class="n">N</span></div>
-        <div class="keys-hint"><kbd>Tab</kbd> 圖鑑　<kbd>C</kbd> 視角　<kbd>M</kbd> 音效</div>
+        <div class="keys-hint"><kbd>Tab</kbd> 選單　<kbd>R</kbd> 檢舉　<kbd>H</kbd> 喇叭　<kbd>N</kbd> 日夜　<kbd>C</kbd> 視角　<kbd>M</kbd> 音效</div>
       </div>
       <div class="hud hud-bl">
         <div class="status">
@@ -53,6 +60,8 @@ export class UI {
         <div class="zone-name" id="zone-small"></div>
       </div>
       <div class="toasts" id="toasts"></div>
+      <div class="ach-pops" id="ach-pops"></div>
+      <div class="hint" id="hint"></div>
       <div class="zone-banner" id="zone-banner"><small></small><b></b><i></i></div>
       <div class="prompt" id="prompt"><b></b><small></small><div class="pbar"><i></i></div></div>
       <div class="phone-overlay" id="phone-ov"><div class="phone-screen"><p>🔔 3 則新訊息</p><p class="msg">晚餐吃什麼？</p><p class="msg">你到哪了？</p></div></div>
@@ -62,7 +71,7 @@ export class UI {
       <div class="modal start" id="start"></div>
       <div class="touch" id="touch">
         <div class="t-left"><button data-k="left">◀</button><button data-k="right">▶</button></div>
-        <div class="t-mid"><button data-tap="KeyQ">⇦</button><button data-tap="KeyB">帶</button><button data-tap="KeyP">機</button><button data-tap="KeyF">喝</button><button data-tap="KeyE">⇨</button></div>
+        <div class="t-mid"><button data-tap="KeyQ">⇦</button><button data-tap="KeyB">帶</button><button data-tap="KeyR">檢舉</button><button data-tap="KeyH">叭</button><button data-tap="KeyF">喝</button><button data-tap="Tab">選單</button><button data-tap="KeyE">⇨</button></div>
         <div class="t-right"><button data-k="space" class="sm">手煞</button><button data-k="down">煞車</button><button data-k="up" class="gas">油門</button></div>
       </div>`;
     this.el = {
@@ -71,7 +80,7 @@ export class UI {
       limit: $('#limit', root), limitV: $('#limit-v', root), zoneSmall: $('#zone-small', root),
       toasts: $('#toasts', root), banner: $('#zone-banner', root), prompt: $('#prompt', root), flash: $('#flash', root),
       ticket: $('#ticket-modal', root), codexM: $('#codex-modal', root), start: $('#start', root), phone: $('#phone-ov', root),
-      beltTip: $('#belt-tip', root), minimap: $('#minimap', root),
+      beltTip: $('#belt-tip', root), minimap: $('#minimap', root), achPops: $('#ach-pops', root), hint: $('#hint', root),
     };
     this.st = ['left', 'belt', 'phone', 'drunk', 'right'].reduce((o, k) => (o[k] = $('#st-' + k, root), o), {});
     this.mm = this.el.minimap.getContext('2d');
@@ -196,6 +205,7 @@ export class UI {
             <div class="tc-fine"><small>本次罰鍰</small><b>NT$ ${fmt(tk.charge)}</b><small>法定範圍 ${fmt(v.fine[0])}${v.fine[0] === v.fine[1] ? '' : '–' + fmt(v.fine[1])} 元</small></div>
             ${v.extra ? `<p class="tc-extra">附加：${v.extra}</p>` : ''}
             <p class="tc-sum">${v.summary}</p>
+            ${tk.tags && tk.tags.length ? `<div class="tc-tags">${tk.tags.map(x => `<span>${x}</span>`).join('')}</div>` : ''}
             <div class="tc-meta"><span>地點：${tk.place}</span><span>${tk.time}</span></div>
             <div class="tc-act">
               <a href="../violations/${v.slug}/" target="_blank" rel="noopener">查看法條與情境 ↗</a>
@@ -214,27 +224,74 @@ export class UI {
     });
   }
 
-  toggleCodex(force) {
+  isMenuOpen() { return this.el.codexM.classList.contains('show'); }
+
+  toggleMenu(tab, force) {
     const m = this.el.codexM;
-    const open = force ?? !m.classList.contains('show');
-    if (!open) { m.classList.remove('show'); return false; }
+    const open = force ?? (!this.isMenuOpen() || (tab && tab !== this.menuTab));
+    if (!open) { m.classList.remove('show'); this.onMenu?.(false); return false; }
+    this.menuTab = tab || this.menuTab || 'codex';
     const s = this.save;
     const got = Object.keys(s.collected).length;
-    m.innerHTML = `<div class="codex">
-      <header><div><small>TICKET CODEX</small><h2>罰單圖鑑</h2></div><p>收集進度 <b>${got}</b> / ${VIOLATIONS.length}　·　累計 NT$ ${fmt(s.total)}</p><button class="x" aria-label="關閉">✕</button></header>
-      <div class="cgrid">${VIOLATIONS.map((v, k) => {
+    const achGot = ACHIEVEMENTS.filter(a => s.ach[a.id]).length;
+    const tabs = [['codex', `罰單圖鑑 ${got}/${VIOLATIONS.length}`], ['ach', `成就 ${achGot}/${ACHIEVEMENTS.length}`], ['garage', '車庫']];
+    let body = '';
+    if (this.menuTab === 'codex') {
+      body = `<p class="menu-sum">收集進度 <b>${got}</b> / ${VIOLATIONS.length}　·　累計 NT$ ${fmt(s.total)}　·　${s.tickets} 張</p><div class="cgrid">${VIOLATIONS.map((v, k) => {
         const c = s.collected[v.slug];
         return c ? `<a class="cc r${v.rarity}" href="../violations/${v.slug}/" target="_blank" rel="noopener"><small>No.${String(k + 1).padStart(2, '0')} · ${v.categoryName}</small><b>${v.name}</b><span class="st">${'★'.repeat(v.rarity)}</span><em>×${c}</em></a>`
           : `<div class="cc locked"><small>No.${String(k + 1).padStart(2, '0')} · ${v.categoryName}</small><b>？？？</b><span class="st">${'★'.repeat(v.rarity)}</span><em class="hint">${hintFor(v)}</em></div>`;
-      }).join('')}</div>
-      <footer><button class="reset">清除紀錄</button><span>按 Tab 或 Esc 關閉</span></footer></div>`;
+      }).join('')}</div>`;
+    } else if (this.menuTab === 'ach') {
+      body = `<p class="menu-sum">已達成 <b>${achGot}</b> / ${ACHIEVEMENTS.length}　·　部分成就會解鎖車庫造型</p><div class="agrid">${ACHIEVEMENTS.map(a => {
+        const done = s.ach[a.id];
+        const reward = a.reward ? SKINS.find(k => k.id === a.reward) : null;
+        return `<div class="ac ${done ? 'done' : ''}"><span class="ai">${done ? a.icon : '🔒'}</span><div><b>${a.name}</b><small>${a.desc}</small>${reward ? `<em>獎勵：${reward.name}</em>` : ''}</div></div>`;
+      }).join('')}</div>`;
+    } else {
+      body = `<p class="menu-sum">選擇你的座駕　·　達成成就解鎖更多造型</p><div class="ggrid2">${SKINS.map(k => {
+        const ok = isUnlocked(s, k);
+        const ach = k.unlock ? ACHIEVEMENTS.find(a => a.id === k.unlock) : null;
+        const sw = k.colors && ok ? `<div class="sw">${k.colors.map(c => `<button data-color="${c}" style="background:#${c.toString(16).padStart(6, '0')}" class="${s.skin === k.id && s.color === c ? 'on' : ''}" aria-label="顏色"></button>`).join('')}</div>` : '';
+        return `<div class="gk ${ok ? '' : 'locked'} ${s.skin === k.id ? 'sel' : ''}" data-skin="${k.id}"><b>${k.name}</b><small>${ok ? k.desc : `🔒 達成「${ach.name}」解鎖：${ach.desc}`}</small>${sw}${ok ? `<button class="use">${s.skin === k.id ? '使用中' : '駕駛這台'}</button>` : ''}</div>`;
+      }).join('')}</div>`;
+    }
+    m.innerHTML = `<div class="codex">
+      <header><div><small>MENU</small><h2>${{ codex: '罰單圖鑑', ach: '成就', garage: '車庫' }[this.menuTab]}</h2></div>
+        <nav class="mtabs">${tabs.map(([id, l]) => `<button data-tab="${id}" class="${id === this.menuTab ? 'on' : ''}">${l}</button>`).join('')}</nav>
+        <button class="x" aria-label="關閉">✕</button></header>
+      ${body}
+      <footer><button class="reset">清除紀錄</button><span>Tab / Esc 關閉　·　<a href="../violations/" target="_blank" rel="noopener">完整違規圖鑑 ↗</a></span></footer></div>`;
     m.classList.add('show');
-    m.querySelector('.x').onclick = () => this.toggleCodex(false);
+    this.onMenu?.(true, this.menuTab);
+    m.querySelector('.x').onclick = () => this.toggleMenu(null, false);
+    m.querySelectorAll('[data-tab]').forEach(b => (b.onclick = () => this.toggleMenu(b.dataset.tab, true)));
+    m.querySelectorAll('.gk:not(.locked)').forEach(card => {
+      const id = card.dataset.skin;
+      card.querySelector('.use')?.addEventListener('click', () => { this.onSkin?.(id, s.color); this.toggleMenu('garage', true); });
+      card.querySelectorAll('[data-color]').forEach(b => b.addEventListener('click', () => { this.onSkin?.(id, Number(b.dataset.color)); this.toggleMenu('garage', true); }));
+    });
     m.querySelector('.reset').onclick = () => {
-      if (!confirm('確定要清除所有罰單紀錄？')) return;
-      this.save = { collected: {}, total: 0, tickets: 0, best: 0 }; storeSave(this.save); this.refreshTotals(); this.toggleCodex(true);
+      if (!confirm('確定要清除所有罰單、成就與車庫紀錄？')) return;
+      this.save = loadSaveFresh(); storeSave(this.save); this.refreshTotals(); this.onSkin?.('sakura', this.save.color); this.toggleMenu(this.menuTab, true);
     };
     return true;
+  }
+
+  achievement(a) {
+    const d = document.createElement('div');
+    d.className = 'ach-pop';
+    d.innerHTML = `<span class="ai">${a.icon}</span><div><small>成就達成 ACHIEVEMENT</small><b>${a.name}</b><em>${a.desc}</em></div>`;
+    this.el.achPops.append(d);
+    setTimeout(() => d.classList.add('out'), 4200);
+    setTimeout(() => d.remove(), 4800);
+  }
+
+  hint(text) {
+    if (this._hint === text) return;
+    this._hint = text;
+    this.el.hint.innerHTML = text || '';
+    this.el.hint.classList.toggle('show', !!text);
   }
 
   startScreen() {
@@ -244,23 +301,24 @@ export class UI {
         <p class="eyebrow">OPEN WORLD · TAIWAN TRAFFIC LAW</p>
         <h1><span>罰單物語</span><small>FINES</small></h1>
         <p class="tag">歡迎來到晴空市。這裡的警察，眼睛很尖。</p>
-        <button class="btn-start">開始駕駛</button>
+        <div class="start-btns"><button class="btn-start">開始駕駛</button><button class="btn-garage">車庫・成就</button></div>
         <div class="start-keys">
           <span><kbd>W A S D</kbd> 駕駛</span><span><kbd>Space</kbd> 手煞車</span><span><kbd>Q</kbd><kbd>E</kbd> 方向燈</span>
-          <span><kbd>B</kbd> 安全帶</span><span><kbd>P</kbd> 手機</span><span><kbd>F</kbd> 互動</span><span><kbd>Tab</kbd> 圖鑑</span>
+          <span><kbd>B</kbd> 安全帶</span><span><kbd>P</kbd> 手機</span><span><kbd>F</kbd> 互動</span><span><kbd>R</kbd> 檢舉三寶</span><span><kbd>H</kbd> 喇叭</span><span><kbd>N</kbd> 日夜切換</span><span><kbd>Tab</kbd> 選單</span>
         </div>
         <nav><a href="../">回首頁</a> · <a href="../violations/">違規圖鑑</a></nav>
       </div>`;
       s.classList.add('show');
       this.root.classList.add('pre');
       const go = () => { window.removeEventListener('keydown', key); s.classList.remove('show'); this.root.classList.remove('pre'); resolve(); };
-      const key = (e) => { if (e.code === 'Enter') go(); };
+      const key = (e) => { if (e.code === 'Enter' && !this.isMenuOpen()) go(); };
       s.querySelector('.btn-start').addEventListener('click', go);
+      s.querySelector('.btn-garage').addEventListener('click', () => this.toggleMenu('garage', true));
       window.addEventListener('keydown', key);
     });
   }
 
-  drawMinimap(p, police, cars, drink) {
+  drawMinimap(p, police, cars, drink, extra = {}) {
     const g = this.mm, W = 200, sc = 200 / 260; // 260m across
     g.clearRect(0, 0, W, W);
     g.save();
@@ -278,7 +336,14 @@ export class UI {
     g.strokeStyle = '#7fd0ff'; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(ONE_WAY_X, -146); g.lineTo(ONE_WAY_X, 146); g.stroke(); g.setLineDash([]);
     if (drink) { g.fillStyle = '#ff6b8b'; g.beginPath(); g.arc(drink.x, drink.z, 5, 0, 7); g.fill(); }
     g.fillStyle = '#ffffff';
-    for (const c of cars) { g.fillRect(c.x - 2, c.z - 2, 4, 4); }
+    for (const c of cars) {
+      if (c.sanbao) { g.fillStyle = '#ff4f6d'; g.beginPath(); g.arc(c.x, c.z, 5, 0, 7); g.fill(); g.fillStyle = '#ffffff'; }
+      else if (c.kind === 'garbage') { g.fillStyle = '#ffc21f'; g.fillRect(c.x - 4, c.z - 4, 8, 8); g.fillStyle = '#ffffff'; }
+      else if (c.kind === 'car') g.fillRect(c.x - 2, c.z - 2, 4, 4);
+    }
+    if (extra.amb) { g.fillStyle = (performance.now() / 200 | 0) % 2 ? '#ff4060' : '#ffffff'; g.beginPath(); g.arc(extra.amb.x, extra.amb.z, 6, 0, 7); g.fill(); }
+    if (extra.temple) { g.fillStyle = '#ff9a3a'; g.beginPath(); g.arc(extra.temple.x, extra.temple.z, 5, 0, 7); g.fill(); }
+    for (const r of extra.reporters || []) { g.fillStyle = '#ffcf3a'; g.fillRect(r.x - 3, r.z - 3, 6, 6); }
     if (police) { g.fillStyle = (performance.now() / 250 | 0) % 2 ? '#ff4060' : '#4f8bff'; g.beginPath(); g.arc(police.x, police.z, 6, 0, 7); g.fill(); }
     g.translate(p.x, p.z); g.rotate(-p.h + Math.PI);
     g.fillStyle = '#ffd36b'; g.strokeStyle = '#2a2546'; g.lineWidth = 2;
@@ -293,4 +358,9 @@ function hintFor(v) {
     parking: '路邊的紅色', behavior: '駕駛座上的小動作', highway: '城市外圍的環狀道路', accident: '碰撞與警察',
   };
   return h[v.category] || '';
+}
+
+function loadSaveFresh() {
+  try { localStorage.removeItem(STORE); } catch { /* ignore */ }
+  return loadSave();
 }

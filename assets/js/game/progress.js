@@ -1,0 +1,48 @@
+// Achievements & car skins
+import { VIOLATIONS } from '../violations-data.js';
+
+const collectedCount = (s) => Object.keys(s.collected).length;
+
+export const ACHIEVEMENTS = [
+  { id: 'first-drive', icon: '🚗', name: '初次上路', desc: '在晴空市開出第一段 100 公尺', check: (s) => s.stats.drive > 100 },
+  { id: 'belt-first', icon: '🔒', name: '安全第一', desc: '起步前就繫好安全帶', check: (s) => s.stats.beltFirst },
+  { id: 'first-ticket', icon: '🎫', name: '罰單初體驗', desc: '收到人生第一張罰單', check: (s) => s.tickets >= 1 },
+  { id: 'collector-10', icon: '📒', name: '罰單收藏家', desc: '收集 10 種不同罰單', check: (s) => collectedCount(s) >= 10, reward: 'itasha' },
+  { id: 'collector-all', icon: '👑', name: '罰單全圖鑑', desc: `收集全部 ${VIOLATIONS.length} 種罰單`, check: (s) => collectedCount(s) >= VIOLATIONS.length, reward: 'gold' },
+  { id: 'clean-2', icon: '😇', name: '模範駕駛', desc: '連續守法行駛 2 公里', check: (s) => (s.best || 0) >= 2, reward: 'taxi' },
+  { id: 'clean-10', icon: '🏅', name: '交通部長', desc: '連續守法行駛 10 公里', check: (s) => (s.best || 0) >= 10 },
+  { id: 'signal-10', icon: '💡', name: '方向燈大師', desc: '打方向燈正確轉彎 10 次', check: (s) => s.stats.signalTurns >= 10 },
+  { id: 'yield-5', icon: '🚶', name: '禮讓之心', desc: '在斑馬線前停讓行人 5 次', check: (s) => s.stats.yields >= 5 },
+  { id: 'reporter-5', icon: '📹', name: '檢舉達人', desc: '用行車紀錄器檢舉三寶 5 次', check: (s) => s.stats.reports >= 5, reward: 'pickup' },
+  { id: 'reported', icon: '📸', name: '被檢舉了！', desc: '在檢舉魔人面前違規', check: (s) => s.stats.reportedBy >= 1 },
+  { id: 'sanbao-10', icon: '⚠️', name: '三寶目擊者', desc: '遇見 10 位三寶', check: (s) => s.stats.sanbaoSeen >= 10 },
+  { id: 'rich-100k', icon: '💸', name: '繳不完', desc: '累計罰鍰超過 NT$100,000', check: (s) => s.total >= 100000 },
+  { id: 'speed-150', icon: '⚡', name: '速度與罰單', desc: '車速突破 150 km/h', check: (s) => s.stats.maxKmh >= 150 },
+  { id: 'camera', icon: '📷', name: '笑一個', desc: '被測速照相拍到', check: (s) => s.stats.camFlash >= 1 },
+  { id: 'mailed', icon: '📮', name: '逃得了和尚逃不了廟', desc: '甩掉警車，罰單照樣寄到家', check: (s) => s.stats.mailed >= 1 },
+  { id: 'good-citizen', icon: '🫡', name: '配合臨檢', desc: '警察要求後 3 秒內停車', check: (s) => s.stats.quickStop >= 1 },
+  { id: 'grand-slam', icon: '🎰', name: '違規大滿貫', desc: '一次攔查就收到 5 張以上罰單', check: (s) => s.stats.maxBatch >= 5 },
+  { id: 'ring', icon: '🛣️', name: '環城一周', desc: '開過環城快速公路的四個邊', check: (s) => (s.stats.ringSides || []).length >= 4 },
+  { id: 'market', icon: '🏮', name: '夜市巡禮', desc: '來到星燈夜市', check: (s) => s.stats.market },
+  { id: 'temple', icon: '⛩️', name: '求張平安符', desc: '開車經過晴空宮', check: (s) => s.stats.temple },
+  { id: 'garbage', icon: '🎵', name: '少女的祈禱', desc: '跟著垃圾車聽完一段音樂', check: (s) => s.stats.garbage >= 6, reward: 'garbage' },
+  { id: 'ambulance', icon: '🚑', name: '生命通道', desc: '成功避讓救護車', check: (s) => s.stats.ambulanceYield >= 1 },
+  { id: 'night', icon: '🌙', name: '夜行者', desc: '在夜晚開 1 公里', check: (s) => s.stats.nightDrive >= 1000 },
+];
+
+export const SKINS = [
+  { id: 'sakura', name: '粉櫻小車', desc: '晴空市最常見的可愛小車，可自由換色。', colors: [0xff8fb1, 0x8fd3ff, 0xffd36b, 0x9be3a8, 0xc6a8ff, 0xffffff, 0xff7a59, 0x3d4a7a] },
+  { id: 'taxi', name: '計程車小黃', desc: '台灣街頭的黃色風景。', unlock: 'clean-2' },
+  { id: 'pickup', name: '發財車', desc: '載滿高麗菜的國民貨車。', unlock: 'reporter-5' },
+  { id: 'garbage', name: '垃圾車', desc: '按 H 播放《給愛麗絲》，全城的人都會追著你跑。', unlock: 'garbage' },
+  { id: 'itasha', name: '痛車', desc: '貼滿閃亮貼紙的應援車，附彩虹底盤燈。', unlock: 'collector-10' },
+  { id: 'gold', name: '黃金罰單號', desc: '用罰單堆出來的榮耀。', unlock: 'collector-all' },
+];
+
+export function defaultStats() {
+  return { drive: 0, beltFirst: false, signalTurns: 0, yields: 0, reports: 0, reportedBy: 0, sanbaoSeen: 0, maxKmh: 0, camFlash: 0, mailed: 0, quickStop: 0, maxBatch: 0, ringSides: [], market: false, temple: false, garbage: 0, ambulanceYield: 0, nightDrive: 0 };
+}
+
+export function isUnlocked(save, skin) {
+  return !skin.unlock || !!save.ach[skin.unlock];
+}

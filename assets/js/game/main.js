@@ -5,11 +5,13 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildWorld, roadInfo, zoneAt } from './world.js';
-import { makeCar, setIndicators } from './vehicles.js';
+import { makeCar, makeSkin, setIndicators } from './vehicles.js';
 import { Traffic } from './traffic.js';
 import { Rules } from './rules.js';
-import { UI } from './ui.js';
+import { Chaos } from './chaos.js';
+import { UI, storeSave } from './ui.js';
 import { Sound } from './audio.js';
+import { ACHIEVEMENTS, SKINS, isUnlocked } from './progress.js';
 import { BY_SLUG } from '../violations-data.js';
 
 /* ---------------- renderer ---------------- */
@@ -49,7 +51,16 @@ addEventListener('resize', () => {
 /* ---------------- world ---------------- */
 const world = buildWorld(scene);
 world.time = 0;
-const traffic = new Traffic(scene, world);
+
+const starGeo = new THREE.BufferGeometry();
+const sp = [];
+for (let i = 0; i < 600; i++) {
+  const th = Math.random() * Math.PI * 2, ph = Math.random() * 1.3;
+  sp.push(Math.cos(th) * Math.sin(ph) * 850, Math.cos(ph) * 850, Math.sin(th) * Math.sin(ph) * 850);
+}
+starGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+scene.add(stars);
 
 /* ---------------- input ---------------- */
 const input = {
@@ -67,7 +78,11 @@ addEventListener('keyup', (e) => { if (KEYMAP[e.code]) input.keys[KEYMAP[e.code]
 addEventListener('blur', () => { for (const k in input.keys) input.keys[k] = false; });
 
 const ui = new UI(document.getElementById('ui'), input);
+const save = () => ui.save;
+const stats = () => ui.save.stats;
 const sound = new Sound();
+
+const state = { running: false, paused: false, menu: false, garageCam: false, camMode: 0, clean: 0, shake: 0, zoneId: null, pending: [], dispatchAt: 0, tod: 0, hornElise: 0, sessionDrive: 0, pullStart: 0, achT: 0 };
 
 /* ---------------- player ---------------- */
 const player = {
@@ -75,17 +90,37 @@ const player = {
   kmh: 0, speed: 0, vx: 0, vz: 0, r: 2.0,
   belt: false, phone: false, sigL: false, sigR: false, drunk: 0, duiReported: false, handbrake: false,
 };
-const car = makeCar(0xff8fb1, { player: true });
-scene.add(car);
+let car = null;
+const headlight = new THREE.SpotLight(0xfff0d0, 0, 80, 0.6, 0.55, 1.2);
+headlight.position.set(0, 1.2, 2.2);
+headlight.target.position.set(0, 0, 22);
+function setSkin(id, color) {
+  const skin = SKINS.find(k => k.id === id);
+  if (!skin || !isUnlocked(save(), skin)) id = 'sakura';
+  if (car) { car.remove(headlight, headlight.target); scene.remove(car); }
+  car = makeSkin(id, color);
+  car.add(headlight, headlight.target);
+  scene.add(car);
+  player.r = car.userData.radius || 2.0;
+  save().skin = id; save().color = color;
+  storeSave(save());
+  car.position.set(player.x, 0, player.z); car.rotation.y = player.h;
+}
+setSkin(save().skin, save().color);
 
 /* ---------------- police ---------------- */
 const police = { mesh: makeCar(0xffffff, { police: true }), active: false, state: 'idle', x: 0, z: 0, h: 0, v: 0, r: 2.0, timer: 0, still: 0, far: 0, stuck: 0, lastX: 0, lastZ: 0 };
 police.mesh.visible = false;
 scene.add(police.mesh);
 
-const state = { running: false, paused: false, camMode: 0, clean: 0, shake: 0, zoneId: null, pending: [], dispatchAt: 0 };
+ui.onSkin = (id, color) => { setSkin(id, color); sound.tick(); };
+ui.onMenu = (open, tab) => { state.menu = open; state.paused = open || police.state === 'ticket'; state.garageCam = open && tab === 'garage'; };
 
-/* ---------------- violations ---------------- */
+/* ---------------- traffic & chaos ---------------- */
+const traffic = new Traffic(scene, world, {
+  sanbaoSeen: () => { stats().sanbaoSeen++; ui.info('⚠ 附近出現三寶！靠近後按 R 用行車紀錄器檢舉'); },
+});
+
 const nowStr = () => { const d = new Date(); return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`; };
 function chargeFor(v, data) {
   const [a, b] = v.fine;
@@ -97,17 +132,39 @@ function chargeFor(v, data) {
   }
   return Math.round((a + (b - a) * k) / 100) * 100;
 }
+const flashEl = document.createElement('div');
+flashEl.className = 'cam-flash';
+document.getElementById('ui').append(flashEl);
 
-const rules = new Rules(world, traffic, (slug, data) => {
+let chaos = null;
+function onViolation(slug, data = {}) {
   const v = BY_SLUG[slug];
   if (!v) return;
   state.clean = 0;
-  const sub = data.excess != null ? `超速 ${Math.round(data.excess)} km/h` : data.low ? '低於最低速限' : '';
+  const tags = [];
+  if (chaos && chaos.witness(player)) { tags.push('民眾檢舉'); stats().reportedBy++; }
+  if (/speed/.test(slug) && world.cameras.some(c => Math.hypot(c.x - player.x, c.z - player.z) < 45)) {
+    tags.push('測速照相'); stats().camFlash++;
+    flashEl.classList.remove('go'); void flashEl.offsetWidth; flashEl.classList.add('go'); sound.shutter();
+  }
+  const sub = [data.excess != null ? `超速 ${Math.round(data.excess)} km/h` : data.low ? '低於最低速限' : '', ...tags].filter(Boolean).join(' · ');
   ui.toast(v, sub);
   sound.alert();
-  if (state.pending.some(p => p.v.slug === slug)) return;
-  state.pending.push({ v, charge: chargeFor(v, data), place: zoneAt(player.x, player.z).name, time: nowStr() });
+  const dup = state.pending.find(p => p.v.slug === slug);
+  if (dup) { for (const t of tags) if (!dup.tags.includes(t)) dup.tags.push(t); return; }
+  state.pending.push({ v, charge: chargeFor(v, data), place: zoneAt(player.x, player.z).name, time: nowStr(), tags });
   if (police.state === 'idle') state.dispatchAt = world.time + 1.2;
+}
+
+const rules = new Rules(world, traffic, onViolation, (ev) => {
+  if (ev === 'signalTurn') stats().signalTurns++;
+  if (ev === 'yield') { stats().yields++; ui.info('🚶 停讓行人，好駕駛！'); }
+});
+chaos = new Chaos(scene, {
+  report: (slug) => rules.report(slug, { cool: 5 }),
+  info: (t) => ui.info(t),
+  sound,
+  onAmbulanceYield: () => { stats().ambulanceYield++; },
 });
 
 /* ---------------- collisions ---------------- */
@@ -146,7 +203,8 @@ function updatePlayer(dt) {
   if (p.drunk > 0) steerT += Math.sin(world.time * 1.7) * 0.45 + Math.sin(world.time * 3.1) * 0.15;
   p.steer += (steerT - p.steer) * Math.min(1, dt * 7);
   const spd = Math.abs(p.vf);
-  if (up) p.vf += (p.vf < -0.5 ? 26 : 15 * Math.max(0.12, 1 - p.vf / 54)) * dt;
+  const heavy = save().skin === 'garbage' ? 0.7 : save().skin === 'pickup' ? 0.85 : 1;
+  if (up) p.vf += (p.vf < -0.5 ? 26 : 15 * heavy * Math.max(0.12, 1 - p.vf / (54 * heavy))) * dt;
   if (down) p.vf -= (p.vf > 0.5 ? 28 : 8) * dt;
   p.vf = Math.max(-9, p.vf);
   p.vf -= p.vf * 0.16 * dt;
@@ -154,7 +212,7 @@ function updatePlayer(dt) {
   if (p.handbrake) p.vf -= Math.sign(p.vf) * Math.min(Math.abs(p.vf), 7 * dt);
   if (frozen) p.vf -= Math.sign(p.vf) * Math.min(Math.abs(p.vf), 30 * dt);
   const maxSteer = 0.62 - 0.44 * Math.min(1, spd / 42);
-  let yaw = p.vf * Math.tan(p.steer * maxSteer) / 2.7;
+  let yaw = p.vf * Math.tan(p.steer * maxSteer) / (2.7 / Math.sqrt(heavy));
   if (p.handbrake) yaw *= 1.6;
   p.h += yaw * dt;
   p.vl += -yaw * p.vf * (p.handbrake ? 0.35 : 0.05) * dt;
@@ -163,7 +221,6 @@ function updatePlayer(dt) {
   p.vx = fx * p.vf + rx * p.vl; p.vz = fz * p.vf + rz * p.vl;
   const ox = p.x, oz = p.z;
   p.x += p.vx * dt; p.z += p.vz * dt;
-  // collisions
   const cars = traffic.cars.concat(police.active ? [police] : []);
   let hit = null;
   collide(p, world.colliders.boxes, world.colliders.circles, (nx, nz, obj) => { hit = hit || { nx, nz, obj }; });
@@ -177,10 +234,9 @@ function updatePlayer(dt) {
       if (impact > 5 && (hit.car || hit.obj.kind === 'pole' || hit.obj.kind === 'tree')) rules.collision(p.x, p.z);
     } else p.vf *= 0.92;
   }
-  // limit world
   const lim = 760; p.x = Math.max(-lim, Math.min(lim, p.x)); p.z = Math.max(-lim, Math.min(lim, p.z));
   const moved = Math.hypot(p.x - ox, p.z - oz);
-  p.speed = Math.min(moved / dt, Math.hypot(p.vx, p.vz));
+  p.speed = dt > 0 ? Math.min(moved / dt, Math.hypot(p.vx, p.vz)) : 0;
   p.kmh = p.speed * 3.6;
   if (p.drunk > 0) { p.drunk -= dt; if (p.drunk <= 0) { p.duiReported = false; ui.info('酒意退了。下次記得：喝酒不開車。'); } }
 
@@ -211,25 +267,28 @@ function updatePolice(dt) {
   if (police.state === 'idle') {
     if (state.pending.length && state.dispatchAt && world.time > state.dispatchAt) { state.dispatchAt = 0; spawnPolice(); }
     sound.siren(false);
-    return;
+    return false;
   }
   const p = player, P = police;
-  const dx = p.x - P.x, dz = p.z - P.z, dist = Math.hypot(dx, dz);
-  let target = { x: p.x, z: p.z }, want = 0;
+  const dist = Math.hypot(p.x - P.x, p.z - P.z);
+  let target = { x: p.x, z: p.z }, want = 0, prompting = false;
   if (P.state === 'chase') {
     target = { x: p.x - Math.sin(p.h) * 7, z: p.z - Math.cos(p.h) * 7 };
     want = dist > 40 ? 52 : Math.max(6, p.speed + dist * 0.5);
-    if (dist < 15) { P.state = 'pull'; P.timer = 8; sound.alert(); }
+    if (dist < 15) { P.state = 'pull'; P.timer = 8; state.pullStart = world.time; sound.alert(); }
     P.far = dist > 320 ? P.far + dt : 0;
-    if (P.far > 12) { mailedTickets(); return; }
+    if (P.far > 12) { mailedTickets(); return false; }
   } else if (P.state === 'pull') {
+    prompting = true;
     target = { x: p.x - Math.sin(p.h) * 9, z: p.z - Math.cos(p.h) * 9 };
     want = Math.max(0, Math.min(p.speed + (dist - 9) * 0.8, 50));
     P.timer -= dt;
     P.still = p.kmh < 3 ? P.still + dt : 0;
     ui.prompt('🚨 警察：前方車輛請靠邊停車！', `放開油門並停車（${Math.max(0, P.timer).toFixed(1)} 秒）`, Math.max(0, P.timer) / 8);
-    if (P.still > 0.8) { P.state = 'ticket'; ui.hidePrompt(); issueTickets(false); }
-    else if (P.timer <= 0) {
+    if (P.still > 0.8) {
+      if (world.time - state.pullStart < 3.2) stats().quickStop++;
+      P.state = 'ticket'; ui.hidePrompt(); issueTickets(false);
+    } else if (P.timer <= 0) {
       rules.report('evading-police', { cool: 2 });
       P.state = 'chase'; ui.hidePrompt();
     }
@@ -243,18 +302,15 @@ function updatePolice(dt) {
     P.timer -= dt;
     if (P.timer < 0 || dist > 140) { P.state = 'idle'; P.active = false; P.mesh.visible = false; if (state.pending.length) state.dispatchAt = world.time + 1.5; }
   }
-  // steering
   const tx = target.x - P.x, tz = target.z - P.z;
   const desired = Math.atan2(tx, tz);
   let dh = Math.atan2(Math.sin(desired - P.h), Math.cos(desired - P.h));
-  const close = Math.hypot(tx, tz);
-  if (close < 2) { dh = Math.atan2(Math.sin(p.h - P.h), Math.cos(p.h - P.h)); }
+  if (Math.hypot(tx, tz) < 2) dh = Math.atan2(Math.sin(p.h - P.h), Math.cos(p.h - P.h));
   P.h += Math.max(-2.2 * dt, Math.min(2.2 * dt, dh * 3 * dt));
   if (Math.abs(dh) > 1.2) want = Math.min(want, 14);
   P.v += Math.sign(want - P.v) * Math.min(Math.abs(want - P.v), (want > P.v ? 20 : 30) * dt);
   P.x += Math.sin(P.h) * P.v * dt; P.z += Math.cos(P.h) * P.v * dt;
   collide(P, world.colliders.boxes, world.colliders.circles);
-  // stuck → teleport behind the player out of view
   P.stuck += dt;
   if (P.stuck > 2) {
     const moved = Math.hypot(P.x - P.lastX, P.z - P.lastZ);
@@ -267,31 +323,83 @@ function updatePolice(dt) {
   const b = P.mesh.userData.beacon, f = (world.time * 6 | 0) % 2;
   b.red.visible = !!f; b.blue.visible = !f;
   sound.siren(P.state !== 'leave', dist);
+  return prompting;
 }
 
 async function issueTickets(mailed) {
   const list = state.pending.splice(0);
   if (!list.length) { police.state = 'leave'; police.timer = 6; return; }
+  stats().maxBatch = Math.max(stats().maxBatch, list.length);
   state.paused = true;
   if (!mailed) { player.vf = 0; player.vl = 0; }
   for (const t of list) sound.reveal(t.v.rarity);
   await ui.showTickets(list, mailed);
   sound.tick();
-  state.paused = false;
+  state.paused = state.menu;
   if (!mailed) { police.state = 'leave'; police.timer = 6; police.h = player.h; }
+  checkAchievements();
 }
 function mailedTickets() {
   ui.hidePrompt();
   police.state = 'idle'; police.active = false; police.mesh.visible = false;
   sound.siren(false);
+  stats().mailed++;
   ui.info('你甩掉了警車……但車牌已被拍下。');
   setTimeout(() => issueTickets(true), 1200);
 }
+
+/* ---------------- achievements ---------------- */
+function checkAchievements() {
+  const s = save();
+  for (const a of ACHIEVEMENTS) {
+    if (s.ach[a.id] || !a.check(s)) continue;
+    s.ach[a.id] = Date.now();
+    ui.achievement(a);
+    sound.fanfare();
+    if (a.reward) { const sk = SKINS.find(k => k.id === a.reward); setTimeout(() => ui.info(`🎁 解鎖新造型「${sk.name}」！按 Tab 到車庫換車`), 1200); }
+    storeSave(s);
+  }
+}
+
+/* ---------------- time of day ---------------- */
+const TOD = [
+  { name: '白天', top: 0x3b76d6, mid: 0x8cc6ff, hor: 0xffe4cf, fog: 0xd8e6f2, hs: 0xcfe4ff, hg: 0xa6c48a, hi: 1.55, sc: 0xfff1dc, si: 2.4, night: 0, sun: [4, 3.4, 2.4] },
+  { name: '黃昏', top: 0x2f3a8a, mid: 0xc77aa6, hor: 0xffaa72, fog: 0xe3ae98, hs: 0xffc8b0, hg: 0x8a7a8a, hi: 1.25, sc: 0xffa070, si: 2.0, night: 0.45, sun: [4, 1.8, 0.9] },
+  { name: '夜晚', top: 0x050920, mid: 0x141c4a, hor: 0x3a3266, fog: 0x1a1f40, hs: 0x6070c0, hg: 0x2a2a44, hi: 0.8, sc: 0x9fb0ff, si: 0.6, night: 1, sun: [1.6, 1.7, 2.3] },
+];
+const cur = { top: new THREE.Color(), mid: new THREE.Color(), hor: new THREE.Color(), fog: new THREE.Color(), hs: new THREE.Color(), hg: new THREE.Color(), sc: new THREE.Color(), sun: new THREE.Color(), hi: 1.55, si: 2.4, night: 0 };
+const tmpC = new THREE.Color();
+function applyTod(dt, snap = false) {
+  const T = TOD[state.tod];
+  if (!snap && Math.abs(cur.night - T.night) < 0.001 && cur.top.getHex() === T.top) return;
+  const k = snap ? 1 : 1 - Math.exp(-dt * 1.6);
+  for (const key of ['top', 'mid', 'hor', 'fog', 'hs', 'hg', 'sc']) cur[key].lerp(tmpC.setHex(T[key]), k);
+  cur.sun.lerp(tmpC.setRGB(...T.sun), k);
+  cur.hi += (T.hi - cur.hi) * k; cur.si += (T.si - cur.si) * k; cur.night += (T.night - cur.night) * k;
+  const u = world.sky.material.uniforms;
+  u.top.value.copy(cur.top); u.mid.value.copy(cur.mid); u.hor.value.copy(cur.hor);
+  scene.fog.color.copy(cur.fog);
+  hemi.color.copy(cur.hs); hemi.groundColor.copy(cur.hg); hemi.intensity = cur.hi;
+  sunL.color.copy(cur.sc); sunL.intensity = cur.si;
+  world.sunDisk.material.color.copy(cur.sun);
+  stars.material.opacity = Math.max(0, cur.night - 0.3);
+  headlight.intensity = cur.night * 140;
+  world.setNight(cur.night);
+  document.body.classList.toggle('night', cur.night > 0.6);
+}
+applyTod(0, true);
 
 /* ---------------- camera ---------------- */
 const camPos = new THREE.Vector3(player.x - 12, 6, player.z), camLook = new THREE.Vector3();
 function updateCamera(dt) {
   const p = player, fx = Math.sin(p.h), fz = Math.cos(p.h);
+  if (state.garageCam) {
+    const a = performance.now() / 2500;
+    camPos.lerp(new THREE.Vector3(p.x + Math.cos(a) * 9, 3.2, p.z + Math.sin(a) * 9), 1 - Math.exp(-dt * 4));
+    camera.position.copy(camPos);
+    camera.lookAt(p.x, 1.1, p.z);
+    return;
+  }
   const modes = [[10.5, 4.6, 4], [6.5, 2.6, 6], [0.01, 42, 0]];
   const [back, up, ahead] = modes[state.camMode];
   const want = new THREE.Vector3(p.x - fx * back, up, p.z - fz * back);
@@ -307,24 +415,33 @@ function updateCamera(dt) {
   camera.lookAt(camLook);
   const fov = 58 + Math.min(16, p.kmh * 0.09);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * k; camera.updateProjectionMatrix(); }
-  sunL.position.set(p.x - 60, 110, p.z - 50);
-  sunL.target.position.set(p.x, 0, p.z);
-  world.sky.position.set(p.x, 0, p.z);
-  document.body.classList.toggle('fast', p.kmh > 110);
 }
 
 /* ---------------- taps (discrete keys) ---------------- */
 function handleTaps() {
   while (input.taps.length) {
     const code = input.taps.shift();
-    if (code === 'Tab' || (code === 'Escape' && ui.el.codexM.classList.contains('show'))) { state.paused = ui.toggleCodex(code === 'Escape' ? false : undefined) || police.state === 'ticket'; continue; }
+    if (code === 'Tab') { ui.toggleMenu(null); continue; }
+    if (code === 'Escape' && ui.isMenuOpen()) { ui.toggleMenu(null, false); continue; }
     if (!state.running || state.paused) continue;
-    if (code === 'KeyB') { player.belt = !player.belt; ui.info(player.belt ? '已繫上安全帶 ✔' : '解開了安全帶'); sound.tick(); }
+    if (code === 'KeyB') {
+      player.belt = !player.belt; sound.tick();
+      ui.info(player.belt ? '已繫上安全帶 ✔' : '解開了安全帶');
+      if (player.belt && state.sessionDrive < 3) stats().beltFirst = true;
+    }
     if (code === 'KeyP') { player.phone = !player.phone; sound.tick(); }
     if (code === 'KeyQ') { player.sigL = !player.sigL; player.sigR = false; sound.tick(); }
     if (code === 'KeyE') { player.sigR = !player.sigR; player.sigL = false; sound.tick(); }
     if (code === 'KeyC') state.camMode = (state.camMode + 1) % 3;
     if (code === 'KeyM') { sound.setMuted(!sound.muted); ui.info(sound.muted ? '音效已關閉' : '音效已開啟'); }
+    if (code === 'KeyN') { state.tod = (state.tod + 1) % TOD.length; ui.info(`🕒 切換為${TOD[state.tod].name}`); }
+    if (code === 'KeyH') { if (save().skin === 'garbage') state.hornElise = 6; else sound.horn(); }
+    if (code === 'KeyR') {
+      const r = traffic.report(player);
+      if (r === 'none') ui.info('📹 附近沒有可以檢舉的三寶');
+      else if (r === 'dup') ui.info('📹 這位三寶你已經檢舉過了');
+      else { stats().reports++; sound.shutter(); ui.info(`📹 檢舉成功！行車紀錄器影像已上傳（累計 ${stats().reports} 件）`); }
+    }
     if (code === 'KeyF' && nearDrink()) {
       player.drunk = 45; player.duiReported = false;
       ui.info('🍺 你喝了一杯啤酒……（這是酒駕情境示範）');
@@ -334,56 +451,98 @@ function handleTaps() {
 }
 const nearDrink = () => world.drinkSpot && Math.hypot(player.x - world.drinkSpot.x, player.z - world.drinkSpot.z) < 4.5 && player.kmh < 5;
 
+/* ---------------- progress tracking ---------------- */
+function track(dt, res) {
+  const s = stats(), d = player.speed * dt;
+  s.drive += d; state.sessionDrive += d;
+  s.maxKmh = Math.max(s.maxKmh, player.kmh);
+  if (cur.night > 0.7) s.nightDrive += d;
+  if (res.zone.id === 'market') s.market = true;
+  if (world.temple && Math.hypot(world.temple.x - player.x, world.temple.z - player.z) < 40) s.temple = true;
+  if (res.info.type === 'ring') {
+    const side = Math.abs(player.z) >= Math.abs(player.x) ? (player.z < 0 ? 'N' : 'S') : (player.x < 0 ? 'W' : 'E');
+    if (!s.ringSides.includes(side)) s.ringSides.push(side);
+  }
+  const g = traffic.garbage;
+  const gd = Math.hypot(g.x - player.x, g.z - player.z);
+  if (gd < 25) s.garbage += dt;
+  sound.elise(true, state.hornElise > 0 ? 6 : gd);
+  if (state.hornElise > 0) state.hornElise -= dt;
+}
+
 /* ---------------- loop ---------------- */
 let last = performance.now(), blinkT = 0, mmT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
   last = now;
   handleTaps();
   if (!state.paused) world.time += dt;
   world.update(world.time, dt);
+  applyTod(dt);
   if (state.running && !state.paused) {
     updatePlayer(dt);
-    traffic.update(dt, world.time, [player, police.active ? police : { x: 1e5, z: 1e5 }]);
+    traffic.update(dt, world.time, [player, police.active ? police : { x: 1e5, z: 1e5 }], player);
     const suppress = police.state === 'pull' || police.state === 'ticket';
     const res = rules.update(dt, player, suppress);
     if (player.cancelSignals) { player.sigL = player.sigR = false; player.cancelSignals = false; }
-    updatePolice(dt);
+    const policePrompt = updatePolice(dt);
+    const ambPrompt = chaos.update(dt, world.time, player, res.info);
     if (res.zone.id !== state.zoneId) { state.zoneId = res.zone.id; ui.zoneBanner(res.zone); }
     ui.setSpeed(player.kmh, res.zone);
-    state.clean += player.speed * dt / 1000;
+    state.clean += (player.speed * dt / 1000) || 0;
     ui.setClean(state.clean);
-    if (state.clean > (ui.save.best || 0) + 0.01) { ui.save.best = state.clean; }
-    if (police.state === 'idle' && nearDrink()) ui.prompt('夜市啤酒攤', '按 F 喝一杯（之後開車就是酒駕）', null, 'interact');
-    else if (police.state !== 'pull') ui.hidePrompt();
+    if (state.clean > (save().best || 0) + 0.01) save().best = state.clean;
+    track(dt, res);
+    if (!policePrompt) {
+      if (ambPrompt) ui.prompt(ambPrompt.title, ambPrompt.sub, null, 'amb');
+      else if (police.state === 'idle' && nearDrink()) ui.prompt('夜市啤酒攤', '按 F 喝一杯（之後開車就是酒駕）', null, 'interact');
+      else ui.hidePrompt();
+    }
+    const sb = traffic.cars.find(c => c.sanbao && !c.sanbao.reported && Math.hypot(c.x - player.x, c.z - player.z) < 40);
+    ui.hint(sb ? '⚠ 三寶就在附近！按 <kbd>R</kbd> 用行車紀錄器檢舉' : '');
     sound.engine(player.speed, input.keys.up);
-  } else if (!state.running) {
-    // attract mode: orbit the city
+    state.achT -= dt;
+    if (state.achT < 0) { state.achT = 0.5; checkAchievements(); }
+  } else if (!state.running && !state.garageCam) {
     const a = world.time * 0.05;
     camera.position.set(Math.cos(a) * 120, 55, Math.sin(a) * 120);
     camera.lookAt(0, 0, 0);
   }
-  if (state.running) updateCamera(dt);
+  if (state.running || state.garageCam) updateCamera(dt);
+  const p = player;
+  sunL.position.set(p.x - 60, 110, p.z - 50);
+  sunL.target.position.set(p.x, 0, p.z);
+  world.sky.position.set(p.x, 0, p.z);
+  stars.position.set(p.x, 0, p.z);
+  document.body.classList.toggle('fast', p.kmh > 110);
   blinkT += dt;
   const blink = (blinkT % 0.8) < 0.4;
   setIndicators(car, player.sigL, player.sigR, blink);
+  if (car.userData.underglow) car.userData.underglow.material.color.setHSL((performance.now() / 5000) % 1, 1, 0.75);
   ui.setStatus({ belt: player.belt, phone: player.phone, sigL: player.sigL, sigR: player.sigR, blink, drunk: player.drunk });
   ui.setDrunk(Math.max(0, player.drunk));
   mmT -= dt;
-  if (mmT <= 0 && state.running) { mmT = 0.1; ui.drawMinimap(player, police.active ? police : null, traffic.cars, world.drinkSpot); }
+  if (mmT <= 0 && state.running) {
+    mmT = 0.1;
+    ui.drawMinimap(player, police.active ? police : null, traffic.cars, world.drinkSpot, { amb: chaos.amb.active ? chaos.amb.mesh.position : null, temple: world.temple, reporters: chaos.reporters });
+  }
   composer.render();
 }
 requestAnimationFrame(frame);
-window.__fines = { player, police, state, world, traffic, rules };
+window.__fines = { player, police, state, world, traffic, rules, chaos, ui };
 
-// persist best record occasionally
-setInterval(() => { try { localStorage.setItem('fines.save.v1', JSON.stringify(ui.save)); } catch { /* ignore */ } }, 5000);
+setInterval(() => storeSave(save()), 5000);
+addEventListener('pagehide', () => storeSave(save()));
 
 ui.startScreen().then(() => {
   sound.init();
+  if (ui.isMenuOpen()) ui.toggleMenu(null, false);
   state.running = true;
+  state.paused = false;
+  state.garageCam = false;
   camPos.set(player.x - 30, 14, player.z);
   ui.zoneBanner(zoneAt(player.x, player.z));
   setTimeout(() => ui.info('提示：上路前記得按 B 繫安全帶。'), 1500);
+  setTimeout(() => ui.info('晴空市有三寶、檢舉魔人和機車海，小心駕駛！'), 5000);
 });

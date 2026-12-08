@@ -299,6 +299,36 @@ export const VIOLATIONS = [
   "extra": "吊扣駕駛執照",
   "summary": "員警依法攔停時，駕駛人應停車接受稽查；不服攔停加速逃逸，罰鍰高並吊扣駕照。",
   "rarity": 5
+ },
+ {
+  "slug": "scooter-box",
+  "name": "汽車占用機車停等區",
+  "short": "占用機車停等區",
+  "category": "marking",
+  "categoryName": "標誌標線",
+  "article": "第60條第2項第3款",
+  "fine": [
+   900,
+   1800
+  ],
+  "extra": "",
+  "summary": "路口停止線前畫有「機車停等區」時，汽車必須停在後方的汽車停止線，不可以把車頭開進機車專用的停等格。",
+  "rarity": 3
+ },
+ {
+  "slug": "ambulance-yield",
+  "name": "未避讓救護車等緊急車輛",
+  "short": "未讓救護車",
+  "category": "accident",
+  "categoryName": "事故與攔查",
+  "article": "第45條第2項",
+  "fine": [
+   3600,
+   3600
+  ],
+  "extra": "另有吊扣或吊銷駕駛執照等處分，以最新條文為準",
+  "summary": "聽到消防車、救護車、警備車等緊急車輛的警號時，應立即減速靠邊避讓，讓出「生命通道」。",
+  "rarity": 4
  }
 ];
 export const BY_SLUG = Object.fromEntries(VIOLATIONS.map(v => [v.slug, v]));

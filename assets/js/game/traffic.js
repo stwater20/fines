@@ -1,42 +1,63 @@
-// NPC traffic and pedestrians
+// NPC traffic (cars, scooter swarms, garbage truck, 三寶) and pedestrians
 import * as THREE from 'three';
-import { makeCar, makePed } from './vehicles.js';
+import { makeCar, makePed, makeScooter, makeGarbage, makeLabel, setIndicators } from './vehicles.js';
 import { LINES, HALF, CITY, RING_IN, ONE_WAY_X, G, getIx, lightFor } from './world.js';
 
-const NPC_COLORS = [0xffb3c1, 0x9ed8ff, 0xffe08a, 0xb8f2c2, 0xd4c1ff, 0xffffff, 0xff9f80, 0x8fb0ff];
+const NPC_COLORS = [0xffb3c1, 0x9ed8ff, 0xffe08a, 0xb8f2c2, 0xd4c1ff, 0xffffff, 0xff9f80, 0x8fb0ff, 0xc9ccd6, 0x3d4a7a];
+const SANBAO = {
+  weave: '三寶：蛇行亂切',
+  hazard: '三寶：雙黃燈臨停',
+  redrun: '三寶：闖紅燈',
+  brake: '三寶：亂急煞',
+};
 
 function laneList() {
   const lanes = [];
   for (const c of LINES) {
-    // vertical
-    if (c === ONE_WAY_X) {
-      lanes.push({ axis: 'v', c, pos: c + 3, dir: -1 }, { axis: 'v', c, pos: c - 3, dir: -1 });
-    } else {
-      lanes.push({ axis: 'v', c, pos: c + 3, dir: -1 }, { axis: 'v', c, pos: c - 3, dir: 1 });
-    }
+    if (c === ONE_WAY_X) lanes.push({ axis: 'v', c, pos: c + 3, dir: -1 }, { axis: 'v', c, pos: c - 3, dir: -1 });
+    else lanes.push({ axis: 'v', c, pos: c + 3, dir: -1 }, { axis: 'v', c, pos: c - 3, dir: 1 });
     lanes.push({ axis: 'h', c, pos: c + 3, dir: 1 }, { axis: 'h', c, pos: c - 3, dir: -1 });
   }
-  for (const l of lanes) l.range = l.c === 0 ? RING_IN - 4 : CITY - 2;
+  for (const l of lanes) { l.range = l.c === 0 ? RING_IN - 4 : CITY - 2; l.curb = Math.sign(l.pos - l.c); }
   return lanes;
 }
 
 export class Traffic {
-  constructor(scene, world) {
+  constructor(scene, world, events = {}) {
     this.scene = scene;
     this.world = world;
+    this.events = events;
     this.lanes = laneList();
     this.cars = [];
     this.peds = [];
+    this.sbTimer = 12;
     let n = 0;
+    const add = (lane, kind, opts = {}) => {
+      const mesh = kind === 'scooter' ? makeScooter(opts) : kind === 'garbage' ? makeGarbage() : makeCar(NPC_COLORS[n++ % NPC_COLORS.length]);
+      scene.add(mesh);
+      const s = this.avoidIx(-lane.range + Math.random() * lane.range * 2);
+      const car = {
+        mesh, lane, kind, s, v: 6, x: 0, z: 0, h: 0, lat: kind === 'scooter' ? lane.curb * 1.7 : 0, baseLat: kind === 'scooter' ? lane.curb * 1.7 : 0,
+        vmax: kind === 'scooter' ? 11 + Math.random() * 5 : kind === 'garbage' ? 5 : 9 + Math.random() * 4,
+        r: kind === 'scooter' ? 0.8 : kind === 'garbage' ? 2.7 : 2.1, npc: true,
+        runRed: !!opts.delivery && Math.random() < 0.35, delivery: !!opts.delivery, sanbao: null, label: null, timer: 0,
+      };
+      if (kind === 'scooter') car.vmax *= opts.delivery ? 1.25 : 1;
+      this.cars.push(car);
+      this.place(car);
+      return car;
+    };
     for (const lane of this.lanes) {
-      const count = lane.c === 0 ? 2 : 1;
-      for (let k = 0; k < count; k++) {
-        const mesh = makeCar(NPC_COLORS[n++ % NPC_COLORS.length]);
-        scene.add(mesh);
-        const s = -lane.range + Math.random() * lane.range * 2;
-        this.cars.push({ mesh, lane, s: this.avoidIx(s), v: 9, vmax: 9 + Math.random() * 4, x: 0, z: 0, h: 0, r: 2.1, npc: true });
-      }
+      for (let k = 0; k < (lane.c === 0 ? 2 : 1); k++) add(lane, 'car');
+      for (let k = 0; k < (lane.c === 0 ? 2 : 1); k++) add(lane, 'scooter', { delivery: Math.random() < 0.3 });
     }
+    // garbage truck playing 給愛麗絲
+    const gl = this.lanes.find(l => l.axis === 'h' && l.c === -70 && l.dir === 1);
+    this.garbage = add(gl, 'garbage');
+    this.garbage.stopEvery = 20;
+    this.garbage.collecting = 0;
+    this.chasers = [0, 1, 2].map(() => { const p = makePed(); p.visible = false; scene.add(p); const bag = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshToonMaterial({ color: 0xffffff })); bag.position.set(0.35, 0.9, 0.3); p.add(bag); return p; });
+
     for (let k = 0; k < 22; k++) {
       const mesh = makePed();
       mesh.visible = false;
@@ -45,61 +66,140 @@ export class Traffic {
     }
   }
 
-  avoidIx(s) { // don't spawn in the middle of an intersection
+  avoidIx(s) {
     const near = Math.round(s / G) * G;
-    return Math.abs(s - near) < 14 ? near + 20 : s;
+    return Math.abs(s - near) < 16 ? near + 22 : s;
   }
 
   place(car) {
     const { lane } = car;
-    if (lane.axis === 'v') { car.x = lane.pos; car.z = car.s; car.h = lane.dir > 0 ? 0 : Math.PI; }
-    else { car.x = car.s; car.z = lane.pos; car.h = lane.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
+    if (lane.axis === 'v') { car.x = lane.pos + car.lat; car.z = car.s; car.h = lane.dir > 0 ? 0 : Math.PI; }
+    else { car.x = car.s; car.z = lane.pos + car.lat; car.h = lane.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
     car.mesh.position.set(car.x, 0, car.z);
-    car.mesh.rotation.y = car.h;
+    car.mesh.rotation.y = car.h + (car.yawOff || 0);
   }
 
-  /** others: array of {x,z} obstacles (player, police) */
-  update(dt, t, others) {
+  update(dt, t, others, player) {
     const all = this.cars.concat(others);
+    const blink = (t % 0.8) < 0.4;
     for (const car of this.cars) {
       const { lane } = car;
+      const scooter = car.kind === 'scooter';
       let target = car.vmax;
+      const sb = car.sanbao;
       // next intersection ahead
       const sNext = lane.dir > 0 ? Math.ceil((car.s + 0.01) / G) * G : Math.floor((car.s - 0.01) / G) * G;
-      if (Math.abs(sNext) <= 140) {
+      if (Math.abs(sNext) <= 140 && !(car.runRed || (sb && sb.type === 'redrun'))) {
         const ix = lane.axis === 'v' ? getIx(lane.c, sNext) : getIx(sNext, lane.c);
-        const stopAt = sNext - lane.dir * (HALF + 5.8);
+        const stopAt = sNext - lane.dir * (HALF + (scooter ? 5.8 : car.kind === 'garbage' ? 11.5 : 10.4));
         const dist = (stopAt - car.s) * lane.dir;
         if (ix && ix.type === 'signal' && dist > -0.5 && dist < 30) {
           const L = lightFor(ix, lane.axis, t);
-          if (L === 'r' || (L === 'y' && dist > 6)) target = Math.min(target, Math.max(0, dist - 0.5) * 0.9);
+          if (L === 'r' || (L === 'y' && dist > 6)) target = Math.min(target, Math.max(0, dist - 0.3) * 0.9);
         } else if (ix && ix.type === 'stop' && ix.minor === lane.axis && dist > -0.5 && dist < 20) {
           target = Math.min(target, 2 + Math.max(0, dist) * 0.5);
         }
       }
-      // obstacles ahead (cars, player, pedestrians)
+      // obstacles ahead
       const fx = lane.axis === 'v' ? 0 : lane.dir, fz = lane.axis === 'v' ? lane.dir : 0;
-      const look = 8 + car.v * 0.9;
+      const look = 7 + car.v * 0.9;
+      const band = scooter ? 0.9 : 1.4;
+      const gap = scooter ? 2.2 : 5.5;
       for (const o of all) {
-        if (o === car) continue;
+        if (o === car || o.hidden) continue;
         const dx = o.x - car.x, dz = o.z - car.z;
         const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
-        if (ahead > 0 && ahead < look && side < 2.6) target = Math.min(target, Math.max(0, ahead - 6) * 0.8);
+        if (ahead > 0 && ahead < look && side < band + (o.r > 1.5 ? 0.9 : 0.2)) target = Math.min(target, Math.max(0, ahead - gap) * 0.8);
       }
       for (const p of this.peds) {
         if (p.state !== 'cross') continue;
         const dx = p.x - car.x, dz = p.z - car.z;
         const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
-        if (ahead > 0 && ahead < 16 && side < HALF + 1) target = Math.min(target, Math.max(0, ahead - 4) * 0.7);
+        if (ahead > 0 && ahead < 16 && side < HALF + 1) target = Math.min(target, Math.max(0, ahead - 3.5) * 0.7);
       }
-      const acc = target > car.v ? 4 : 9;
+      // garbage truck collection stops
+      if (car.kind === 'garbage') {
+        car.stopEvery -= dt;
+        if (car.stopEvery < 0 && car.collecting <= 0) { car.collecting = 7; car.stopEvery = 22; }
+        if (car.collecting > 0) { car.collecting -= dt; target = 0; }
+      }
+      // 三寶 behaviours
+      if (sb) {
+        sb.t -= dt;
+        if (sb.type === 'weave') { car.lat = Math.sin(t * 1.5 + car.s * 0.05) * 3.4; car.yawOff = Math.cos(t * 1.5) * 0.25 * lane.dir; }
+        if (sb.type === 'hazard') { target = sb.t > 4 ? 0 : target; car.lat += (lane.curb * 1.4 - car.lat) * Math.min(1, dt * 2); setIndicators(car.mesh, true, true, blink); }
+        if (sb.type === 'redrun') target = Math.max(target, 14);
+        if (sb.type === 'brake') { sb.bt = (sb.bt ?? 3) - dt; if (sb.bt < 0) { sb.hold = 1.3; sb.bt = 2.5 + Math.random() * 3; } if (sb.hold > 0) { sb.hold -= dt; target = 0; car.v = Math.max(0, car.v - 25 * dt); } }
+        if (sb.t <= 0) this.clearSanbao(car);
+      }
+      const acc = target > car.v ? (scooter ? 6 : 4) : 10;
       car.v += Math.sign(target - car.v) * Math.min(Math.abs(target - car.v), acc * dt);
       car.s += car.v * lane.dir * dt;
-      if (car.s * lane.dir > lane.range) car.s = -lane.dir * lane.range;
+      if (car.s * lane.dir > lane.range) { car.s = -lane.dir * lane.range; if (car.sanbao) this.clearSanbao(car); }
       this.place(car);
-      for (const w of car.mesh.userData.wheels) w.rotation.x += car.v * dt / 0.44;
+      for (const w of car.mesh.userData.wheels) w.rotation.x += car.v * dt / (scooter ? 0.26 : 0.44);
     }
-    this.updatePeds(dt, t, others[0]);
+    this.updateGarbage(t);
+    this.updateSanbao(dt, player);
+    this.updatePeds(dt, t, player);
+  }
+
+  updateGarbage(t) {
+    const g = this.garbage, on = g.collecting > 0;
+    const fx = g.lane.axis === 'v' ? 0 : g.lane.dir, fz = g.lane.axis === 'v' ? g.lane.dir : 0;
+    this.chasers.forEach((p, k) => {
+      p.visible = on;
+      if (!on) return;
+      const back = 3.8 + k * 1.1, side = (k - 1) * 1.1 + g.lane.curb * 2.6;
+      const hop = Math.abs(Math.sin(t * 8 + k)) * 0.25;
+      if (g.lane.axis === 'h') p.position.set(g.x - fx * back, hop, g.z + side);
+      else p.position.set(g.x + side, hop, g.z - fz * back);
+      p.rotation.y = g.h + Math.PI;
+    });
+  }
+
+  updateSanbao(dt, player) {
+    this.sbTimer -= dt;
+    const active = this.cars.filter(c => c.sanbao);
+    for (const c of active) {
+      if (!c.sanbao.seen && Math.hypot(c.x - player.x, c.z - player.z) < 60) { c.sanbao.seen = true; this.events.sanbaoSeen?.(c); }
+    }
+    if (this.sbTimer > 0 || active.length >= 2) return;
+    this.sbTimer = 14 + Math.random() * 12;
+    const cands = this.cars.filter(c => c.kind === 'car' && !c.sanbao && (() => { const d = Math.hypot(c.x - player.x, c.z - player.z); return d > 25 && d < 110; })());
+    if (!cands.length) return;
+    const car = cands[Math.floor(Math.random() * cands.length)];
+    const types = Object.keys(SANBAO);
+    const type = types[Math.floor(Math.random() * types.length)];
+    car.sanbao = { type, t: 28 + Math.random() * 12, reported: false };
+    car.label = makeLabel(SANBAO[type], '#ff4f6d', '#fff', 1.15);
+    car.label.position.set(0, 3.4, 0);
+    car.mesh.add(car.label);
+  }
+
+  clearSanbao(car) {
+    if (car.label) { car.mesh.remove(car.label); car.label.material.map.dispose(); car.label = null; }
+    car.sanbao = null; car.lat = car.baseLat; car.yawOff = 0;
+    setIndicators(car.mesh, false, false, false);
+  }
+
+  /** dash-cam report: returns the reported 三寶 or a reason string */
+  report(player) {
+    let best = null, bd = 40;
+    for (const c of this.cars) {
+      if (!c.sanbao) continue;
+      const d = Math.hypot(c.x - player.x, c.z - player.z);
+      if (d < bd) { bd = d; best = c; }
+    }
+    if (!best) return 'none';
+    if (best.sanbao.reported) return 'dup';
+    best.sanbao.reported = true;
+    if (best.label) { best.mesh.remove(best.label); }
+    best.label = makeLabel('已檢舉 ✔', '#2f9e6e', '#fff', 1.1);
+    best.label.position.set(0, 3.4, 0);
+    best.mesh.add(best.label);
+    best.sanbao.t = Math.min(best.sanbao.t, 6);
+    return best;
   }
 
   updatePeds(dt, t, player) {
@@ -108,7 +208,6 @@ export class Traffic {
       if (p.state === 'idle') {
         p.timer -= dt;
         if (p.timer > 0) continue;
-        // choose a crosswalk near the player
         const near = cws.filter(c => Math.hypot((c.rect[0] + c.rect[1]) / 2 - player.x, (c.rect[2] + c.rect[3]) / 2 - player.z) < 130
           && !this.peds.some(q => q.cw === c && q.state !== 'idle'));
         if (!near.length) { p.timer = 1; continue; }
@@ -128,7 +227,6 @@ export class Traffic {
       } else if (p.state === 'cross' || p.state === 'leave') {
         const step = p.speed * dt * p.dirSign;
         if (p.cw.walkAxis === 'x') p.x += step; else p.z += step;
-        p.t += dt;
         const [x0, x1, z0, z1] = p.cw.rect;
         const v = p.cw.walkAxis === 'x' ? p.x : p.z;
         const lo = p.cw.walkAxis === 'x' ? x0 : z0, hi = p.cw.walkAxis === 'x' ? x1 : z1;
@@ -136,21 +234,18 @@ export class Traffic {
         if (p.state === 'leave') { p.leave -= dt; if (p.leave < 0) { p.state = 'idle'; p.cw = null; p.timer = 2 + Math.random() * 6; p.mesh.visible = false; } }
       }
       if (p.state === 'idle') continue;
-      // dodge the player comically
       const d = Math.hypot(player.x - p.x, player.z - p.z);
       if (d < 3.2 && player.speed > 2 && p.dodge <= 0) p.dodge = 0.6;
       p.dodge -= dt;
       const hop = p.dodge > 0 ? Math.sin((0.6 - p.dodge) / 0.6 * Math.PI) * 1.4 : 0;
       p.mesh.position.set(p.x, hop, p.z);
       const walking = p.state !== 'wait';
-      const ang = p.cw.walkAxis === 'x' ? (p.dirSign > 0 ? Math.PI / 2 : -Math.PI / 2) : (p.dirSign > 0 ? 0 : Math.PI);
-      p.mesh.rotation.y = ang;
+      p.mesh.rotation.y = p.cw.walkAxis === 'x' ? (p.dirSign > 0 ? Math.PI / 2 : -Math.PI / 2) : (p.dirSign > 0 ? 0 : Math.PI);
       const sw = walking ? Math.sin(t * 9 + p.speed * 10) * 0.5 : 0;
       p.mesh.userData.legs[0].rotation.x = sw; p.mesh.userData.legs[1].rotation.x = -sw;
     }
   }
 
-  /** pedestrians currently on a crosswalk */
   crossingOn(cw) {
     const [x0, x1, z0, z1] = cw.rect;
     return this.peds.some(p => p.cw === cw && p.state === 'cross' && p.x >= x0 - 0.3 && p.x <= x1 + 0.3 && p.z >= z0 - 0.3 && p.z <= z1 + 0.3);

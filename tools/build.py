@@ -13,6 +13,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from violations_data import VIOLATIONS, CATEGORIES, LAW_PCODE, rarity  # noqa: E402
+from guides_data import GUIDES  # noqa: E402
+BY_SLUG = {v['slug']: v for v in VIOLATIONS}
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 BASE_URL = "https://fines.sectools.tw"
@@ -114,6 +116,7 @@ def nav(prefix, active=""):
   </a>
   <nav class="nav">
     {a('violations/', '違規圖鑑', 'violations')}
+    {a('guides/', '專題', 'guides')}
     {a('play/', '開始遊戲', 'play')}
   </nav>
 </header>"""
@@ -124,7 +127,7 @@ def footer(prefix):
   <div class="foot-orn" aria-hidden="true">◇ ─── ◆ ─── ◇</div>
   <p>本站內容依《道路交通管理處罰條例》整理，僅供交通安全教育與遊戲參考，不構成法律意見。
   罰鍰為法定範圍，實際金額以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" rel="noopener" target="_blank">全國法規資料庫</a>最新條文與各地裁罰基準為準。</p>
-  <p class="foot-links"><a href="{prefix}./">首頁</a> · <a href="{prefix}violations/">違規圖鑑</a> · <a href="{prefix}play/">開始遊戲</a></p>
+  <p class="foot-links"><a href="{prefix}./">首頁</a> · <a href="{prefix}violations/">違規圖鑑</a> · <a href="{prefix}guides/">專題</a> · <a href="{prefix}play/">開始遊戲</a></p>
   <p class="foot-copy">© {YEAR} {SITE_NAME} {SITE_EN}</p>
 </footer>"""
 
@@ -194,6 +197,11 @@ def build_home():
   <div class="sec-head"><span class="sec-orn">◆</span><h2>高額罰單排行</h2><p>MOST EXPENSIVE</p></div>
   <div class="vgrid">{cards}</div>
   <p class="center"><a class="btn-ghost" href="violations/">查看全部 {len(VIOLATIONS)} 種違規</a></p>
+</section>
+
+<section class="band">
+  <div class="sec-head"><span class="sec-orn">◆</span><h2>交通專題</h2><p>GUIDES</p></div>
+  <div class="ggrid">{guide_cards('')}</div>
 </section>
 
 <section class="band howto">
@@ -297,6 +305,8 @@ def build_violation(v, idx):
     rel_html = "".join(card(x, prefix) for x in related[:3])
     prev_v = VIOLATIONS[idx - 1]
     next_v = VIOLATIONS[(idx + 1) % len(VIOLATIONS)]
+    gl = [g for g in GUIDES if any(v['slug'] in sec[2] for sec in g['sections'])]
+    rel_guides = (f'<section class="vgroup"><h2 class="vgroup-h"><span>相關專題</span></h2><div class="ggrid">{guide_cards(prefix, gl)}</div></section>' if gl else '')
     extra = f'<div><dt>附加處分</dt><dd>{e(v["extra"])}</dd></div>' if v["extra"] else ""
     body = f"""<body class="page">
 {nav(prefix, 'violations')}
@@ -350,6 +360,7 @@ def build_violation(v, idx):
     <h2 class="vgroup-h"><span>相關違規</span></h2>
     <div class="vgrid">{rel_html}</div>
   </section>
+  {rel_guides}
 </main>
 {footer(prefix)}
 </body>
@@ -387,6 +398,67 @@ def build_play():
     write("play/index.html", head(title=title, desc=desc, path="/play/", prefix=prefix, jsonld=ld, extra_head=importmap) + body)
 
 
+def guide_cards(prefix, items=None):
+    out = ""
+    for g in (items or GUIDES):
+        out += f"""<a class="gcard" href="{prefix}guides/{g['slug']}/"><small>{e(g['kicker'])}</small><h3>{e(g['short'])}</h3><p>{e(g['desc'][:70])}…</p><span>閱讀專題 →</span></a>"""
+    return out
+
+
+def build_guides():
+    prefix = "../"
+    title = f"交通專題｜民眾檢舉、台灣三寶、機車停等區、行人優先｜{SITE_NAME}"
+    desc = "罰單物語交通專題：民眾檢舉怎麼運作、台灣三寶行為與罰則、機車停等區與兩段式左轉、行人優先新制，一次看懂台灣路上的眉角。"
+    ld = [breadcrumb([("首頁", "/"), ("專題", "/guides/")])]
+    body = f"""<body class="page">
+{nav(prefix, 'guides')}
+<main class="wrap">
+  <nav class="crumbs" aria-label="麵包屑"><a href="../">首頁</a><span>›</span><span>專題</span></nav>
+  <header class="page-head"><p class="eyebrow">GUIDES</p><h1>台灣交通專題</h1><p class="lead">{e(desc)}</p></header>
+  <div class="ggrid">{guide_cards(prefix)}</div>
+</main>
+{footer(prefix)}
+</body>
+</html>
+"""
+    write("guides/index.html", head(title=title, desc=desc, path="/guides/", prefix=prefix, jsonld=ld) + body)
+    for g in GUIDES:
+        p2 = "../../"
+        path = f"/guides/{g['slug']}/"
+        secs = ""
+        for h, text, rel in g["sections"]:
+            links = "".join(f'<a class="chip-v" href="../../violations/{r}/">{e(BY_SLUG[r]["short"])} · {fine_text(BY_SLUG[r]).replace("新臺幣 ", "NT$ ")}</a>' for r in rel)
+            secs += f'<section class="block"><h2><span class="sec-orn">◆</span>{e(h)}</h2><p>{e(text)}</p>{f"<div class=chips-v>{links}</div>" if links else ""}</section>'
+        faq_html = "".join(f'<details><summary>{e(q)}</summary><p>{e(a)}</p></details>' for q, a in g["faq"])
+        others = [x for x in GUIDES if x is not g]
+        ld2 = [{
+            "@context": "https://schema.org", "@type": "Article", "headline": g["title"], "description": g["desc"],
+            "inLanguage": "zh-TW", "url": BASE_URL + path, "dateModified": TODAY, "image": BASE_URL + "/assets/img/og.png",
+            "author": {"@type": "Organization", "name": SITE_NAME}, "publisher": {"@type": "Organization", "name": SITE_NAME},
+        }, {
+            "@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+                {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in g["faq"]],
+        }, breadcrumb([("首頁", "/"), ("專題", "/guides/"), (g["short"], path)])]
+        body2 = f"""<body class="page">
+{nav(p2, 'guides')}
+<main class="wrap">
+  <nav class="crumbs" aria-label="麵包屑"><a href="../../">首頁</a><span>›</span><a href="../">專題</a><span>›</span><span>{e(g['short'])}</span></nav>
+  <article class="guide">
+    <header class="page-head left"><p class="eyebrow">{e(g['kicker'])}</p><h1>{e(g['title'])}</h1><p class="lead">{e(g['desc'])}</p></header>
+    {secs}
+    <section class="block game-block"><h2><span class="sec-orn">◆</span>到晴空市親身體驗</h2><p>在 3D 開放世界裡遇見三寶、檢舉魔人與機車海，違規就會有警察來開罰單。</p><a class="btn-primary sm" href="../../play/"><span>開始遊戲</span></a></section>
+    <section class="block"><h2><span class="sec-orn">◆</span>常見問題</h2><div class="faq">{faq_html}</div></section>
+    <p class="note">本文為交通安全教育整理，不構成法律意見；法規可能修正，請以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" target="_blank" rel="noopener">全國法規資料庫</a>為準。最後更新：{TODAY}</p>
+  </article>
+  <section class="vgroup"><h2 class="vgroup-h"><span>其他專題</span></h2><div class="ggrid">{guide_cards(p2, others)}</div></section>
+</main>
+{footer(p2)}
+</body>
+</html>
+"""
+        write(f"guides/{g['slug']}/index.html", head(title=f"{g['title']}｜{SITE_NAME}", desc=g["desc"], path=path, prefix=p2, jsonld=ld2, og_type="article") + body2)
+
+
 def build_404():
     body = f"""<body class="page">
 {nav('/')}
@@ -404,7 +476,7 @@ def build_404():
 
 
 def build_sitemap():
-    urls = ["/", "/play/", "/violations/"] + [f"/violations/{v['slug']}/" for v in VIOLATIONS]
+    urls = ["/", "/play/", "/violations/", "/guides/"] + [f"/violations/{v['slug']}/" for v in VIOLATIONS] + [f"/guides/{g['slug']}/" for g in GUIDES]
     items = "\n".join(f"  <url><loc>{BASE_URL}{u}</loc><lastmod>{TODAY}</lastmod></url>" for u in urls)
     write("sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{items}\n</urlset>\n')
     write("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {BASE_URL}/sitemap.xml\n")
@@ -494,6 +566,7 @@ if __name__ == "__main__":
     for i, v in enumerate(VIOLATIONS):
         build_violation(v, i)
     build_play()
+    build_guides()
     build_404()
     build_sitemap()
     build_js_data()

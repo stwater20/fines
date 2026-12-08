@@ -79,7 +79,7 @@ export function buildWorld(scene) {
   const colliders = { boxes: [], circles: [] };
   const crosswalks = [];
   const redCurbs = [];
-  const world = { colliders, crosswalks, redCurbs, intersections, trees: [] };
+  const world = { colliders, crosswalks, redCurbs, intersections, trees: [], scooterBoxes: [], cameras: [], nightMats: [], nightLights: [] };
 
   // sky + fog
   const skyMat = new THREE.ShaderMaterial({
@@ -103,6 +103,7 @@ export function buildWorld(scene) {
   sun.position.set(-500, 260, -520);
   sun.lookAt(0, 0, 0);
   scene.add(sun);
+  world.sunDisk = sun;
 
   // ground
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), toon(GRASS_C));
@@ -208,9 +209,31 @@ export function buildWorld(scene) {
     // peds crossing a vertical road walk along x -> allowed when horizontal traffic is green
     crosswalks.push({ id: crosswalks.length, ix, side, rect, walkAxis, pedAxis: walkAxis === 'x' ? 'h' : 'v', signal: ix.type === 'signal' });
   };
+  const textDecals = [];
+  const decal = (text, x, z, dx, dz, size = 3) => textDecals.push({ text, x, z, ang: Math.atan2(-dx, -dz), size });
+  const rectOutline = (arr, x0, z0, x1, z1, w = 0.16) => {
+    plane(arr, x0, z0, x1, z0 + w, Y); plane(arr, x0, z1 - w, x1, z1, Y);
+    plane(arr, x0, z0, x0 + w, z1, Y); plane(arr, x1 - w, z0, x1, z1, Y);
+  };
   const stopLine = (ix, approach) => {
     // approach: travel direction of vehicles: 'N' (moving -z), 'S', 'E', 'W'
-    const { cx, cz } = ix, d = HALF + 5.2;
+    const { cx, cz } = ix, box2 = ix.type === 'signal', d = HALF + (box2 ? 9.2 : 5.2);
+    if (box2) {
+      const a0 = HALF + 4.9, a1 = HALF + 9.0;
+      let r, dir;
+      if (approach === 'N') { r = [cx, cx + HALF, cz + a0, cz + a1]; dir = [0, -1]; }
+      if (approach === 'S') { r = [cx - HALF, cx, cz - a1, cz - a0]; dir = [0, 1]; }
+      if (approach === 'E') { r = [cx - a1, cx - a0, cz, cz + HALF]; dir = [1, 0]; }
+      if (approach === 'W') { r = [cx + a0, cx + a1, cz - HALF, cz]; dir = [-1, 0]; }
+      rectOutline(white, r[0], r[2], r[1], r[3]);
+      world.scooterBoxes.push({ rect: r, ix, axis: dir[1] !== 0 ? 'v' : 'h' });
+      decal('機車', (r[0] + r[1]) / 2, (r[2] + r[3]) / 2, dir[0], dir[1], 2.6);
+      // hook-turn waiting box (待轉區) inside the intersection, ahead-right of this approach
+      const rx = -dir[1], rz = dir[0];
+      const hx = cx + dir[0] * (HALF - 1.6) + rx * (HALF - 1.8), hz = cz + dir[1] * (HALF - 1.6) + rz * (HALF - 1.8);
+      rectOutline(white, hx - 1.3, hz - 1.3, hx + 1.3, hz + 1.3, 0.12);
+      decal('待轉', hx, hz, rx, rz, 1.8);
+    }
     if (approach === 'N') plane(white, cx, cz + d, cx + HALF, cz + d + 0.5, Y);
     if (approach === 'S') plane(white, cx - HALF, cz - d - 0.5, cx, cz - d, Y);
     if (approach === 'E') plane(white, cx - d - 0.5, cz, cx - d, cz + HALF, Y);
@@ -253,6 +276,13 @@ export function buildWorld(scene) {
   if (white.length) scene.add(new THREE.Mesh(mergeGeometries(white), markMat(0xf7f4ea)));
   if (yellow.length) scene.add(new THREE.Mesh(mergeGeometries(yellow), markMat(0xffc94a)));
   if (red.length) scene.add(new THREE.Mesh(mergeGeometries(red), markMat(0xe8424f)));
+  const decalTex = new Map();
+  for (const d of textDecals) {
+    if (!decalTex.has(d.text)) decalTex.set(d.text, canvasTex(128, 128, (g) => { g.fillStyle = '#fff'; g.font = `900 ${d.text.length > 1 ? 58 : 110}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(d.text, 64, 68); }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(d.size, d.size), new THREE.MeshBasicMaterial({ map: decalTex.get(d.text), transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.rotation.z = d.ang; m.position.set(d.x, 0.07, d.z);
+    scene.add(m);
+  }
 
   /* sidewalks / blocks */
   const sideMat = toon(SIDE_C);
@@ -287,6 +317,15 @@ export function buildWorld(scene) {
     g.fillStyle = '#7d8fb8'; g.fillRect(12, 50, 40, 4);
   });
   windowTex.wrapS = windowTex.wrapT = THREE.RepeatWrapping;
+  const nightTex = canvasTex(256, 256, (g) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      if (R() < 0.45) continue;
+      g.fillStyle = pick(['#ffd79a', '#ffe9c4', '#bfe2ff', '#ffc27a']);
+      g.fillRect(i * 64 + 12, j * 64 + 12, 40, 36);
+    }
+  });
+  nightTex.wrapS = nightTex.wrapT = THREE.RepeatWrapping;
 
   const signTex = (text, bg, fg, vertical = true) => canvasTex(vertical ? 96 : 512, vertical ? 384 : 128, (g, w, h) => {
     g.fillStyle = bg; g.fillRect(0, 0, w, h);
@@ -307,7 +346,9 @@ export function buildWorld(scene) {
   const addBuilding = (x, z, w, d, h, faceDir) => {
     const col = pick(PALETTE);
     const tex = windowTex.clone(); tex.needsUpdate = true; tex.repeat.set(Math.max(1, Math.round(Math.max(w, d) / 4)), Math.max(1, Math.round(h / 3.6)));
-    const side = new THREE.MeshToonMaterial({ color: col, map: tex, gradientMap: toon(0xffffff).gradientMap });
+    const em = nightTex.clone(); em.needsUpdate = true; em.repeat.set(tex.repeat.x / 4, tex.repeat.y / 4); em.offset.set(R(), R());
+    const side = new THREE.MeshToonMaterial({ color: col, map: tex, gradientMap: toon(0xffffff).gradientMap, emissive: 0xffffff, emissiveMap: em, emissiveIntensity: 0 });
+    world.nightMats.push(side);
     const roof = toon(new THREE.Color(col).multiplyScalar(0.82).getHex());
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [side, side, roof, roof, side, side]);
     m.position.set(x, h / 2 + 0.2, z);
@@ -325,6 +366,12 @@ export function buildWorld(scene) {
       tank.castShadow = true; outline(tank, 1.08); scene.add(tank);
       const legs = box(2, 1, 2, 0x707a96, { t: 0.05 }); legs.position.set(tank.position.x, h + 0.7, tank.position.z); scene.add(legs);
     }
+    if (R() < 0.38) {
+      const aw = w * 0.5, ad = d * 0.5;
+      const add = box(aw, 2.6, ad, pick([0x4f8fd8, 0x5aa7c8, 0x7a8fb8]), { t: 0.08 });
+      add.position.set(x - w * 0.18, h + 1.5, z + d * 0.18); add.castShadow = true; scene.add(add);
+      const rf = box(aw + 0.6, 0.18, ad + 0.6, 0x3f6fae, { t: 0.05 }); rf.position.set(add.position.x, h + 2.9, add.position.z); rf.rotation.z = 0.06; scene.add(rf);
+    }
     if (R() < 0.5) { const ac = box(2.2, 1.2, 1.6, 0xdfe3ea, { t: 0.06 }); ac.position.set(x + (R() - 0.5) * (w - 4), h + 0.8, z + (R() - 0.5) * (d - 4)); scene.add(ac); }
     // vertical shop sign facing road
     if (faceDir && R() < 0.85) {
@@ -338,7 +385,8 @@ export function buildWorld(scene) {
     }
   };
 
-  const special = { '0,-70': 'school', '-70,-70': 'park', '-70,0': 'market', '70,70': 'police' };
+  const special = { '0,-70': 'school', '-70,-70': 'park', '-70,0': 'market', '70,70': 'police', '-140,70': 'temple' };
+  const betelBlocks = new Set(['70,-140', '-140,-140', '70,0']);
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
     const a = LINES[i], b = LINES[j];
     const kind = special[a + ',' + b];
@@ -350,6 +398,7 @@ export function buildWorld(scene) {
         const centre = 1 - Math.min(1, Math.hypot(cx, cz) / 200);
         const h = 8 + R() * 14 + centre * 26;
         const face = R() < 0.5 ? [ox ? 1 : -1, 0] : [0, oz ? 1 : -1];
+        if (!ox && !oz && betelBlocks.has(a2 + ',' + b2)) { buildBetel(a2 + 15, b2 + 15); continue; }
         addBuilding(cx, cz, w, d, h, face);
       }
     };
@@ -358,6 +407,7 @@ export function buildWorld(scene) {
     else if (kind === 'park') buildPark(a, b);
     else if (kind === 'market') buildMarket(a, b);
     else if (kind === 'police') buildPolice(a, b);
+    else if (kind === 'temple') buildTemple(a, b);
   }
 
   function buildSchool(a, b) {
@@ -423,6 +473,49 @@ export function buildWorld(scene) {
     const gate = new THREE.Mesh(new THREE.PlaneGeometry(16, 3), new THREE.MeshBasicMaterial({ map: signTex('星燈夜市', '#c8283c', '#ffe7a8', false), side: THREE.DoubleSide }));
     gate.position.set(a + 35, 7.5, b + 64); scene.add(gate);
     for (const dx of [-8.5, 8.5]) { const p = box(0.8, 9, 0.8, 0xc8283c, { t: 0.06 }); p.position.set(a + 35 + dx, 4.6, b + 64); scene.add(p); colliders.circles.push({ x: a + 35 + dx, z: b + 64, r: 0.6 }); }
+  }
+  function buildBetel(x, z) {
+    const st = box(5, 3, 4, 0xfff5e6, { t: 0.08 }); st.position.set(x, 1.7, z); scene.add(st);
+    const glassF = box(4.4, 1.8, 0.1, 0x9fd8ff, { outline: false }); glassF.position.set(x, 1.6, z - 2.05); scene.add(glassF);
+    colliders.boxes.push({ x0: x - 2.5, x1: x + 2.5, z0: z - 2, z1: z + 2 });
+    const neonCols = [new THREE.Color(3, 0.4, 1.6), new THREE.Color(0.4, 2.8, 1.2), new THREE.Color(0.5, 1.4, 3.2)];
+    for (let k = 0; k < 3; k++) {
+      const n = new THREE.Mesh(new THREE.BoxGeometry(5.3, 0.14, 0.14), new THREE.MeshBasicMaterial({ color: neonCols[k] }));
+      n.position.set(x, 3.3 + k * 0.22, z - 2.1); scene.add(n); world.nightLights.push(n);
+    }
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.3), new THREE.MeshBasicMaterial({ map: signTex('檳榔・菸酒・飲料', '#1d9e5a', '#fff', false) }));
+    sg.position.set(x, 4.3, z - 2.05); sg.rotation.y = Math.PI; scene.add(sg);
+  }
+  function buildTemple(a, b) {
+    const cx = a + 35, hz = b + 44;
+    const plaza = new THREE.Mesh(new THREE.PlaneGeometry(46, 48), toon(0xd9a184)); plaza.rotation.x = -Math.PI / 2; plaza.position.set(cx, 0.22, b + 35); scene.add(plaza);
+    const hall = box(24, 6, 12, 0xc8423d, { t: 0.14 }); hall.position.set(cx, 3.2, hz); scene.add(hall);
+    colliders.boxes.push({ x0: cx - 12, x1: cx + 12, z0: hz - 6, z1: hz + 6 });
+    const base = box(26, 0.6, 14, 0xe9dccb, { t: 0.08 }); base.position.set(cx, 0.3, hz); scene.add(base);
+    const roof = box(28, 0.9, 15, 0xe0762a, { t: 0.12 }); roof.position.set(cx, 6.6, hz); scene.add(roof);
+    const roof2 = box(20, 1.6, 9, 0xe0762a, { t: 0.12 }); roof2.position.set(cx, 7.7, hz); scene.add(roof2);
+    const ridge = box(21, 0.5, 1, 0x2f8f6a, { t: 0.08 }); ridge.position.set(cx, 8.7, hz); scene.add(ridge);
+    for (const s of [-1, 1]) { // swallow-tail ridge ends
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.5, 3.2, 6), toon(0x2f8f6a)); tail.position.set(cx + s * 11.2, 9.4, hz); tail.rotation.z = -s * 0.9; outline(tail, 1.1); scene.add(tail);
+      const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.55), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.8, 0.4) })); pearl.position.set(cx + s * 3, 9.3, hz); scene.add(pearl);
+    }
+    const doorTex = signTex('晴空宮', '#a52a26', '#ffe08a', false);
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.8), new THREE.MeshBasicMaterial({ map: doorTex })); door.position.set(cx, 5.1, hz - 6.1); door.rotation.y = Math.PI; scene.add(door);
+    for (const dx of [-8, -3, 3, 8]) { const col = box(0.8, 5.4, 0.8, 0xa52a26, { t: 0.06 }); col.position.set(cx + dx, 3, hz - 6.4); scene.add(col); }
+    // gate
+    const gz = b + 12;
+    for (const s of [-1, 1]) { const p = box(1, 7, 1, 0xc8423d, { t: 0.08 }); p.position.set(cx + s * 7, 3.5, gz); scene.add(p); colliders.circles.push({ x: cx + s * 7, z: gz, r: 0.8 }); }
+    const beam = box(17, 1, 1.4, 0xe0762a, { t: 0.1 }); beam.position.set(cx, 7.3, gz); scene.add(beam);
+    const gs = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.4), new THREE.MeshBasicMaterial({ map: doorTex })); gs.position.set(cx, 6.2, gz - 0.55); gs.rotation.y = Math.PI; scene.add(gs);
+    // incense burner + lanterns
+    const burner = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.1, 1.6, 12), toon(0x8a6a3a)); burner.position.set(cx, 1.0, hz - 12); outline(burner, 1.06); scene.add(burner);
+    colliders.circles.push({ x: cx, z: hz - 12, r: 1.6 });
+    const smoke = new THREE.Mesh(new THREE.SphereGeometry(0.4), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.5, 1.2, 0.3) })); smoke.position.set(cx, 2, hz - 12); scene.add(smoke);
+    for (let k = -4; k <= 4; k++) {
+      const l = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.5, 0.3) }));
+      l.scale.y = 1.3; l.position.set(cx + k * 2.4, 5.6, hz - 6.8); scene.add(l);
+    }
+    world.temple = { x: cx, z: hz };
   }
   function buildPolice(a, b) {
     const x = a + 35, z = b + 30;
@@ -501,7 +594,7 @@ export function buildWorld(scene) {
       signPost(ix.cx - dx * (HALF + 3) + rx * (HALF + 1.5), ix.cz - dz * (HALF + 3) + rz * (HALF + 1.5), stopSignTex, Math.atan2(-dx, -dz), 2.6, 'oct');
       // painted 停
       const t = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (g) => { g.fillStyle = '#fff'; g.font = `900 110px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('停', 64, 70); }), transparent: true }));
-      t.rotation.x = -Math.PI / 2; t.rotation.z = Math.atan2(dx, -dz) + Math.PI;
+      t.rotation.x = -Math.PI / 2; t.rotation.z = Math.atan2(-dx, -dz);
       t.position.set(ix.cx - dx * (HALF + 9) + rx * 3, 0.07, ix.cz - dz * (HALF + 9) + rz * 3);
       scene.add(t);
     }
@@ -522,6 +615,36 @@ export function buildWorld(scene) {
   for (const cz of LINES) {
     if (cz > -140) signPost(ONE_WAY_X + HALF + 1.5, cz - HALF - 2, noEntry, Math.PI, 2.8);
     if (cz < 140) { const p = signPost(ONE_WAY_X - HALF - 1.5, cz + HALF + 12, oneWay, Math.PI / 2, 3, 'rect'); void p; }
+  }
+
+  /* speed cameras (測速照相) */
+  const camTex = canvasTex(256, 128, (g) => {
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 128); g.strokeStyle = '#1b1b2a'; g.lineWidth = 8; g.strokeRect(6, 6, 244, 116);
+    g.fillStyle = '#1b1b2a'; g.font = `900 34px ${FONT}`; g.textAlign = 'center'; g.fillText('前有測速照相', 128, 56);
+    g.fillRect(96, 70, 64, 40); g.fillStyle = '#fff'; g.beginPath(); g.arc(128, 90, 12, 0, 7); g.fill();
+  });
+  for (const [x, z, sx, sz, face] of [[100, 8.5, 45, 8.5, -Math.PI / 2], [8.5, -105, 8.5, -45, Math.PI], [0, -208.5, 60, -208.5, Math.PI / 2], [-105, -61.5, -45, -61.5, Math.PI / 2]]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 5.2, 8), poleMat2()); pole.position.set(x, 2.6, z); outline(pole, 1.2); scene.add(pole);
+    const cam = box(0.7, 0.6, 1.1, 0xf0f2f8, { t: 0.05 }); cam.position.set(x, 5.2, z); cam.rotation.y = face; scene.add(cam);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.2, 16), new THREE.MeshBasicMaterial({ color: 0x223 })); lens.position.set(x - Math.sin(face) * 0.56, 5.2, z - Math.cos(face) * 0.56); lens.rotation.y = face + Math.PI; scene.add(lens);
+    colliders.circles.push({ x, z, r: 0.35, kind: 'pole' });
+    const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3), poleMat2()); sp.position.set(sx, 1.5, sz); scene.add(sp);
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(2, 1), new THREE.MeshBasicMaterial({ map: camTex, side: THREE.DoubleSide })); sg.position.set(sx, 3.3, sz); sg.rotation.y = face; scene.add(sg);
+    world.cameras.push({ x, z });
+  }
+  function poleMat2() { return toon(0x6f7894); }
+
+  // traffic cones "reserving" parking in front of shops (路邊三角錐占位)
+  const coneGeo = new THREE.ConeGeometry(0.32, 0.8, 10);
+  const coneMat = toon(0xff7a2f);
+  for (const [axis, c, side, from] of [['h', -70, 1, 95], ['v', 70, 1, -125], ['h', 140, -1, -40], ['v', -140, -1, 20], ['h', 70, -1, 100]]) {
+    for (let k = 0; k < 3; k++) {
+      const along = from + k * 2.4, off = c + side * (HALF - 0.45);
+      const x = axis === 'v' ? off : along, z = axis === 'v' ? along : off;
+      const cone = new THREE.Mesh(coneGeo, coneMat); cone.position.set(x, 0.45, z); outline(cone, 1.12); cone.castShadow = true; scene.add(cone);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.14, 10), toon(0xffffff)); band.position.set(x, 0.55, z); scene.add(band);
+      colliders.circles.push({ x, z, r: 0.3, kind: 'cone' });
+    }
   }
 
   /* trees & lamps along sidewalks */
@@ -574,7 +697,9 @@ export function buildWorld(scene) {
   trunk.castShadow = true; scene.add(trunk); scene.add(canOut);
 
   const lampPole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.14, 6, 6), poleMat, lamps.length);
-  const lampHead = new THREE.InstancedMesh(new THREE.SphereGeometry(0.4, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.5, 1.2) }), lamps.length);
+  const lampHeadMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.5, 1.2) });
+  world.lampHeadMat = lampHeadMat;
+  const lampHead = new THREE.InstancedMesh(new THREE.SphereGeometry(0.4, 10, 8), lampHeadMat, lamps.length);
   lamps.forEach(([x, z], n) => {
     lampPole.setMatrixAt(n, new THREE.Matrix4().makeTranslation(x, 3, z));
     lampHead.setMatrixAt(n, new THREE.Matrix4().makeTranslation(x, 6.1, z));
@@ -618,6 +743,11 @@ export function buildWorld(scene) {
         for (const k of ['r', 'y', 'g']) h.lamps[k].material = k === st ? lampOn[k] : signalOff;
       }
     }
+  };
+  world.setNight = (k) => {
+    for (const m of world.nightMats) m.emissiveIntensity = k * 1.15;
+    world.lampHeadMat.color.setRGB(1.2 + k * 2.2, 1.1 + k * 1.8, 0.9 + k * 1.0);
+    cloudMat.emissive.setHex(k > 0.5 ? 0x334477 : 0x8899bb);
   };
   world.update = (t, dt) => {
     world.updateSignals(t);
