@@ -1,0 +1,283 @@
+// 晴空市 streetscape: Taiwanese apartment blocks and 騎樓 shophouse rows (鐵窗, 水塔, 頂樓加蓋,
+// 直立招牌), a corner convenience store, betel-nut stands and the 提燈塔 lantern tower landmark.
+// Everything is pushed into the shared merged batches (see batches.js).
+import { box, hull, cyl, hipRoof, frame } from './kit.js';
+
+const Y0 = 0.2, FLOOR = 3.4;
+const WALLS = [0xf1e6d2, 0xead2b4, 0xdcb48f, 0xe8bca3, 0xd4a389, 0xf3eee6, 0xdcd6c8, 0xcfdcd2, 0xebdcb9, 0xf0d9c4, 0xe3c4a8];
+const TALL_WALLS = [0xf3eee6, 0xe6ddd0, 0xd9dfe3, 0xefe3cf];
+const ROOF = 0xbcae9a;
+const SHEET = [0x5b8fc7, 0x4fa3a5, 0xe4e4e0, 0xb0553a, 0x6f9fd0, 0x5b8fc7];
+const TANK = [0xdfe4e9, 0xdfe4e9, 0x5f93c9, 0xf2f2ee];
+const GRILLE = [0xe9eef2, 0xcfd6dc, 0x50695a, 0x8a6a52, 0xe9eef2];
+const SHUTTER = [0xffffff, 0xd6e4f0, 0xeee6cc, 0xdfe6dc];
+const ARCADE_FLOOR = [0xb5654a, 0xa9a196, 0xc98a6a, 0x9d8f7d];
+const SCOOTER = [0xf2f2f2, 0xd9432b, 0x3e8ed0, 0x2b2b2b, 0x9fd8c8, 0xf2c94c, 0xb0b7bf, 0xf28c28, 0xf2f2f2, 0x6e9a45];
+const FRONTS = ['shopGoods', 'shopFood', 'shopGlass', 'motor', 'shutter', 'shutter', 'shopGoods'];
+
+const pick = (R, a) => a[Math.floor(R() * a.length)];
+const mul = (hex, k) => { const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255; return (Math.round(r * k) << 16) | (Math.round(g * k) << 8) | Math.round(b * k); };
+
+/**
+ * One building in a local frame: centre (x, z), rotation ry, width w (local x, along the street),
+ * depth d (local z), front = local +z (towards the road). Returns its world footprint.
+ */
+export function house(B, R, p) {
+  const { x, z, ry, w, d, floors } = p;
+  const G = p.G ?? 4, A = p.arcade || 0;
+  const T = frame(x, 0, z, ry);
+  const wall = p.wall ?? pick(R, WALLS), wallDk = mul(wall, 0.9);
+  const U = floors * FLOOR, top = Y0 + G + U;
+  const nbW = Math.max(1, Math.round(w / 3.2)), nbD = Math.max(1, Math.round(d / 3.2));
+  const u0 = Math.floor(R() * 4), v0 = Math.floor(R() * 4);
+  const fac = (n, k) => ({ geo: B.facade, uv: [u0 + k, v0, u0 + k + n, v0 + floors], col: wall });
+  const blank = { col: wallDk };
+  let c = T(0, Y0 + G + U / 2, 0);
+  box(B.solid, c[0], c[1], c[2], w, U, d, wallDk, ry, {
+    pz: fac(nbW, 0), nz: fac(nbW, 1), px: p.blankSides && p.sideWin !== 'px' ? blank : fac(nbD, 2), nx: p.blankSides && p.sideWin !== 'nx' ? blank : fac(nbD, 3),
+    py: { col: ROOF }, ny: A ? { col: 0xddd3c4 } : false,
+  });
+
+  /* ground floor: shopfront bays (+ arcade) */
+  const store = p.store;
+  const lzF = d / 2 - A;
+  c = T(0, Y0 + G / 2, -A / 2);
+  const storeSide = store && p.storeSide ? { geo: B.detail, uv: B.d.store, col: 0xffffff } : undefined;
+  box(B.solid, c[0], c[1], c[2], w, G, d - A, wallDk, ry, { py: false, ny: false, [p.storeSide || 'none']: storeSide });
+  const nb = Math.max(1, Math.round(w / 3.4)), bw = w / nb;
+  for (let j = 0; j < nb; j++) {
+    const kind = store ? 'store' : pick(R, FRONTS);
+    const lx0 = -w / 2 + j * bw + (store ? 0.06 : 0.14), lx1 = -w / 2 + (j + 1) * bw - (store ? 0.06 : 0.14), y1 = Y0 + G - (store ? 0.2 : 0.4);
+    B.detail.quad(T(lx0, Y0, lzF + 0.03), T(lx1, Y0, lzF + 0.03), T(lx1, y1, lzF + 0.03), T(lx0, y1, lzF + 0.03), B.d[kind], kind === 'shutter' ? pick(R, SHUTTER) : 0xffffff);
+  }
+  if (A) {
+    const colC = mul(wall, 0.96);
+    const cols = [-w / 2 + 0.35];
+    if (p.extraCol) cols.push(w / 2 - 0.35);
+    for (const lx of cols) { c = T(lx, Y0 + G / 2, d / 2 - 0.35); box(B.solid, c[0], c[1], c[2], 0.7, G, 0.7, colC, ry); hull(B.outline, c[0], c[1], c[2], 0.7, G, 0.7, 0.05, ry); }
+    c = T(0, Y0 + 0.01, d / 2 - A / 2);
+    box(B.solid, c[0], c[1], c[2], w, 0.03, A, pick(R, ARCADE_FLOOR), ry, { pz: false, nz: false, px: false, nx: false, ny: false });
+    // parked scooters under the arcade (騎樓停車)
+    if (p.scooters !== false && !store) {
+      for (let lx = -w / 2 + 1.0; lx < w / 2 - 0.6; lx += 0.82) {
+        if (R() < 0.28) continue;
+        const q = T(lx, 0, d / 2 - A / 2 - 0.05);
+        B.scooter(q[0], q[2], ry + (R() - 0.5) * 0.12, pick(R, SCOOTER));
+      }
+    }
+  }
+
+  /* signboards */
+  if (p.sign !== false) {
+    if (store) { // one long fascia; the 1024×128 region has the same 8:1 aspect as the 8.8 m × 1.1 m board
+      c = T(0, Y0 + G + 0.62, d / 2 + 0.12);
+      B.signBox(c[0], c[1], c[2], w - 0.4, (w - 0.4) / 8, 0.22, ry, B.storeSign);
+      c = T(0, Y0 + G - 0.08, d / 2 + 0.05); box(B.glow, c[0], c[1], c[2], w - 0.2, 0.1, 0.1, [1.0, 0.62, 0.25], ry);
+    } else {
+      // shop boards keep the 4:1 texture aspect (at most ±20 % stretch): wide facades carry a row of
+      // different shops' boards, one per ~4.7 m, instead of one board smeared across the building
+      const usable = w - 0.4, n = Math.max(1, Math.floor((usable + 0.3) / 4.7));
+      const slot = usable / n, sw = Math.min(n > 1 ? slot - 0.3 : usable, 5.0), sh = Math.min(1.05, sw / 4);
+      for (let i = 0; i < n; i++) {
+        c = T(-usable / 2 + slot * (i + 0.5), Y0 + G + 0.62, d / 2 + 0.12);
+        B.signBox(c[0], c[1], c[2], sw, sh, 0.22, ry, B.hSign(...pick(R, B.shops)));
+      }
+    }
+  }
+  if (floors >= 2 && R() < (p.vsign ?? 0.7)) {
+    const side = R() < 0.5 ? 1 : -1, lx = side * (w / 2 - 0.55), lz = d / 2 + 0.95;
+    const yb = Y0 + G + 1.45, seg = 2.55, n = Math.max(1, Math.min(3, Math.floor((top - 0.6 - yb) / seg)));
+    for (let i = 0; i < n; i++) {
+      const [name, bg, fg] = pick(R, B.shops);
+      c = T(lx, yb + seg * (i + 0.5), lz);
+      B.signBox(c[0], c[1], c[2], 0.26, seg - 0.1, 1.05, ry, B.vSign(name, bg, fg), 'sides');
+    }
+    for (const yy of [yb + 0.3, yb + seg * n - 0.3]) { c = T(lx, yy, d / 2 + 0.2); box(B.solid, c[0], c[1], c[2], 0.08, 0.08, 0.5, 0x6b7078, ry); }
+  }
+
+  /* 鐵窗 iron window cages */
+  const grille = p.grille ?? 0;
+  if (grille > 0) {
+    const gcol = pick(R, GRILLE), bww = w / nbW, gf = { uv: B.d.grille, col: gcol };
+    for (let f = p.sign === false ? 0 : 1; f < floors; f++) for (let j = 0; j < nbW; j++) {
+      if (R() > grille) continue;
+      const gw = bww * 0.62 + 0.3, gh = FLOOR * 0.56 + 0.25, gd = 0.42;
+      c = T(-w / 2 + (j + 0.5) * bww, Y0 + G + (f + 0.53) * FLOOR, d / 2 + gd / 2);
+      box(B.detail, c[0], c[1], c[2], gw, gh, gd, gcol, ry, { pz: gf, px: gf, nx: gf, ny: gf, nz: false, py: { geo: B.solid, col: 0x9aa3ad } });
+    }
+  }
+  /* wall AC units */
+  if (!p.blankSides) {
+    for (let k = 0; k < 3; k++) {
+      if (R() < 0.4) continue;
+      const s = R() < 0.5 ? 1 : -1, f = Math.floor(R() * floors);
+      c = T(s * (w / 2 + 0.3), Y0 + G + f * FLOOR + 1.0, (R() - 0.5) * (d - 3));
+      box(B.solid, c[0], c[1], c[2], 0.6, 0.62, 0.95, 0xe8ebee, ry);
+    }
+  }
+
+  /* roof: parapet, water tower, rooftop addition, AC */
+  const par = (lx, lz, ww, dd) => { const q = T(lx, top + 0.35, lz); box(B.solid, q[0], q[1], q[2], ww, 0.7, dd, wall, ry, { ny: false }); };
+  par(0, d / 2 - 0.12, w, 0.24); par(0, -d / 2 + 0.12, w, 0.24); par(-w / 2 + 0.12, 0, 0.24, d - 0.48); par(w / 2 - 0.12, 0, 0.24, d - 0.48);
+  if (R() < (p.tank ?? 0.7)) {
+    const tanks = R() < 0.3 ? 2 : 1;
+    for (let k = 0; k < tanks; k++) {
+      const q = T(w / 2 - 1.5 - k * 2.2, 0, d / 2 - 1.6 - R() * Math.max(0, d / 2 - 2.5));
+      const col = pick(R, TANK);
+      box(B.solid, q[0], top + 0.45, q[2], 1.7, 0.9, 1.7, 0x7a7f87, ry);
+      cyl(B.solid, q[0], top + 0.9, q[2], 0.95, 0.95, 1.7, 10, col, { caps: false });
+      cyl(B.solid, q[0], top + 2.6, q[2], 0.25, 0.95, 0.3, 10, mul(col, 0.92), { caps: 'top' });
+    }
+  }
+  if (p.addition ?? (floors <= 7 && R() < 0.4)) {
+    const aw = w * 0.55, ad = d * 0.5, q = T(-w * 0.18, top + 1.3, -d * 0.15), sc = pick(R, SHEET), f = { uv: B.d.corrugated, col: sc };
+    box(B.detail, q[0], q[1], q[2], aw, 2.6, ad, sc, ry, { pz: f, nz: f, px: f, nx: f, py: false, ny: false });
+    hipRoof(B.solid, q[0], top + 2.6, q[2], aw, ad, 0.5, mul(sc, 0.8), 0.35, ry);
+    hull(B.outline, q[0], q[1], q[2], aw, 2.6, ad, 0.06, ry);
+  } else if (R() < 0.5) {
+    const q = T((R() - 0.5) * (w - 3), 0, (R() - 0.5) * (d - 3));
+    box(B.solid, q[0], top + 0.4, q[2], 1.2, 0.8, 0.9, 0xe2e5e8, ry);
+  }
+  if (p.crown) { // lit crown on tall towers
+    for (const [lx, lz, ww, dd] of [[0, d / 2 + 0.02, w, 0.04], [0, -d / 2 - 0.02, w, 0.04], [w / 2 + 0.02, 0, 0.04, d], [-w / 2 - 0.02, 0, 0.04, d]]) {
+      const q = T(lx, top - 0.5, lz); box(B.glow, q[0], q[1], q[2], ww, 0.28, dd, [0.95, 0.8, 0.6], ry);
+    }
+  }
+
+  c = T(0, (Y0 + top) / 2, 0);
+  hull(B.outline, c[0], c[1], c[2], w, top - Y0, d, 0.14, ry);
+  const pts = [T(-w / 2, 0, -d / 2), T(w / 2, 0, -d / 2), T(w / 2, 0, d / 2), T(-w / 2, 0, d / 2)];
+  return { x0: Math.min(...pts.map(q => q[0])), x1: Math.max(...pts.map(q => q[0])), z0: Math.min(...pts.map(q => q[2])), z1: Math.max(...pts.map(q => q[2])), top };
+}
+
+/** regular lot building (apartment / 大樓) facing a road */
+export function lotBuilding(B, R, colliders, cx, cz, w, d, h, face) {
+  const ry = Math.atan2(face[0], face[1]);
+  const across = face[0] !== 0 ? d : w, deep = face[0] !== 0 ? w : d;
+  const W = Math.max(2, Math.round(across / 3.2)) * 3.2;
+  const floors = Math.max(2, Math.round((h - 4) / FLOOR));
+  const tall = floors >= 9;
+  const f = house(B, R, {
+    x: cx, z: cz, ry, w: W, d: deep, floors, wall: tall ? pick(R, TALL_WALLS) : undefined,
+    grille: tall ? 0 : 0.3 + R() * 0.25, tank: tall ? 0.35 : 0.8, vsign: tall ? 0.45 : 0.8, crown: tall && R() < 0.7,
+    addition: !tall && R() < 0.42,
+  });
+  colliders.boxes.push({ x0: f.x0, x1: f.x1, z0: f.z0, z1: f.z1, kind: 'building' });
+}
+
+/**
+ * 騎樓 shophouse row along a horizontal street. Houses span x0..x1, fronts on z = zFront.
+ * dir = +1 when the fronts face +z (row lies on the north side of the street).
+ */
+export function arcadeRow(B, R, colliders, { x0, x1, zFront, dir, store = null }) {
+  const ry = dir > 0 ? 0 : Math.PI;
+  const list = [];
+  let u = x0;
+  while (x1 - u > 4) {
+    let w = 4.8 + R() * 2.6;
+    if (store && list.length === 0 && store === 'west') w = 9.2;
+    if (x1 - u - w < 4.4) w = x1 - u;
+    list.push([u, w]); u += w;
+  }
+  if (store === 'east') { const l = list[list.length - 1]; if (l[1] < 8) { const p = list[list.length - 2]; p[1] -= 9 - l[1]; l[0] = p[0] + p[1]; l[1] = 9; } }
+  let maxD = 0;
+  list.forEach(([u0, w], k) => {
+    const d = 13 + R() * 3; maxD = Math.max(maxD, d);
+    const isStore = (store === 'west' && k === 0) || (store === 'east' && k === list.length - 1);
+    const floors = isStore ? 3 : 2 + Math.floor(R() * 3) + (R() < 0.18 ? 2 : 0);
+    // with ry = π the local −x edge is the east edge, so the extra end column goes on the first (west) house
+    const extraCol = dir > 0 ? k === list.length - 1 : k === 0;
+    // the exposed end walls of the row get windows (local −x is west when dir > 0, east when dir < 0)
+    const sideWin = k === 0 ? (dir > 0 ? 'nx' : 'px') : k === list.length - 1 ? (dir > 0 ? 'px' : 'nx') : null;
+    const sideOut = (store === 'west' && k === 0) ? (dir > 0 ? 'nx' : 'px') : (store === 'east' && k === list.length - 1) ? (dir > 0 ? 'px' : 'nx') : null;
+    house(B, R, {
+      x: u0 + w / 2, z: zFront - dir * d / 2, ry, w, d, floors, arcade: 3, blankSides: true, sideWin, extraCol,
+      grille: isStore ? 0 : 0.45, tank: 0.85, vsign: isStore ? 0 : 0.85, store: isStore, storeSide: sideOut, addition: !isStore && R() < 0.45,
+    });
+    if (isStore) {
+      // scooters parked in front of the store, in the arcade
+      const T = frame(u0 + w / 2, 0, zFront - dir * d / 2, ry);
+      for (let lx = -w / 2 + 1.2; lx < w / 2 - 0.8; lx += 0.85) if (R() < 0.6) { const q = T(lx, 0, d / 2 - 1.55); B.scooter(q[0], q[2], ry, pick(R, SCOOTER)); }
+    }
+  });
+  const za = zFront, zb = zFront - dir * maxD;
+  colliders.boxes.push({ x0, x1, z0: Math.min(za, zb), z1: Math.max(za, zb), kind: 'building' });
+}
+
+/** 檳榔攤: glass kiosk with neon trim and a tall vertical neon sign, facing ry */
+export function betel(B, R, colliders, x, z, ry) {
+  const T = frame(x, 0, z, ry);
+  let c = T(0, Y0 + 1.5, 0);
+  box(B.solid, c[0], c[1], c[2], 5, 3, 4, 0xfff5e6, ry, { pz: { geo: B.detail, uv: B.d.shopGlass, col: 0xffffff } });
+  hull(B.outline, c[0], c[1], c[2], 5, 3, 4, 0.1, ry);
+  c = T(0, Y0 + 3.12, 0.2); box(B.solid, c[0], c[1], c[2], 5.8, 0.24, 4.8, 0xd9432b, ry);
+  const neon = [[2.6, 0.35, 1.5], [0.4, 2.4, 1.1], [0.5, 1.3, 2.8]];
+  neon.forEach((col, k) => { c = T(0, Y0 + 2.55 + k * 0.17, 2.06); box(B.glow, c[0], c[1], c[2], 4.9, 0.08, 0.08, col, ry); });
+  for (const s of [-1, 1]) { c = T(s * 2.48, Y0 + 1.5, 2.06); box(B.glow, c[0], c[1], c[2], 0.08, 2.9, 0.08, neon[0], ry); }
+  c = T(0, Y0 + 3.75, 2.25);
+  B.signBox(c[0], c[1], c[2], 5.2, 1.0, 0.16, ry, B.betelSign);
+  // tall vertical neon tower sign
+  const px = T(2.9, 0, 2.3);
+  box(B.solid, px[0], 3.2, px[2], 0.16, 6.4, 0.16, 0x6b7078, ry);
+  c = T(2.9, 5.2, 2.3);
+  B.signBox(c[0], c[1], c[2], 0.3, 3.4, 1.15, ry, B.betelV, 'sides');
+  for (const s of [-1, 1]) { c = T(2.9, 5.2, 2.3 + s * 0.6); box(B.glow, c[0], c[1], c[2], 0.34, 3.5, 0.06, neon[1], ry); }
+  colliders.boxes.push({ x0: x - 2.6, x1: x + 2.6, z0: z - 2.6, z1: z + 2.6, kind: 'building' });
+  colliders.circles.push({ x: px[0], z: px[2], r: 0.25, kind: 'pole' });
+}
+
+/** 提燈塔 (Lantern Tower): a slim tower carrying a giant paper-lantern observation deck */
+export function lanternTower(B, colliders, trees, cx, cz) {
+  // plaza
+  box(B.solid, cx, 0.215, cz, 52, 0.03, 52, 0xe2d3b8, 0, { pz: false, nz: false, px: false, nx: false, ny: false });
+  for (const [s, col] of [[40, 0xd8c39f], [30, 0xe8dcc6], [22, 0xc9a77f]]) box(B.solid, cx, 0.225 + (40 - s) * 0.0004, cz, s, 0.03, s, col, Math.PI / 4 * (s === 30 ? 1 : 0), { pz: false, nz: false, px: false, nx: false, ny: false });
+  for (const [dx, dz] of [[-19, -19], [19, -19], [-19, 19], [19, 19], [0, -21], [0, 21], [-21, 0], [21, 0]]) trees.push([cx + dx, cz + dz, 0.95]);
+  // podium
+  box(B.solid, cx, Y0 + 3, cz, 18, 6, 18, 0xf0e4cf, 0, { py: { col: 0xbcae9a } });
+  hull(B.outline, cx, Y0 + 3, cz, 18, 6, 18, 0.14);
+  for (const s of [-1, 1]) {
+    box(B.detail, cx, Y0 + 2.3, cz + s * 9.03, 14, 3.6, 0.05, 0xffffff, 0, { pz: { uv: B.d.shopGlass }, nz: { uv: B.d.shopGlass }, px: false, nx: false, py: false, ny: false });
+    box(B.detail, cx + s * 9.03, Y0 + 2.3, cz, 0.05, 3.6, 14, 0xffffff, 0, { px: { uv: B.d.shopGlass }, nx: { uv: B.d.shopGlass }, pz: false, nz: false, py: false, ny: false });
+  }
+  colliders.boxes.push({ x0: cx - 9, x1: cx + 9, z0: cz - 9, z1: cz + 9, kind: 'building' });
+  B.signBox(cx, 7.0, cz + 9.2, 9, 1.9, 0.3, 0, B.towerSign);
+  B.signBox(cx, 7.0, cz - 9.2, 9, 1.9, 0.3, Math.PI, B.towerSign);
+  // base + shaft
+  const W = 0xf6eee0;
+  cyl(B.solidNS, cx, 6.2, cz, 4.4, 7.4, 12, 8, 0xefe3cc);
+  cyl(B.solidNS, cx, 18.2, cz, 2.6, 3.7, 54, 12, W);
+  for (let y = 26; y <= 66; y += 10) {
+    const r = 3.7 - (y - 18.2) / 54 * 1.1 + 0.18;
+    cyl(B.glow, cx, y, cz, r, r, 0.45, 12, [1.0, 0.66, 0.32], { caps: false });
+  }
+  // lantern deck (lathe)
+  const seg = 18, rings = 9, yb = 73, H = 18, Rm = 11.5;
+  const rad = (t) => 4.4 + (Rm - 4.4) * Math.pow(Math.sin(Math.PI * t), 0.75);
+  const P = (a, r, y) => [cx + Math.sin(a) * r, y, cz + Math.cos(a) * r];
+  for (let i = 0; i < rings; i++) {
+    const t0 = i / rings, t1 = (i + 1) / rings, y0 = yb + t0 * H, y1 = yb + t1 * H, col = i % 2 ? 0xffb066 : 0xf59a4a;
+    for (let k = 0; k < seg; k++) {
+      const a0 = k / seg * Math.PI * 2, a1 = (k + 1) / seg * Math.PI * 2;
+      B.paper.quad(P(a0, rad(t0), y0), P(a1, rad(t0), y0), P(a1, rad(t1), y1), P(a0, rad(t1), y1), undefined, col);
+    }
+  }
+  for (let k = 0; k < 12; k++) { // ribs
+    const a = k / 12 * Math.PI * 2, da = 0.022;
+    for (let i = 0; i < rings; i++) {
+      const t0 = i / rings, t1 = (i + 1) / rings, y0 = yb + t0 * H, y1 = yb + t1 * H, r0 = rad(t0) + 0.08, r1 = rad(t1) + 0.08;
+      B.solidNS.quad(P(a - da, r0, y0), P(a + da, r0, y0), P(a + da, r1, y1), P(a - da, r1, y1), undefined, 0x5e3b22);
+    }
+  }
+  cyl(B.solidNS, cx, yb - 1.4, cz, 5.2, 4.0, 1.6, 16, 0x3a2418, { caps: 'both' });
+  cyl(B.solidNS, cx, yb + H - 0.2, cz, 4.2, 5.2, 1.6, 16, 0x3a2418, { caps: 'both' });
+  for (let k = 0; k < 6; k++) { // red tassels hanging from the deck's bottom rim (outside the shaft)
+    const a = k / 6 * Math.PI * 2 + Math.PI / 6, tx = cx + Math.sin(a) * 3.85, tz = cz + Math.cos(a) * 3.85;
+    cyl(B.solidNS, tx, yb - 2.3, tz, 0.16, 0.16, 0.9, 6, 0xb5361f);
+    cyl(B.solidNS, tx, yb - 4.6, tz, 0.2, 0.34, 2.3, 6, 0xd9432b);
+  }
+  // upper shaft + spire + aviation light
+  cyl(B.solidNS, cx, yb + H + 1.4, cz, 1.1, 1.8, 20, 10, W);
+  cyl(B.solidNS, cx, yb + H + 21.4, cz, 0, 0.7, 15, 8, 0xd9d2c4);
+  box(B.glow, cx, yb + H + 37, cz, 0.8, 0.8, 0.8, [3, 0.35, 0.25]);
+  return { x: cx, z: cz, top: yb + H + 37 };
+}

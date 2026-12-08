@@ -64,7 +64,7 @@ function answer(btn, correct, v) {
   const r = app.querySelector('.q-reveal');
   r.hidden = false;
   r.innerHTML = `<p class="q-verdict ${ok ? 'ok' : 'ng'}">${ok ? '答對了！' : '差一點！'}</p>
-    <p>${v.name}依道路交通管理處罰條例 <b>${v.article}</b>，處 <b>${correct.replace('NT$ ', '新臺幣 ')} 元</b>罰鍰。${v.extra ? `另${v.extra}。` : ''}</p>
+    <p>${v.name}依道路交通管理處罰條例 <b>${v.article}</b>，處 <b>${correct.replace('NT$ ', '新臺幣 ')} 元</b>罰鍰。${v.extra ? `${/^(另|可能另)/.test(v.extra) ? '' : '另'}${v.extra}。` : ''}</p>
     <div class="q-act"><a href="../violations/${v.slug}/">看完整解說 →</a><button type="button" class="btn-primary sm" data-act="next"><span>${idx < qs.length - 1 ? '下一題' : '看結果'}</span></button></div>`;
   r.querySelector('[data-act="next"]').focus({ preventScroll: true });
 }
@@ -73,11 +73,12 @@ function result() {
   const [, title, text] = RANKS.filter(([n]) => score >= n).pop();
   app.innerHTML = `
     <div class="q-card q-result">
+      <svg class="q-seal" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#seal"/></svg>
       <p class="q-cat">RESULT · 你的駕駛稱號</p>
       <h3 class="q-name">${title}</h3>
       <p class="q-score"><b>${score}</b> / ${qs.length}</p>
       <p class="q-sum">${text}</p>
-      <div class="q-act center"><button type="button" class="btn-ghost" data-act="start">再測一次</button><a class="btn-primary sm" href="../play/"><span>去晴空市實戰</span></a></div>
+      <div class="q-act center"><button type="button" class="btn-ghost sm" data-act="start">再測一次</button><a class="btn-primary sm" href="../play/"><span>去晴空市實戰</span></a></div>
     </div>`;
 }
 

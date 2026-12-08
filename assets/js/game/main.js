@@ -5,6 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildWorld, roadInfo, zoneAt } from './world.js';
+import * as worldMod from './world.js'; // optional exports: roadNameAt, DISTRICTS
 import { makeCar, makeSkin, setIndicators } from './vehicles.js';
 import { Traffic } from './traffic.js';
 import { Rules } from './rules.js';
@@ -364,9 +365,9 @@ function checkAchievements() {
 
 /* ---------------- time of day ---------------- */
 const TOD = [
-  { name: '白天', top: 0x3b76d6, mid: 0x8cc6ff, hor: 0xffe4cf, fog: 0xd8e6f2, hs: 0xcfe4ff, hg: 0xa6c48a, hi: 1.55, sc: 0xfff1dc, si: 2.4, night: 0, sun: [4, 3.4, 2.4] },
-  { name: '黃昏', top: 0x2f3a8a, mid: 0xc77aa6, hor: 0xffaa72, fog: 0xe3ae98, hs: 0xffc8b0, hg: 0x8a7a8a, hi: 1.25, sc: 0xffa070, si: 2.0, night: 0.45, sun: [4, 1.8, 0.9] },
-  { name: '夜晚', top: 0x050920, mid: 0x141c4a, hor: 0x3a3266, fog: 0x1a1f40, hs: 0x6070c0, hg: 0x2a2a44, hi: 0.8, sc: 0x9fb0ff, si: 0.6, night: 1, sun: [1.6, 1.7, 2.3] },
+  { name: '白天', top: 0x4f8fd8, mid: 0xa9d2f2, hor: 0xffe2c0, fog: 0xf2e4d0, hs: 0xffefd9, hg: 0xb8a47e, hi: 1.5, sc: 0xffe2b8, si: 2.5, night: 0, sun: [4, 3.3, 2.2] },
+  { name: '黃昏', top: 0x4a5fa8, mid: 0xf0a383, hor: 0xffc27a, fog: 0xf3c39a, hs: 0xffd4a8, hg: 0x9a7c66, hi: 1.3, sc: 0xffa860, si: 2.1, night: 0.45, sun: [4, 2.2, 1.0] },
+  { name: '夜晚', top: 0x0b0f2a, mid: 0x1f2450, hor: 0x5a3a5a, fog: 0x251f3a, hs: 0x8a7fb8, hg: 0x3a2e3a, hi: 0.85, sc: 0xa8b4ff, si: 0.6, night: 1, sun: [1.6, 1.7, 2.3] },
 ];
 const cur = { top: new THREE.Color(), mid: new THREE.Color(), hor: new THREE.Color(), fog: new THREE.Color(), hs: new THREE.Color(), hg: new THREE.Color(), sc: new THREE.Color(), sun: new THREE.Color(), hi: 1.55, si: 2.4, night: 0 };
 const tmpC = new THREE.Color();
@@ -387,6 +388,7 @@ function applyTod(dt, snap = false) {
   headlight.intensity = cur.night * 140;
   world.setNight(cur.night);
   document.body.classList.toggle('night', cur.night > 0.6);
+  ui.setNight?.(cur.night > 0.5);
 }
 applyTod(0, true);
 
@@ -396,13 +398,16 @@ function updateCamera(dt) {
   const p = player, fx = Math.sin(p.h), fz = Math.cos(p.h);
   if (state.garageCam) {
     const a = performance.now() / 2500;
-    camPos.lerp(new THREE.Vector3(p.x + Math.cos(a) * 9, 3.2, p.z + Math.sin(a) * 9), 1 - Math.exp(-dt * 4));
+    const r = 9 * Math.max(1, 0.75 / camera.aspect); // 直向手機拉遠，整台車入鏡
+    camPos.lerp(new THREE.Vector3(p.x + Math.cos(a) * r, 3.2, p.z + Math.sin(a) * r), 1 - Math.exp(-dt * 4));
     camera.position.copy(camPos);
     camera.lookAt(p.x, 1.1, p.z);
     return;
   }
   const modes = [[10.5, 4.6, 4], [6.5, 2.6, 6], [0.01, 42, 0]];
-  const [back, up, ahead] = modes[state.camMode];
+  let [back, up, ahead] = modes[state.camMode];
+  const narrow = camera.aspect < 0.8 && state.camMode !== 2; // 直向手機：鏡頭拉高拉遠
+  if (narrow) { back *= 1.3; up *= 1.25; }
   const want = new THREE.Vector3(p.x - fx * back, up, p.z - fz * back);
   const k = 1 - Math.exp(-dt * (state.camMode === 2 ? 8 : 5));
   camPos.lerp(want, k);
@@ -414,8 +419,25 @@ function updateCamera(dt) {
     state.shake = Math.max(0, state.shake - dt * 2.5);
   }
   camera.lookAt(camLook);
-  const fov = 58 + Math.min(16, p.kmh * 0.09);
+  const fov = 58 + (narrow ? 8 : 0) + Math.min(16, p.kmh * 0.09);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * k; camera.updateProjectionMatrix(); }
+}
+
+// 讓車子落在沒被 HUD／車庫面板蓋住的區域中央
+const viewOff = { x: 0, y: 0 };
+function frameCamera(dt) {
+  const W = innerWidth, H = innerHeight;
+  const g = state.garageCam ? ui.garageViewOffset?.() : null; // {x,y} px or null
+  const tx = g ? g.x || 0 : 0;
+  const ty = g ? g.y || 0 : (state.running && state.camMode !== 2 && W / H < 0.8 ? H * 0.12 : 0);
+  const k = 1 - Math.exp(-dt * 6);
+  viewOff.x += (tx - viewOff.x) * k; viewOff.y += (ty - viewOff.y) * k;
+  if (!tx && !ty && Math.abs(viewOff.x) < 0.5 && Math.abs(viewOff.y) < 0.5) {
+    viewOff.x = viewOff.y = 0;
+    if (camera.view && camera.view.enabled) camera.clearViewOffset();
+    return;
+  }
+  camera.setViewOffset(W, H, viewOff.x, viewOff.y, W, H);
 }
 
 /* ---------------- taps (discrete keys) ---------------- */
@@ -471,6 +493,25 @@ function track(dt, res) {
   if (state.hornElise > 0) state.hornElise -= dt;
 }
 
+/* ---------------- open-world HUD ---------------- */
+// 通緝星等：每筆待開罰單依稀有度加星（★3→1、★4→2、★5→3），最多 5 顆
+function wantedLevel() {
+  let n = 0;
+  for (const p of state.pending) n += Math.max(1, (p.v.rarity || 3) - 2);
+  if (!n && police.active && (police.state === 'chase' || police.state === 'pull')) n = 1;
+  return Math.min(5, n);
+}
+let streetT = 0;
+function updateStreet(dt) {
+  streetT -= dt;
+  if (streetT > 0) return;
+  streetT = 0.25;
+  const rn = worldMod.roadNameAt ? worldMod.roadNameAt(player.x, player.z, player.h) : null;
+  if (!rn) return; // 離開道路時保留上一條街名，避免閃爍
+  const key = rn.zh + '|' + (rn.en || '');
+  if (key !== state.street) { state.street = key; ui.setStreet?.(rn); }
+}
+
 /* ---------------- loop ---------------- */
 let last = performance.now(), blinkT = 0, mmT = 0;
 function frame(now) {
@@ -489,7 +530,14 @@ function frame(now) {
     if (player.cancelSignals) { player.sigL = player.sigR = false; player.cancelSignals = false; }
     const policePrompt = updatePolice(dt);
     const ambPrompt = chaos.update(dt, world.time, player, res.info);
-    if (res.zone.id !== state.zoneId) { state.zoneId = res.zone.id; ui.zoneBanner(res.zone); }
+    // 區域名稱：新區域要停留 1.5 秒才顯示，避免在邊界來回跳通知
+    if (res.zone.id !== state.zoneId) {
+      if (state.zoneCand !== res.zone.id) { state.zoneCand = res.zone.id; state.zoneCandT = 0; }
+      state.zoneCandT += dt;
+      if (state.zoneCandT > 1.5 || state.zoneId == null) { state.zoneId = res.zone.id; state.zoneCand = null; ui.zoneBanner(res.zone); }
+    } else state.zoneCand = null;
+    updateStreet(dt);
+    ui.setWanted?.(wantedLevel(), police.active && (police.state === 'chase' || police.state === 'pull'));
     ui.setSpeed(player.kmh, res.zone);
     state.clean += (player.speed * dt / 1000) || 0;
     ui.setClean(state.clean);
@@ -513,6 +561,7 @@ function frame(now) {
     camera.lookAt(0, 0, 0);
   }
   if (state.running || state.garageCam) updateCamera(dt);
+  frameCamera(dt);
   const p = player;
   sunL.position.set(p.x - 60, 110, p.z - 50);
   sunL.target.position.set(p.x, 0, p.z);
@@ -528,7 +577,7 @@ function frame(now) {
   mmT -= dt;
   if (mmT <= 0 && state.running) {
     mmT = 0.1;
-    ui.drawMinimap(player, police.active ? police : null, traffic.cars, world.drinkSpot, { amb: chaos.amb.active ? chaos.amb.mesh.position : null, temple: world.temple, reporters: chaos.reporters });
+    ui.drawMinimap(player, police.active ? police : null, traffic.cars, world.drinkSpot, { amb: chaos.amb.active ? chaos.amb.mesh.position : null, temple: world.temple, reporters: chaos.reporters, districts: worldMod.DISTRICTS });
   }
   composer.render();
 }
@@ -545,10 +594,11 @@ ui.startScreen().then(() => {
   state.paused = false;
   state.garageCam = false;
   camPos.set(player.x - 30, 14, player.z);
+  state.zoneId = zoneAt(player.x, player.z).id;
   ui.zoneBanner(zoneAt(player.x, player.z));
   setTimeout(() => ui.info('提示：上路前記得按 B 繫安全帶。'), 1500);
   setTimeout(() => ui.info('晴空市有三寶、檢舉魔人和機車海，小心駕駛！'), 5000);
 });
 
 // 開發用：?debug 可從主控台觸發事件
-if (new URLSearchParams(location.search).has('debug')) window.__game = { ui, state, onViolation, issueTickets, police, radioLine };
+if (new URLSearchParams(location.search).has('debug')) window.__game = { ui, state, onViolation, issueTickets, police, radioLine, player, camera, scene, renderer, world, traffic, composer };

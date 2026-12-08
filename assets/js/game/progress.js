@@ -22,7 +22,7 @@ export const ACHIEVEMENTS = [
   { id: 'mailed', icon: '📮', name: '逃得了和尚逃不了廟', desc: '甩掉警車，罰單照樣寄到家', check: (s) => s.stats.mailed >= 1 },
   { id: 'good-citizen', icon: '🫡', name: '配合臨檢', desc: '警察要求後 3 秒內停車', check: (s) => s.stats.quickStop >= 1 },
   { id: 'grand-slam', icon: '🎰', name: '違規大滿貫', desc: '一次攔查就收到 5 張以上罰單', check: (s) => s.stats.maxBatch >= 5 },
-  { id: 'ring', icon: '🛣️', name: '環城一周', desc: '開過環城快速公路的四個邊', check: (s) => (s.stats.ringSides || []).length >= 4 },
+  { id: 'ring', icon: '🛣️', name: '國道繞一圈', desc: '開過國道1號晴空環線的四個邊', check: (s) => (s.stats.ringSides || []).length >= 4 },
   { id: 'market', icon: '🏮', name: '夜市巡禮', desc: '來到星燈夜市', check: (s) => s.stats.market },
   { id: 'temple', icon: '⛩️', name: '求張平安符', desc: '開車經過晴空宮', check: (s) => s.stats.temple },
   { id: 'garbage', icon: '🎵', name: '少女的祈禱', desc: '跟著垃圾車聽完一段音樂', check: (s) => s.stats.garbage >= 6, reward: 'garbage' },

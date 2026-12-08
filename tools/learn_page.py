@@ -20,13 +20,14 @@ GLOSSARY = [
     ("違規記點", "道安講習", "部分違規除了罰鍰還會記點，6 個月內累計達 6 點會吊扣駕照 1 個月（第63條）。講習則是特定違規必須參加的交通安全課程。"),
 ]
 
+# 「|」標出詞組邊界：標題用 word-break: keep-all，只在這些位置（與標點）換行，不會把詞拆開
 MYTHS = [
-    ("黃燈還可以衝過去", "黃燈代表紅燈即將亮起，來得及安全停在停止線前就該停。判定闖紅燈的關鍵，是紅燈亮起時車頭是否已越過停止線。", "../violations/red-light/"),
-    ("路口沒車，紅燈右轉沒關係", "台灣紅燈時預設不能右轉，只有設置允許右轉的標誌或右轉箭頭綠燈時才可以。", "../violations/red-light-right-turn/"),
-    ("行人還在對面，我可以先過", "行人穿越道上有行人時，汽車應暫停讓行人先通過。行人優先是近年的執法重點。", "../violations/pedestrian-yield/"),
-    ("停紅燈時滑手機不算違規", "停等紅燈時車輛仍在駕駛中，手持手機通話或操作一樣會被開罰。", "../violations/phone-while-driving/"),
-    ("後座不用繫安全帶", "後座乘客也要繫安全帶。一般道路與高速公路的處罰對象和金額不同，但都必須繫。", "../violations/seatbelt/"),
-    ("被拍到就一定會被罰", "民眾檢舉須在違規發生後 7 日內檢具證據提出（第7-1條），而且不是每一種違規都受理民眾檢舉。", "../guides/citizen-reporting/"),
+    ("黃燈|還可以|衝過去", "黃燈代表紅燈即將亮起，來得及安全停在停止線前就該停。判定闖紅燈的關鍵，是紅燈亮起時車頭是否已越過停止線。", "../violations/red-light/"),
+    ("路口沒車，|紅燈右轉|沒關係", "台灣紅燈時預設不能右轉，只有設置允許右轉的標誌或右轉箭頭綠燈時才可以。", "../violations/red-light-right-turn/"),
+    ("行人還在對面，|我可以先過", "行人穿越道上有行人時，汽車應暫停讓行人先通過。行人優先是近年的執法重點。", "../violations/pedestrian-yield/"),
+    ("停紅燈時|滑手機|不算違規", "停等紅燈時車輛仍在駕駛中，手持手機通話或操作一樣會被開罰。", "../violations/phone-while-driving/"),
+    ("後座|不用繫|安全帶", "後座乘客也要繫安全帶。一般道路與高速公路的處罰對象和金額不同，但都必須繫。", "../violations/seatbelt/"),
+    ("被拍到|就一定|會被罰", "民眾檢舉須在違規發生後 7 日內檢具證據提出（第7-1條），而且不是每一種違規都受理民眾檢舉。", "../guides/citizen-reporting/"),
 ]
 
 FAQ = [
@@ -53,7 +54,7 @@ def myths_html():
     out = ""
     for m, t, href in MYTHS:
         out += (f'<div class="myth" tabindex="0" role="button" aria-pressed="false">'
-                f'<div class="m-face m-front"><small>迷思 MYTH</small><b>「{e(m)}」</b><em>點擊翻面看真相 ↻</em></div>'
+                f'<div class="m-face m-front"><small>迷思 MYTH</small><b>「{"<wbr>".join(e(x) for x in m.split("|"))}」</b><em>點擊翻面看真相 ↻</em></div>'
                 f'<div class="m-face m-back"><small>真相 FACT</small><p>{e(t)}</p><a href="{href}">看完整解說 →</a></div></div>')
     return out
 

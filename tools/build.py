@@ -3,12 +3,16 @@
 
 用法：python3 tools/build.py
 產生：index.html、play/、violations/、各違規獨立頁、sitemap.xml、robots.txt、404.html、
-      assets/js/violations-data.js、assets/img/og.png
+      assets/js/violations-data.js、assets/img/og.png、assets/img/favicon.svg
+
+視覺：「湯街提燈 × 暖光玻璃 Lantern Glass」。樣式在 assets/css/site.css；
+本檔負責結構、內嵌 SVG（提燈、印章、首頁黃昏湯街插畫）與 OG 圖。
 """
 import datetime
 import html
 import json
 import os
+import random
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -22,8 +26,28 @@ SITE_NAME = "罰單物語"
 SITE_EN = "FINES"
 TODAY = datetime.date.today().isoformat()
 YEAR = datetime.date.today().year
+THEME_COLOR = "#FFF3E2"
 
 e = html.escape
+
+# 中文標題換行：標題以 CSS word-break: keep-all 只在標點與空白換行；長串無標點的標題
+# 在這些詞組開頭前加 <wbr>，讓瀏覽器需要換行時落在詞與詞之間，而不是把「車輛」拆成「車 / 輛」。
+# 只用在看得見的標題（h1/h2/h3），不用在 <title>、meta 或 JSON-LD。
+_PHRASE_HEADS = sorted("""
+與 或 到占用 各罰多少 是什麼 會怎麼 怎麼 還是 趁機 會被罰 罰多少 罰單圖鑑 行為圖鑑 救護車 緊急車輛 機車停等區 左轉待轉區
+看懂 一張 看不到 往前 標誌下 不知道 超車 進入 還在 特別多 被檢舉 沒車 閃過 親身 交通違規 後面
+""".split(), key=len, reverse=True)
+_PHRASE_RE = None
+
+
+def phr(text):
+    """html-escape，並在詞組邊界插入 <wbr>（不改變文字內容）。"""
+    global _PHRASE_RE
+    if _PHRASE_RE is None:
+        import re
+        _PHRASE_RE = re.compile("|".join(map(re.escape, _PHRASE_HEADS)))
+    out = e(text)
+    return _PHRASE_RE.sub(lambda m: m.group(0) if m.start() == 0 or not ("\u3400" <= out[m.start() - 1] <= "\u9fff") else "<wbr>" + m.group(0), out)
 
 
 def money(n):
@@ -33,6 +57,13 @@ def money(n):
 def fine_text(v):
     a, b = v["fine"]
     return f"新臺幣 {money(a)} 元" if a == b else f"新臺幣 {money(a)}–{money(b)} 元"
+
+
+def fine_html(v):
+    """與 fine_text 相同文字，但把「新臺幣／元」做成小字，讓數字用粉圓放大。"""
+    a, b = v["fine"]
+    num = money(a) if a == b else f"{money(a)}–{money(b)}"
+    return f'<small>新臺幣</small> <span class="n">{num}</span> <small>元</small>'
 
 
 def law_url(v):
@@ -64,10 +95,38 @@ def icon(cat, size=22):
 
 
 def stars(n):
-    return '<span class="stars" aria-label="%d 星">%s</span>' % (n, "★" * n)
+    return '<span class="stars" role="img" aria-label="%d 星">%s</span>' % (n, "★" * n)
 
 
-def head(*, title, desc, path, prefix, jsonld=None, extra_head="", robots="index,follow", og_type="website"):
+def use(symbol, cls="i", box="0 0 24 24"):
+    return f'<svg class="{cls}" viewBox="{box}" aria-hidden="true" focusable="false"><use href="#{symbol}"/></svg>'
+
+
+# ---------------------------------------------------------------- shared SVG sprite
+# 提燈（ribbed paper lantern）、印章（罰）與小圖示。每個站內頁面在 <body> 開頭放一次。
+SPRITE = """<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+<radialGradient id="ltg" cx=".5" cy=".46" r=".62"><stop offset="0" stop-color="#FFE9B4"/><stop offset=".3" stop-color="#FFB547"/><stop offset=".7" stop-color="#F28C28"/><stop offset="1" stop-color="#D9432B"/></radialGradient>
+<radialGradient id="lte" cx=".5" cy=".5" r=".56"><stop offset=".62" stop-color="#8C1E0A" stop-opacity="0"/><stop offset="1" stop-color="#8C1E0A" stop-opacity=".34"/></radialGradient>
+<symbol id="lt" viewBox="0 0 60 100"><path d="M30 0v10" stroke="#5E3B22" stroke-width="1.8"/><rect x="18.5" y="9" width="23" height="8" rx="3" fill="#5E3B22"/><path d="M20 16C5 23 3.5 73 20 84h20c16.5-11 15-61 0-68z" fill="url(#ltg)"/><path d="M20 16C5 23 3.5 73 20 84h20c16.5-11 15-61 0-68z" fill="url(#lte)"/><g fill="none" stroke="#9C2F15" stroke-opacity=".3" stroke-width="1"><path d="M11 30q19 5 38 0M7 43q23 5 46 0M7 57q23 5 46 0M11 71q19 5 38 0"/><path d="M24.5 16c-6 13-6 55 0 68M35.5 16c6 13 6 55 0 68"/></g><path d="M15 27c-5 12-5 32 0 45" fill="none" stroke="#FFF3DA" stroke-opacity=".62" stroke-width="2.4" stroke-linecap="round"/><rect x="18.5" y="83" width="23" height="8" rx="3" fill="#5E3B22"/><path d="M30 91v8" stroke="#C7381F" stroke-width="2.6" stroke-linecap="round"/></symbol>
+<symbol id="seal" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="13" fill="#D9432B"/><rect x="6.5" y="6.5" width="51" height="51" rx="9" fill="none" stroke="#FFF3E2" stroke-width="2"/><g fill="none" stroke="#FFF8EC" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="15" y="12" width="34" height="9.5" rx="1.5"/><path d="M26.3 12v9.5M37.7 12v9.5M20.5 26h6M14.5 31h18M17 36h12.5M17 41h12.5"/><rect x="17" y="45.5" width="12.5" height="7" rx="1"/><path d="M39.5 29v14M48 26v23.5q0 3-3 3h-2.5"/></g></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8.5 5.6v12.8c0 .8.9 1.3 1.6.9l10-6.4c.6-.4.6-1.3 0-1.7l-10-6.4c-.7-.5-1.6 0-1.6.8z" fill="currentColor"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13M12.5 6.5 18 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-city" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l5-2.5V21M10 21V4.5l6 3V21M16 21v-9l3.5 1.5V21"/><path d="M12.5 10h1M12.5 13.5h1M12.5 17h1M7 13h1M7 16.5h1"/></g></symbol>
+<symbol id="i-cam" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="13" height="10" rx="2.5"/><circle cx="9.5" cy="12" r="2.6"/><path d="M16 10.2l5-2.2v8l-5-2.2M5.5 4.5l1.5 2.5M10 4v3"/></g></symbol>
+<symbol id="i-siren" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 18v-5a5.5 5.5 0 0 1 11 0v5"/><path d="M4 18h16v3H4zM12 2v2.2M3.8 5.8l1.6 1.6M20.2 5.8l-1.6 1.6M10 12.5a2 2 0 0 1 2-2"/></g></symbol>
+<symbol id="i-cards" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="3" width="13" height="16" rx="2.5"/><path d="M4 7.5V18a3 3 0 0 0 3 3h9.5"/><path d="M14 7.8l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z"/></g></symbol>
+</defs></svg>"""
+
+# 段落標題前的小提燈（裝飾）
+ORN = '<span class="sec-orn" aria-hidden="true"><svg viewBox="0 0 60 100" focusable="false"><use href="#lt"/></svg></span>'
+
+
+def lantern(cls="lt-i", char=""):
+    txt = f'<text x="30" y="51" text-anchor="middle" dominant-baseline="central">{char}</text>' if char else ""
+    return f'<svg class="{cls}" viewBox="0 0 60 100" aria-hidden="true" focusable="false"><use href="#lt"/>{txt}</svg>'
+
+
+def head(*, title, desc, path, prefix, jsonld=None, extra_head="", robots="index,follow", og_type="website", theme=THEME_COLOR):
     url = BASE_URL + path
     ld = ""
     if jsonld:
@@ -82,7 +141,8 @@ def head(*, title, desc, path, prefix, jsonld=None, extra_head="", robots="index
 <meta name="description" content="{e(desc)}">
 <meta name="robots" content="{robots}">
 <link rel="canonical" href="{url}">
-<meta name="theme-color" content="#141a33">
+<meta name="theme-color" content="{theme}">
+<meta name="color-scheme" content="light">
 <meta property="og:type" content="{og_type}">
 <meta property="og:site_name" content="{SITE_NAME}">
 <meta property="og:locale" content="zh_TW">
@@ -99,48 +159,358 @@ def head(*, title, desc, path, prefix, jsonld=None, extra_head="", robots="index
 <link rel="icon" href="{prefix}assets/img/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{prefix}assets/css/site.css">
 {ld}{extra_head}</head>
 """
 
 
 def nav(prefix, active=""):
-    def a(href, label, key, short):
-        cls = ' class="on"' if key == active else ""
-        return f'<a href="{prefix}{href}"{cls}><span class="nl">{label}</span><span class="ns" aria-hidden="true">{short}</span></a>'
-    return f"""<header class="topbar">
+    def a(href, label, key, short, cls=""):
+        on = key == active
+        c = " ".join(x for x in (cls, "on" if on else "") if x)
+        attrs = (f' class="{c}"' if c else "") + (' aria-current="page"' if on else "")
+        dot = '<i class="play-dot" aria-hidden="true"></i>' if key == "play" else ""
+        return f'<a href="{prefix}{href}"{attrs}>{dot}<span class="nl">{label}</span><span class="ns" aria-hidden="true">{short}</span></a>'
+    return f"""{SPRITE}
+<a class="skip" href="#main">跳到主要內容</a>
+<header class="topbar">
   <a class="brand" href="{prefix}./" aria-label="{SITE_NAME} 首頁">
-    <span class="brand-mark" aria-hidden="true">◆</span>
+    <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#seal"/></svg>
     <span class="brand-zh">{SITE_NAME}</span><span class="brand-en">{SITE_EN}</span>
   </a>
-  <nav class="nav">
+  <nav class="nav" aria-label="主選單">
     {a('violations/', '違規圖鑑', 'violations', '圖鑑')}
     {a('learn/', '交通學院', 'learn', '學院')}
     {a('guides/', '專題', 'guides', '專題')}
-    {a('play/', '開始遊戲', 'play', '開玩')}
+    {a('play/', '開始遊戲', 'play', '開玩', 'nav-play')}
   </nav>
 </header>"""
 
 
 def footer(prefix):
+    lts = "".join(f'<span class="f-lt" style="--d:{d}s">{lantern()}</span>' for d in (-1.1, -2.6, -0.4))
     return f"""<footer class="foot">
-  <div class="foot-orn" aria-hidden="true">◇ ─── ◆ ─── ◇</div>
+  <div class="foot-lts" aria-hidden="true">{lts}</div>
+  <a class="foot-brand" href="{prefix}./"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#seal"/></svg><span>{SITE_NAME}</span><small>{SITE_EN}</small></a>
   <p>本站內容依《道路交通管理處罰條例》整理，僅供交通安全教育與遊戲參考，不構成法律意見。
   罰鍰為法定範圍，實際金額以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" rel="noopener" target="_blank">全國法規資料庫</a>最新條文與各地裁罰基準為準。</p>
-  <p class="foot-links"><a href="{prefix}./">首頁</a> · <a href="{prefix}violations/">違規圖鑑</a> · <a href="{prefix}learn/">交通學院</a> · <a href="{prefix}guides/">專題</a> · <a href="{prefix}play/">開始遊戲</a></p>
+  <nav class="foot-links" aria-label="頁尾選單"><a href="{prefix}./">首頁</a><a href="{prefix}violations/">違規圖鑑</a><a href="{prefix}learn/">交通學院</a><a href="{prefix}guides/">專題</a><a href="{prefix}play/">開始遊戲</a></nav>
   <p class="foot-copy">© {YEAR} {SITE_NAME} {SITE_EN}</p>
 </footer>"""
+
+
+def crumbs(items):
+    """items: [(label, href or None)]，最後一項為目前頁面。"""
+    out = []
+    for i, (label, href) in enumerate(items):
+        if i:
+            out.append('<span class="sep" aria-hidden="true">›</span>')
+        out.append(f'<a href="{href}">{e(label)}</a>' if href else f'<span aria-current="page">{e(label)}</span>')
+    return f'<nav class="crumbs" aria-label="麵包屑">{"".join(out)}</nav>'
 
 
 def card(v, prefix):
     r = rarity(v)
     return f"""<a class="vcard r{r}" href="{prefix}violations/{v['slug']}/">
   <div class="vcard-top">{icon(v['category'])}<span class="vcard-cat">{CATEGORIES[v['category']]}</span>{stars(r)}</div>
-  <h3>{e(v['name'])}</h3>
-  <p class="vcard-fine">{fine_text(v)}</p>
+  <h3>{phr(v['name'])}</h3>
+  <p class="vcard-fine">{fine_html(v)}</p>
   <p class="vcard-art">{e(v['article'])}</p>
 </a>"""
+
+
+# ---------------------------------------------------------------- home hero illustration
+# 黃金時刻的湯街：杏色天空、夕陽海面、霧中山稜、九份山城、木造店屋、提燈串與台灣道路標線。
+# 全部以程式產生的內嵌 SVG／CSS 繪製，無外部圖片、無人物。
+
+def _n(v):
+    s = f"{v:.1f}"
+    return s[:-2] if s.endswith(".0") else s
+
+
+def _smooth(points, base):
+    """Catmull-Rom → 三次貝茲山稜線，往下封閉到 y=base。"""
+    d = f"M{_n(points[0][0])},{base}L{_n(points[0][0])},{_n(points[0][1])}"
+    for i in range(len(points) - 1):
+        p0 = points[max(i - 1, 0)]
+        p1, p2 = points[i], points[i + 1]
+        p3 = points[min(i + 2, len(points) - 1)]
+        c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
+        c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
+        d += f"C{_n(c1[0])},{_n(c1[1])} {_n(c2[0])},{_n(c2[1])} {_n(p2[0])},{_n(p2[1])}"
+    return d + f"L{_n(points[-1][0])},{base}Z"
+
+
+def _profile(points, x):
+    for (x1, y1), (x2, y2) in zip(points, points[1:]):
+        if x1 <= x <= x2:
+            return y1 + (y2 - y1) * (x - x1) / (x2 - x1)
+    return points[-1][1]
+
+
+def land_svg():
+    """viewBox 1600×700：海平線 y=372，道路從 y=400 延伸到畫面底部（一點透視）。"""
+    VX, HZ = 800, 372
+    ZF = 328 / 28                          # 道路遠端（y=400）的深度
+
+    def Y(z):
+        return HZ + 328 / z
+
+    def X(z, u):
+        return VX + u * 900 / z
+
+    def quad(u1, u2, z1, z2):
+        pts = [(X(z1, u1), Y(z1)), (X(z1, u2), Y(z1)), (X(z2, u2), Y(z2)), (X(z2, u1), Y(z2))]
+        return "M" + "L".join(f"{_n(a)},{_n(b)}" for a, b in pts) + "Z"
+
+    far_l = [(-30, 250), (70, 226), (170, 236), (270, 206), (360, 218), (450, 248), (540, 286), (620, 322), (690, 352), (744, 374)]
+    far_r = [(856, 374), (912, 356), (982, 324), (1050, 274), (1102, 226), (1148, 198), (1194, 222), (1244, 266), (1312, 282), (1400, 258), (1490, 240), (1630, 252)]
+    mid_l = [(-30, 300), (60, 290), (160, 304), (260, 326), (350, 350), (430, 372), (500, 392), (546, 404)]
+    mid_r = [(1054, 404), (1110, 388), (1180, 366), (1270, 344), (1360, 330), (1460, 316), (1560, 322), (1630, 318)]
+    near_l = [(232, 404), (296, 372), (380, 350), (470, 346), (560, 362), (640, 388), (694, 404)]
+    near_r = [(906, 404), (960, 386), (1040, 360), (1130, 350), (1220, 360), (1304, 384), (1368, 404)]
+
+    rnd = random.Random(11)
+    town = []
+    lights = []
+    for prof in (near_l, near_r):
+        x = prof[0][0] + 26
+        while x < prof[-1][0] - 34:
+            w = rnd.randint(12, 21)
+            top = _profile(prof, x + w / 2)
+            for row in range(3):
+                base = top + 8 + row * 14 + rnd.randint(0, 4)
+                if base > 400:
+                    break
+                h = rnd.randint(8, 13)
+                town.append(f'<rect x="{x}" y="{_n(base - h)}" width="{w}" height="{h}" fill="#F4D3B1"/>'
+                            f'<rect x="{x - 1}" y="{_n(base - h - 3)}" width="{w + 2}" height="3.2" fill="#9C6446"/>')
+                if rnd.random() < .6:
+                    town.append(f'<rect x="{_n(x + w / 2 - 2)}" y="{_n(base - h + 3)}" width="4" height="4" fill="#FFCF6E"/>')
+            x += w + rnd.randint(2, 6)
+        # 山城裡的提燈串（小光點）
+        for row in (16, 34):
+            xs = range(prof[1][0], prof[-2][0], 15)
+            for xx in xs:
+                yy = _profile(prof, xx) + row + 2.5 * ((xx // 15) % 2)
+                if yy < 398:
+                    lights.append(f'<circle cx="{xx}" cy="{_n(yy)}" r="5.5" fill="url(#lgDot)"/><circle cx="{xx}" cy="{_n(yy)}" r="1.9" fill="#FF8A3D"/>')
+
+    glitter = []
+    for i in range(26):
+        yy = 377 + i * 0.8 + rnd.random() * 1.5
+        spread = 18 + (yy - 376) * 5.5
+        cx = VX + rnd.uniform(-spread, spread)
+        w = rnd.uniform(6, 26) * (0.6 + (yy - 376) / 30)
+        glitter.append(f'<rect x="{_n(cx - w / 2)}" y="{_n(yy)}" width="{_n(w)}" height="1.3" rx=".6"/>')
+
+    # 道路與標線
+    road = [f'<path d="{quad(-1, 1, 1, ZF)}" fill="url(#lgRoad)"/>',
+            f'<path d="{quad(-0.5, 0.5, 1, ZF)}" fill="url(#lgShine)"/>']
+    mk = []      # 白色標線
+    ylw = []     # 黃線
+    # 行人穿越道（斑馬紋）
+    u = -0.97
+    while u < 0.97:
+        mk.append(f'<path d="{quad(u, min(u + 0.1, 0.97), 1.1, 1.42)}"/>')
+        u += 0.18
+    # 對向車道：停止線 + 機車停等區（台灣路口特色）
+    mk.append(f'<path d="{quad(-0.97, -0.05, 1.98, 2.04)}"/>')
+    box = [quad(-0.95, -0.07, 1.5, 1.53), quad(-0.95, -0.07, 1.9, 1.93), quad(-0.95, -0.925, 1.5, 1.93), quad(-0.095, -0.07, 1.5, 1.93)]
+    mk += [f'<path d="{b}"/>' for b in box]
+    # 停等區內的機車圖示（簡化）
+    mz, mu = 1.7, -0.51
+    mx_, my_ = X(mz, mu), Y(mz)
+    s = 900 / mz / 900
+    moto = (f'<g transform="translate({_n(mx_)} {_n(my_)}) scale({_n(s * 1.1)} {_n(s * 0.55)})" fill="none" stroke="#FFF8EE" stroke-width="7" stroke-linecap="round">'
+            '<circle cx="-46" cy="0" r="17"/><circle cx="46" cy="0" r="17"/><path d="M-46 0h30l18-26h24l20 26M-6-26l-10-18h-14M30-26l6-14"/></g>')
+    # 車道分隔虛線
+    for side in (-1, 1):
+        z = 2.2 if side < 0 else 1.62
+        while z < ZF - 0.4:
+            z2 = z + 0.5 + z * 0.06
+            mk.append(f'<path d="{quad(side * 0.5 - 0.018, side * 0.5 + 0.018, z, min(z2, ZF))}"/>')
+            z = z2 + 0.55 + z * 0.08
+    # 中央雙黃線
+    ylw.append(f'<path d="{quad(-0.05, -0.024, 1.5, ZF)}"/><path d="{quad(0.024, 0.05, 1.5, ZF)}"/>')
+    # 路緣：左紅線、右黃線
+    curbs = (f'<path d="{quad(-1.03, -0.99, 1, ZF)}" fill="#D9432B"/>'
+             f'<path d="{quad(0.99, 1.03, 1, ZF)}" fill="#F5C240"/>')
+    # （路面文字「慢」已移除：桌機上它剛好落在標題與導言旁，讀起來像句尾多出的字；手機上則在畫面外）
+    # 人行道接縫
+    joints = []
+    for side in (-1, 1):
+        joints.append(f'<path d="M{_n(X(1, side * 1.3))},{_n(Y(1))}L{_n(X(ZF, side * 1.3))},{_n(Y(ZF))}"/>')
+        z = 1.0
+        while z < ZF:
+            joints.append(f'<path d="M{_n(X(z, side * 1.04))},{_n(Y(z))}L{_n(X(z, side * 1.75))},{_n(Y(z))}"/>')
+            z += 0.32 * z
+
+    return f"""<svg class="land" viewBox="0 0 1600 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+<defs>
+<radialGradient id="lgSun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFFDF4"/><stop offset=".55" stop-color="#FFF0C8"/><stop offset="1" stop-color="#FFE0A0"/></radialGradient>
+<linearGradient id="lgSea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFEBC8"/><stop offset="1" stop-color="#FFD7A2"/></linearGradient>
+<linearGradient id="lgFar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F0C0A2"/><stop offset="1" stop-color="#F9DDC2"/></linearGradient>
+<linearGradient id="lgMid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E6A783"/><stop offset="1" stop-color="#F1C6A2"/></linearGradient>
+<linearGradient id="lgNear" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DA9670"/><stop offset="1" stop-color="#E8B48D"/></linearGradient>
+<linearGradient id="lgMist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF6E8" stop-opacity="0"/><stop offset=".55" stop-color="#FFF6E8" stop-opacity=".9"/><stop offset="1" stop-color="#FFF6E8" stop-opacity="0"/></linearGradient>
+<linearGradient id="lgGround" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3DDBF"/><stop offset="1" stop-color="#DDB792"/></linearGradient>
+<linearGradient id="lgRoad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EBCDA9"/><stop offset=".45" stop-color="#D6AD87"/><stop offset="1" stop-color="#C0926F"/></linearGradient>
+<linearGradient id="lgShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF4DC" stop-opacity=".85"/><stop offset="1" stop-color="#FFE6B8" stop-opacity="0"/></linearGradient>
+<radialGradient id="lgDot" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFB547" stop-opacity=".75"/><stop offset="1" stop-color="#FFB547" stop-opacity="0"/></radialGradient>
+<linearGradient id="bWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A66E46"/><stop offset="1" stop-color="#8A5A35"/></linearGradient>
+<linearGradient id="bWallB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CC9877"/><stop offset="1" stop-color="#B9876A"/></linearGradient>
+<linearGradient id="bTile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7B4E30"/><stop offset="1" stop-color="#5A3820"/></linearGradient>
+<linearGradient id="bWin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFEDBF"/><stop offset="1" stop-color="#FFBF66"/></linearGradient>
+<linearGradient id="bShop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE3AE"/><stop offset="1" stop-color="#F2A55E"/></linearGradient>
+<linearGradient id="bNoren" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A5C84"/><stop offset="1" stop-color="#2A4463"/></linearGradient>
+<radialGradient id="bGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFB547" stop-opacity=".6"/><stop offset="1" stop-color="#FFB547" stop-opacity="0"/></radialGradient>
+</defs>
+<circle cx="800" cy="352" r="46" fill="url(#lgSun)"/>
+<rect x="0" y="372" width="1600" height="40" fill="url(#lgSea)"/>
+<g fill="#FFFDF6" opacity=".9">{''.join(glitter)}</g>
+<path d="{_smooth(far_l, 392)}" fill="url(#lgFar)"/><path d="{_smooth(far_r, 392)}" fill="url(#lgFar)"/>
+<rect x="0" y="236" width="1600" height="120" fill="url(#lgMist)" opacity=".55"/>
+<path d="{_smooth(mid_l, 412)}" fill="url(#lgMid)"/><path d="{_smooth(mid_r, 412)}" fill="url(#lgMid)"/>
+<path d="{_smooth(near_l, 412)}" fill="url(#lgNear)"/><path d="{_smooth(near_r, 412)}" fill="url(#lgNear)"/>
+<g>{''.join(town)}</g>
+<g>{''.join(lights)}</g>
+<rect x="0" y="352" width="1600" height="70" fill="url(#lgMist)"/>
+<rect x="0" y="400" width="1600" height="300" fill="url(#lgGround)"/>
+<g fill="none" stroke="#C89C74" stroke-opacity=".45" stroke-width="1.4">{''.join(joints)}</g>
+{''.join(road)}
+{curbs}
+<g fill="#FFF8EE" fill-opacity=".92">{''.join(mk)}</g>
+<g fill="#F5C240">{''.join(ylw)}</g>
+{moto}
+<rect x="0" y="396" width="1600" height="26" fill="url(#lgMist)" opacity=".8"/>
+</svg>"""
+
+
+def building_svg(side):
+    """逆光的木造店屋（屋簷起翹、格窗、暖簾、直式招牌、提燈），左右對稱。"""
+    right = side == "r"
+    W = 400
+
+    def eave(x0, x1, y, th, tip, fill):
+        return (f'<path fill="{fill}" d="M{x0} {y}H{x1 - 24}Q{x1 + 4} {y} {x1 + 14} {y - tip}l5 3'
+                f'Q{x1 + 8} {y + th} {x1 - 24} {y + th}H{x0}Z"/>')
+
+    def roof(x0, x1, y, rh, tile, rim=True):
+        out = f'<path fill="url(#{tile})" d="M{x0} {y - rh}H{x1 - 34}L{x1 - 6} {y}H{x0}Z"/>'
+        lines = "".join(f'M{x0} {yy}H{_n(x1 - 34 + 28 * (yy - (y - rh)) / rh)}' for yy in range(y - rh + 10, y, 11))
+        out += f'<path d="{lines}" stroke="#3F2614" stroke-opacity=".28" stroke-width="2"/>'
+        out += eave(x0, x1 - 30, y - rh - 7, 7, 15, "#4C2F1A")
+        if rim:
+            out += f'<path d="M{x0} {y - rh - 6.5}H{x1 - 52}" stroke="#FFCB86" stroke-width="2.2" stroke-opacity=".85"/>'
+        return out
+
+    def window(x, y, w, h):
+        out = f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#6B4129"/>'
+        out += f'<rect x="{x + 5}" y="{y + 5}" width="{w - 10}" height="{h - 10}" fill="url(#bWin)"/>'
+        d = "".join(f"M{xx} {y + 5}V{y + h - 5}" for xx in range(x + 5 + 13, x + w - 6, 13))
+        d += "".join(f"M{x + 5} {yy}H{x + w - 5}" for yy in range(y + 5 + 15, y + h - 6, 15))
+        return out + f'<path d="{d}" stroke="#7A4A2C" stroke-width="2.2" stroke-opacity=".8"/>'
+
+    def lt(cx, y, w):
+        h = w * 100 / 60
+        return (f'<circle cx="{cx}" cy="{_n(y + h * .5)}" r="{_n(w * 1.15)}" fill="url(#bGlow)"/>'
+                f'<use href="#lt" x="{_n(cx - w / 2)}" y="{y}" width="{w}" height="{_n(h)}"/>')
+
+    g = []
+    # ---- 後棟（較遠、較淡）
+    by = 296 if right else 318
+    g.append(roof(170, 392, by, 54, "bTile"))
+    g.append(eave(170, 392, by, 12, 18, "#6E4A33"))
+    g.append(f'<rect x="176" y="{by + 12}" width="210" height="{900 - by}" fill="url(#bWallB)"/>')
+    g.append(window(282, by + 54, 76, 92))
+    g.append(eave(176, 396, 604, 9, 12, "#8E6248"))
+    g.append(f'<rect x="290" y="614" width="90" height="286" fill="url(#bShop)" opacity=".92"/>')
+    g.append(f'<path d="M386 {by + 14}V{by + 214}" stroke="#5E3B22" stroke-width="1.6"/>')
+    g.append(lt(386, by + 16, 26) + lt(386, by + 80, 26) + lt(386, by + 144, 26))
+    # ---- 前棟
+    g.append(roof(-10, 262, 130, 70, "bTile"))
+    g.append(eave(-10, 262, 130, 14, 24, "#4C2F1A"))
+    g.append('<rect x="-10" y="144" width="258" height="304" fill="url(#bWall)"/>')
+    g.append('<path d="M-10 144h18v304h-18zM116 144h12v304h-12zM232 144h16v304h-16z" fill="#6E4429"/>')
+    g.append(window(22, 186, 84, 136) + window(138, 186, 84, 136))
+    bal = "".join(f"M{x} 364h5v46h-5z" for x in range(2, 236, 15))
+    g.append(f'<path d="M-10 356h258v8h-258zM-10 410h258v8h-258z{bal}" fill="#6A4128"/>')
+    g.append(roof(-10, 270, 482, 34, "bTile", rim=False))
+    g.append(eave(-10, 270, 482, 11, 16, "#4C2F1A"))
+    g.append('<rect x="-10" y="493" width="258" height="407" fill="#7C4D2F"/>')
+    g.append('<rect x="16" y="524" width="214" height="376" fill="url(#bShop)"/>')
+    g.append('<rect x="16" y="524" width="214" height="10" fill="#5E3B22" opacity=".35"/>')
+    g.append('<path d="M28 700h190v5H28z" fill="#8A5A35" opacity=".55"/>'
+             '<path d="M36 684h16v16H36zM62 676h12v24H62zM84 688h20v12H84zM160 680h14v20h-14zM184 686h22v14h-22z" fill="#B7794A" opacity=".55"/>')
+    g.append('<rect x="16" y="770" width="214" height="26" fill="#6A4128"/>'
+             '<path d="M40 770a14 8 0 0 1 28 0zM88 770a14 8 0 0 1 28 0zM136 770a14 8 0 0 1 28 0zM184 770a14 8 0 0 1 28 0z" fill="#F7E7CC"/>')
+    for i in range(3):
+        x = 16 + i * 72.7
+        g.append(f'<path d="M{_n(x)} 524h{_n(68.7)}v112q-34 6-68.7 0z" fill="url(#bNoren)"/>')
+    g.append('<path d="M-10 493h26v407h-26zM230 493h18v407h-18z" fill="#5E3B22"/>')
+    if not right:
+        g.append('<circle cx="123" cy="584" r="17" fill="none" stroke="#FFF6E6" stroke-width="2.6"/>'
+                 '<path d="M110 588q6.5-8 13 0t13 0" fill="none" stroke="#FFF6E6" stroke-width="2.6" stroke-linecap="round"/>')
+    else:
+        g.append('<circle cx="123" cy="584" r="18" fill="#FFF6E6" opacity=".95"/>')
+    g.append('<path d="M252 146v14M278 146v14" stroke="#4C2F1A" stroke-width="2"/>'
+             '<rect x="246" y="158" width="38" height="226" rx="4" fill="#C98E57" stroke="#5E3B22" stroke-width="3"/>'
+             '<rect x="252" y="164" width="26" height="214" rx="2" fill="none" stroke="#8A5A35" stroke-width="1.2" stroke-opacity=".7"/>')
+    g.append(lt(64, 146, 40) + lt(176, 146, 40) + lt(268, 494, 32))
+
+    sign = ("溫", "泉") if right else ("芋", "圓")
+    sx = W - 265 if right else 265
+    txt = (f'<g class="bld-txt" text-anchor="middle" font-size="27" fill="#3A2A1F">'
+           f'<text x="{sx}" y="242">{sign[0]}</text><text x="{sx}" y="322">{sign[1]}</text></g>')
+    if right:
+        txt += f'<text class="bld-txt" x="{W - 123}" y="594" text-anchor="middle" font-size="22" fill="#2E4A6B">湯</text>'
+    body = "".join(g)
+    if right:
+        body = f'<g transform="translate({W} 0) scale(-1 1)">{body}</g>'
+    pos = "xMaxYMax" if right else "xMinYMax"
+    return (f'<svg class="bld bld-{side}" viewBox="0 0 {W} 900" preserveAspectRatio="{pos} meet" aria-hidden="true" focusable="false">'
+            f'{body}{txt}</svg>')
+
+
+def hero_scene():
+    # 提燈串（彎曲的繩子）：桌機與手機各一組座標。y 為容器高度的百分比。
+    def rope_y(x, e_, m):
+        t = (x + 2) / 104
+        return e_ + 4 * (m - e_) * t * (1 - t)
+    D_E, D_M = 26, 50       # desktop rope: edge / middle (%)
+    M_E, M_M = 30, 50       # mobile rope
+    spec = [  # (字, 桌機 x%, 手機 x%（None=手機隱藏）, 尺寸)
+        ("", 22.5, None, .68), ("", 30.2, 8.5, .8),
+        ("罰", 38.5, 26, 1), ("單", 46.2, 42, 1), ("物", 53.8, 58, 1), ("語", 61.5, 74, 1),
+        ("", 69.8, 91.5, .8), ("", 77.5, None, .68),
+    ]
+    lts = []
+    for i, (ch, xd, xm, k) in enumerate(spec):
+        yd = rope_y(xd, D_E, D_M)
+        xm_ = xm if xm is not None else xd
+        ym = rope_y(xm_, M_E, M_M)
+        cls = "lt" + ("" if xm is not None else " dsk")
+        dly = -((i * 1.37) % 4.2)
+        dur = 4.2 + (i % 3) * 0.7
+        lts.append(f'<span class="{cls}" style="--x:{xd}%;--y:{_n(yd)}%;--xm:{xm_}%;--ym:{_n(ym)}%;--k:{k};--d:{_n(dly)}s;--t:{_n(dur)}s">'
+                   f'{lantern("lt-svg", ch)}</span>')
+    ropes = (f'<svg class="rope" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+             f'<path class="r-d" d="M-2 {D_E}Q50 {2 * D_M - D_E} 102 {D_E}" vector-effect="non-scaling-stroke"/>'
+             f'<path class="r-m" d="M-2 {M_E}Q50 {2 * M_M - M_E} 102 {M_E}" vector-effect="non-scaling-stroke"/></svg>')
+    steam = "".join(f'<i style="--l:{l}%;--b:{b}%;--s:{s}px;--d:{d}s;--t:{t}s"></i>'
+                    for l, b, s, d, t in ((9, 18, 120, 0, 7.5), (16, 12, 90, -3.1, 6.8), (24, 6, 110, -5.2, 8.2),
+                                          (76, 7, 110, -1.6, 7.9), (84, 13, 96, -4.4, 6.6), (91, 18, 120, -2.3, 7.2),
+                                          (47, 2, 140, -2.9, 9), (55, 0, 120, -6.1, 8.4)))
+    return f"""<div class="scene" aria-hidden="true">
+  <div class="sky"></div>
+  {land_svg()}
+  <div class="ropes">{ropes}{''.join(lts)}</div>
+  {building_svg('l')}
+  {building_svg('r')}
+  <div class="steam">{steam}</div>
+</div>"""
 
 
 # ---------------------------------------------------------------- pages
@@ -162,29 +532,43 @@ def build_home():
     top = sorted(VIOLATIONS, key=lambda v: -v["fine"][1])[:6]
     cards = "\n".join(card(v, prefix) for v in top)
     feats = [
-        ("開放世界城市", "紅綠燈、斑馬線、學區、單行道、夜市、環城快速公路，一座會呼吸的城市。"),
-        ("違規即時偵測", f"{len(VIOLATIONS)} 種真實台灣交通違規，越線、闖燈、手持手機，一個都逃不掉。"),
-        ("警車追緝", "鳴笛閃燈的警車會追上你。乖乖靠邊，或是……試試看逃跑的下場。"),
-        ("罰單圖鑑", "每張罰單都是一張收藏卡，三星到五星，收集全部違規解鎖完整圖鑑。"),
+        ("i-city", "開放世界城市", "紅綠燈、斑馬線、學區、夜市、騎樓商圈、溫泉街、國道1號，一座會呼吸的台灣城市。"),
+        ("i-cam", "違規即時偵測", f"{len(VIOLATIONS)} 種真實台灣交通違規，越線、闖燈、手持手機，一個都逃不掉。"),
+        ("i-siren", "警車追緝", "鳴笛閃燈的警車會追上你。乖乖靠邊，或是……試試看逃跑的下場。"),
+        ("i-cards", "罰單圖鑑", "每張罰單都是一張收藏卡，三星到五星，收集全部違規解鎖完整圖鑑。"),
     ]
-    feat_html = "\n".join(f'<li><span class="f-no">0{i+1}</span><h3>{t}</h3><p>{d}</p></li>' for i, (t, d) in enumerate(feats))
-    body = f"""<body class="home">
+    feat_html = "\n".join(
+        f'<li><span class="f-ico">{use(ic)}</span><span class="f-no" aria-hidden="true">0{i+1}</span><h3>{t}</h3><p>{d}</p></li>'
+        for i, (ic, t, d) in enumerate(feats))
+
+    def kc(*keys):
+        return "".join(f'<span class="kc">{k}</span>' if k not in ("/",) else '<span class="kc-or">/</span>' for k in keys)
+    keys = [
+        (kc("W", "A", "S", "D", "/", "方向鍵"), "油門、煞車、轉向"),
+        (kc("Space"), "手煞車（小心危險駕駛）"),
+        (kc("Q", "/", "E"), "左 / 右方向燈"),
+        (kc("B"), "繫上安全帶"),
+        (kc("P"), "拿起 / 放下手機"),
+        (kc("C"), "切換視角"),
+        (kc("Tab"), "罰單圖鑑"),
+    ]
+    keys_html = "\n    ".join(f'<div><dt>{k}</dt><dd>{d}</dd></div>' for k, d in keys)
+
+    def sec_head(zh, en):
+        return f'<div class="sec-head">{ORN}<h2>{zh}</h2><p>{en}</p></div>'
+
+    body = f"""<body class="site home">
 {nav(prefix)}
-<main>
+<main id="main">
 <section class="hero">
-  <div class="sky" aria-hidden="true">
-    <div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
-    <svg class="skyline" viewBox="0 0 1200 260" preserveAspectRatio="none"><path d="M0 260V170h60v-40h50v60h40V90h70v80h30v-50h60v70h50V60h80v110h40v-70h60v80h50v-40h70V70h60v100h40v-60h70v70h50v-90h70v110h40v-50h60v60h30v100z"/></svg>
-    <div class="road"><div class="lane"></div></div>
-    <div class="beacon" aria-hidden="true"><i class="red"></i><i class="blue"></i></div>
-  </div>
+  {hero_scene()}
   <div class="hero-inner">
-    <p class="eyebrow">OPEN WORLD · TAIWAN TRAFFIC LAW</p>
+    <p class="eyebrow hero-badge">3D 開放世界 × 台灣交通法規<span class="en"> · OPEN WORLD · TAIWAN TRAFFIC LAW</span></p>
     <h1 class="title"><span class="title-zh">{SITE_NAME}</span><span class="title-en">{SITE_EN}</span></h1>
     <p class="lead">一座守法就平安、違規就有警察的城市。<br>開著車在開放世界裡探索、收集罰單——然後順便搞懂台灣交通法規。</p>
     <div class="cta">
-      <a class="btn-primary" href="play/"><span>開始遊戲</span></a>
-      <a class="btn-ghost" href="learn/">交通學院</a>
+      <a class="btn-primary" href="play/">{use("i-play")}<span>開始遊戲</span></a>
+      <a class="btn-ghost" href="learn/"><span>交通學院</span></a>
     </div>
   </div>
 </section>
@@ -197,15 +581,15 @@ def build_home():
 </section>
 
 <section class="band">
-  <div class="sec-head"><span class="sec-orn">◆</span><h2>遊戲特色</h2><p>FEATURES</p></div>
+  {sec_head("遊戲特色", "FEATURES")}
   <ul class="feats">{feat_html}</ul>
 </section>
 
 <section class="band">
-  <div class="sec-head"><span class="sec-orn">◆</span><h2>交通學院</h2><p>ACADEMY</p></div>
+  {sec_head("交通學院", "ACADEMY")}
   <div class="academy">
     <div>
-      <h3>三分鐘看懂一張罰單</h3>
+      <h3>{phr('三分鐘看懂一張罰單')}</h3>
       <p>罰單從哪來、應到案日期是什麼、罰鍰和罰金差在哪、不服又能怎麼辦？用一頁講清楚，最後還有「罰多少？」快問快答。</p>
       <a class="btn-primary sm" href="learn/"><span>進入交通學院</span></a>
     </div>
@@ -219,26 +603,20 @@ def build_home():
 </section>
 
 <section class="band">
-  <div class="sec-head"><span class="sec-orn">◆</span><h2>高額罰單排行</h2><p>MOST EXPENSIVE</p></div>
+  {sec_head("高額罰單排行", "MOST EXPENSIVE")}
   <div class="vgrid">{cards}</div>
-  <p class="center"><a class="btn-ghost" href="violations/">查看全部 {len(VIOLATIONS)} 種違規</a></p>
+  <p class="center more"><a class="btn-ghost" href="violations/"><span>查看全部 {len(VIOLATIONS)} 種違規</span>{use("i-arrow")}</a></p>
 </section>
 
 <section class="band">
-  <div class="sec-head"><span class="sec-orn">◆</span><h2>交通專題</h2><p>GUIDES</p></div>
+  {sec_head("交通專題", "GUIDES")}
   <div class="ggrid">{guide_cards('')}</div>
 </section>
 
 <section class="band howto">
-  <div class="sec-head"><span class="sec-orn">◆</span><h2>操作方式</h2><p>CONTROLS</p></div>
+  {sec_head("操作方式", "CONTROLS")}
   <dl class="keys">
-    <div><dt>W A S D / 方向鍵</dt><dd>油門、煞車、轉向</dd></div>
-    <div><dt>Space</dt><dd>手煞車（小心危險駕駛）</dd></div>
-    <div><dt>Q / E</dt><dd>左 / 右方向燈</dd></div>
-    <div><dt>B</dt><dd>繫上安全帶</dd></div>
-    <div><dt>P</dt><dd>拿起 / 放下手機</dd></div>
-    <div><dt>C</dt><dd>切換視角</dd></div>
-    <div><dt>Tab</dt><dd>罰單圖鑑</dd></div>
+    {keys_html}
   </dl>
 </section>
 </main>
@@ -246,7 +624,7 @@ def build_home():
 </body>
 </html>
 """
-    write("index.html", head(title=title, desc=desc, path="/", prefix=prefix, jsonld=ld) + body)
+    write("index.html", head(title=title, desc=desc, path="/", prefix=prefix, jsonld=ld, theme="#FFD9AA") + body)
 
 
 def build_index():
@@ -264,7 +642,7 @@ def build_index():
 </section>
 """
     rows = "\n".join(
-        f'<tr><td><a href="{v["slug"]}/">{e(v["name"])}</a></td><td>{e(v["article"])}</td><td class="num">{fine_text(v).replace("新臺幣 ", "")}</td></tr>'
+        f'<tr role="row"><td role="cell"><a href="{v["slug"]}/">{e(v["name"])}</a></td><td role="cell" class="art">{e(v["article"])}</td><td role="cell" class="num">{fine_text(v).replace("新臺幣 ", "")}</td></tr>'
         for v in VIOLATIONS)
     ld = [{
         "@context": "https://schema.org", "@type": "CollectionPage", "name": title, "url": BASE_URL + "/violations/",
@@ -273,21 +651,21 @@ def build_index():
             {"@type": "ListItem", "position": i + 1, "url": f"{BASE_URL}/violations/{v['slug']}/", "name": v["name"]}
             for i, v in enumerate(VIOLATIONS)]},
     }, breadcrumb([("首頁", "/"), ("違規圖鑑", "/violations/")])]
-    chips = "".join(f'<a href="#{k}">{icon(k, 16)}{l}</a>' for k, l in CATEGORIES.items())
-    body = f"""<body class="page">
+    chips = "".join(f'<a href="#{k}">{icon(k, 18)}{l}</a>' for k, l in CATEGORIES.items())
+    body = f"""<body class="site page">
 {nav(prefix, 'violations')}
-<main class="wrap">
-  <nav class="crumbs" aria-label="麵包屑"><a href="../">首頁</a><span>›</span><span>違規圖鑑</span></nav>
+<main class="wrap" id="main">
+  {crumbs([("首頁", "../"), ("違規圖鑑", None)])}
   <header class="page-head">
     <p class="eyebrow">VIOLATION CODEX</p>
-    <h1>台灣交通違規罰單圖鑑</h1>
+    <h1>{phr('台灣交通違規罰單圖鑑')}</h1>
     <p class="lead">{e(desc)}</p>
-    <div class="chips">{chips}</div>
+    <nav class="chips" aria-label="違規分類">{chips}</nav>
   </header>
   {groups}
   <section class="vgroup">
     <h2 class="vgroup-h"><span>罰鍰速查表</span></h2>
-    <div class="table-wrap"><table class="ftable"><thead><tr><th>違規項目</th><th>法條</th><th>罰鍰（新臺幣）</th></tr></thead><tbody>{rows}</tbody></table></div>
+    <div class="table-wrap"><table class="ftable" role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">違規項目</th><th role="columnheader" scope="col">法條</th><th role="columnheader" scope="col">罰鍰（新臺幣）</th></tr></thead><tbody role="rowgroup">{rows}</tbody></table></div>
   </section>
 </main>
 {footer(prefix)}
@@ -321,7 +699,7 @@ def build_violation(v, idx):
         "@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
             {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": ans}} for q, ans in faq],
     }, breadcrumb([("首頁", "/"), ("違規圖鑑", "/violations/"), (v["name"], path)])]
-    scen = "\n".join(f'<li><h3>{e(t)}</h3><p>{e(d)}</p></li>' for t, d in v["scenarios"])
+    scen = "\n".join(f'<li><h3>{phr(t)}</h3><p>{e(d)}</p></li>' for t, d in v["scenarios"])
     tips = "\n".join(f"<li>{e(t)}</li>" for t in v["tips"])
     faq_html = "\n".join(f'<details><summary>{e(q)}</summary><p>{e(ans)}</p></details>' for q, ans in faq)
     related = [x for x in VIOLATIONS if x["category"] == v["category"] and x is not v]
@@ -333,51 +711,53 @@ def build_violation(v, idx):
     gl = [g for g in GUIDES if any(v['slug'] in sec[2] for sec in g['sections'])]
     rel_guides = (f'<section class="vgroup"><h2 class="vgroup-h"><span>相關專題</span></h2><div class="ggrid">{guide_cards(prefix, gl)}</div></section>' if gl else '')
     extra = f'<div><dt>附加處分</dt><dd>{e(v["extra"])}</dd></div>' if v["extra"] else ""
-    body = f"""<body class="page">
+    body = f"""<body class="site page">
 {nav(prefix, 'violations')}
-<main class="wrap">
-  <nav class="crumbs" aria-label="麵包屑"><a href="../../">首頁</a><span>›</span><a href="../">違規圖鑑</a><span>›</span><span>{e(v['name'])}</span></nav>
+<main class="wrap" id="main">
+  {crumbs([("首頁", "../../"), ("違規圖鑑", "../"), (v['name'], None)])}
   <article class="vdetail">
     <header class="ticket r{r}">
-      <div class="ticket-l">
-        <p class="ticket-cat">{icon(v['category'], 18)}{CATEGORIES[v['category']]}　No.{idx+1:02d}</p>
-        <h1>{e(v['name'])}</h1>
-        {stars(r)}
-        <p class="ticket-sum">{e(v['summary'])}</p>
+      <div class="ticket-in">
+        <div class="ticket-l">
+          <p class="ticket-cat">{icon(v['category'], 18)}<span>{CATEGORIES[v['category']]}</span><span class="ticket-no">No.{idx+1:02d}</span></p>
+          <h1>{phr(v['name'])}</h1>
+          {stars(r)}
+          <p class="ticket-sum">{e(v['summary'])}</p>
+        </div>
+        <dl class="ticket-r">
+          <div><dt>罰鍰</dt><dd class="big">{fine_html(v)}<svg class="hanko" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#seal"/></svg></dd></div>
+          <div><dt>法條依據</dt><dd><a href="{law_url(v)}" target="_blank" rel="noopener">道路交通管理處罰條例 {e(v['article'])}</a></dd></div>
+          {extra}
+        </dl>
       </div>
-      <dl class="ticket-r">
-        <div><dt>罰鍰</dt><dd class="big">{fine_text(v)}</dd></div>
-        <div><dt>法條依據</dt><dd><a href="{law_url(v)}" target="_blank" rel="noopener">道路交通管理處罰條例 {e(v['article'])}</a></dd></div>
-        {extra}
-      </dl>
     </header>
 
     <section class="block">
-      <h2><span class="sec-orn">◆</span>常見違規情境</h2>
+      <h2>{ORN}常見違規情境</h2>
       <ol class="scen">{scen}</ol>
     </section>
 
     <section class="block game-block">
-      <h2><span class="sec-orn">◆</span>在遊戲中會怎麼觸發？</h2>
+      <h2>{ORN}{phr('在遊戲中會怎麼觸發？')}</h2>
       <p>{e(v['game'])}</p>
-      <a class="btn-primary sm" href="../../play/"><span>進入城市試試看</span></a>
+      <a class="btn-primary sm" href="../../play/">{use("i-play")}<span>進入城市試試看</span></a>
     </section>
 
     <section class="block">
-      <h2><span class="sec-orn">◆</span>如何避免被開罰</h2>
+      <h2>{ORN}如何避免被開罰</h2>
       <ul class="tips">{tips}</ul>
     </section>
 
     <section class="block">
-      <h2><span class="sec-orn">◆</span>常見問題</h2>
+      <h2>{ORN}常見問題</h2>
       <div class="faq">{faq_html}</div>
     </section>
 
-    <p class="note">罰鍰金額為法定範圍，實際依「違反道路交通管理事件統一裁罰基準」、車種、是否於期限內到案等因素決定。法規可能修正，請以<a href="{law_url(v)}" target="_blank" rel="noopener">全國法規資料庫</a>為準。最後更新：{TODAY}</p>
+    <p class="note">罰鍰金額為法定範圍，實際依「違反道路交通管理事件統一裁罰基準」、車種、是否於期限內到案等因素決定。法規可能修正，請以<a href="{law_url(v)}" target="_blank" rel="noopener">全國法規資料庫</a>為準。最後更新：<time datetime="{TODAY}">{TODAY}</time></p>
 
-    <nav class="pager">
-      <a href="../{prev_v['slug']}/"><small>上一則</small>{e(prev_v['name'])}</a>
-      <a href="../{next_v['slug']}/"><small>下一則</small>{e(next_v['name'])}</a>
+    <nav class="pager" aria-label="上一則與下一則">
+      <a class="prev" href="../{prev_v['slug']}/"><small>上一則</small>{e(prev_v['name'])}</a>
+      <a class="next" href="../{next_v['slug']}/"><small>下一則</small>{e(next_v['name'])}</a>
     </nav>
   </article>
 
@@ -426,7 +806,7 @@ def build_play():
 def guide_cards(prefix, items=None):
     out = ""
     for g in (items or GUIDES):
-        out += f"""<a class="gcard" href="{prefix}guides/{g['slug']}/"><small>{e(g['kicker'])}</small><h3>{e(g['short'])}</h3><p>{e(g['desc'][:70])}…</p><span>閱讀專題 →</span></a>"""
+        out += f"""<a class="gcard" href="{prefix}guides/{g['slug']}/"><small>{e(g['kicker'])}</small><h3>{phr(g['short'])}</h3><p>{e(g['desc'][:70])}…</p><span class="go">閱讀專題 {use("i-arrow")}</span></a>"""
     return out
 
 
@@ -435,10 +815,10 @@ def build_guides():
     title = f"交通專題｜民眾檢舉、台灣三寶、機車停等區、行人優先｜{SITE_NAME}"
     desc = "罰單物語交通專題：民眾檢舉怎麼運作、台灣三寶行為與罰則、機車停等區與兩段式左轉、行人優先新制，一次看懂台灣路上的眉角。"
     ld = [breadcrumb([("首頁", "/"), ("專題", "/guides/")])]
-    body = f"""<body class="page">
+    body = f"""<body class="site page">
 {nav(prefix, 'guides')}
-<main class="wrap">
-  <nav class="crumbs" aria-label="麵包屑"><a href="../">首頁</a><span>›</span><span>專題</span></nav>
+<main class="wrap" id="main">
+  {crumbs([("首頁", "../"), ("專題", None)])}
   <header class="page-head"><p class="eyebrow">GUIDES</p><h1>台灣交通專題</h1><p class="lead">{e(desc)}</p></header>
   <div class="ggrid">{guide_cards(prefix)}</div>
 </main>
@@ -453,7 +833,7 @@ def build_guides():
         secs = ""
         for h, text, rel in g["sections"]:
             links = "".join(f'<a class="chip-v" href="../../violations/{r}/">{e(BY_SLUG[r]["short"])} · {fine_text(BY_SLUG[r]).replace("新臺幣 ", "NT$ ")}</a>' for r in rel)
-            secs += f'<section class="block"><h2><span class="sec-orn">◆</span>{e(h)}</h2><p>{e(text)}</p>{f"<div class=chips-v>{links}</div>" if links else ""}</section>'
+            secs += f'<section class="block"><h2>{ORN}{phr(h)}</h2><p>{e(text)}</p>{f"<div class=chips-v>{links}</div>" if links else ""}</section>'
         faq_html = "".join(f'<details><summary>{e(q)}</summary><p>{e(a)}</p></details>' for q, a in g["faq"])
         others = [x for x in GUIDES if x is not g]
         ld2 = [{
@@ -464,16 +844,16 @@ def build_guides():
             "@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
                 {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in g["faq"]],
         }, breadcrumb([("首頁", "/"), ("專題", "/guides/"), (g["short"], path)])]
-        body2 = f"""<body class="page">
+        body2 = f"""<body class="site page">
 {nav(p2, 'guides')}
-<main class="wrap">
-  <nav class="crumbs" aria-label="麵包屑"><a href="../../">首頁</a><span>›</span><a href="../">專題</a><span>›</span><span>{e(g['short'])}</span></nav>
+<main class="wrap" id="main">
+  {crumbs([("首頁", "../../"), ("專題", "../"), (g['short'], None)])}
   <article class="guide">
-    <header class="page-head left"><p class="eyebrow">{e(g['kicker'])}</p><h1>{e(g['title'])}</h1><p class="lead">{e(g['desc'])}</p></header>
+    <header class="page-head left"><p class="eyebrow">{e(g['kicker'])}</p><h1>{phr(g['title'])}</h1><p class="lead">{e(g['desc'])}</p></header>
     {secs}
-    <section class="block game-block"><h2><span class="sec-orn">◆</span>到晴空市親身體驗</h2><p>在 3D 開放世界裡遇見三寶、檢舉魔人與機車海，違規就會有警察來開罰單。</p><a class="btn-primary sm" href="../../play/"><span>開始遊戲</span></a></section>
-    <section class="block"><h2><span class="sec-orn">◆</span>常見問題</h2><div class="faq">{faq_html}</div></section>
-    <p class="note">本文為交通安全教育整理，不構成法律意見；法規可能修正，請以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" target="_blank" rel="noopener">全國法規資料庫</a>為準。最後更新：{TODAY}</p>
+    <section class="block game-block"><h2>{ORN}{phr('到晴空市親身體驗')}</h2><p>在 3D 開放世界裡遇見三寶、檢舉魔人與機車海，違規就會有警察來開罰單。</p><a class="btn-primary sm" href="../../play/">{use("i-play")}<span>開始遊戲</span></a></section>
+    <section class="block"><h2>{ORN}常見問題</h2><div class="faq">{faq_html}</div></section>
+    <p class="note">本文為交通安全教育整理，不構成法律意見；法規可能修正，請以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" target="_blank" rel="noopener">全國法規資料庫</a>為準。最後更新：<time datetime="{TODAY}">{TODAY}</time></p>
   </article>
   <section class="vgroup"><h2 class="vgroup-h"><span>其他專題</span></h2><div class="ggrid">{guide_cards(p2, others)}</div></section>
 </main>
@@ -485,13 +865,14 @@ def build_guides():
 
 
 def build_404():
-    body = f"""<body class="page">
+    body = f"""<body class="site page">
 {nav('/')}
-<main class="wrap center notfound">
+<main class="wrap center notfound" id="main">
+  <div class="nf-lt" aria-hidden="true"><span class="rope"></span>{lantern("lt-svg", "迷")}</div>
   <p class="eyebrow">ERROR 404</p>
   <h1>這條路不存在</h1>
   <p class="lead">你好像開進了一條還沒鋪好的道路。小心，逆向也是會被開罰單的。</p>
-  <p><a class="btn-primary" href="/"><span>回到首頁</span></a></p>
+  <p class="cta"><a class="btn-primary" href="/"><span>回到首頁</span></a></p>
 </main>
 {footer('/')}
 </body>
@@ -521,67 +902,176 @@ def build_js_data():
 
 
 def build_og():
+    """1200×630 分享圖：黃金時刻的天空、夕陽、山稜、提燈串與標題。"""
     try:
         from PIL import Image, ImageDraw, ImageFilter, ImageFont
     except ImportError:
         print("Pillow 不存在，略過 og.png")
         return
     W, H = 1200, 630
-    img = Image.new("RGB", (W, H))
-    px = img.load()
-    top, mid, bot = (28, 34, 78), (93, 92, 168), (247, 178, 140)
-    for y in range(H):
-        t = y / H
-        if t < 0.6:
-            k = t / 0.6
-            c = tuple(int(top[i] + (mid[i] - top[i]) * k) for i in range(3))
-        else:
-            k = (t - 0.6) / 0.4
-            c = tuple(int(mid[i] + (bot[i] - mid[i]) * k) for i in range(3))
-        for x in range(W):
-            px[x, y] = c
-    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    g = ImageDraw.Draw(glow)
-    g.ellipse((780, 300, 1100, 620), fill=(255, 225, 170, 170))
-    g.ellipse((80, 120, 260, 300), fill=(255, 60, 90, 120))
-    g.ellipse((230, 120, 410, 300), fill=(70, 140, 255, 120))
-    glow = glow.filter(ImageFilter.GaussianBlur(60))
-    img = Image.alpha_composite(img.convert("RGBA"), glow)
+    S = 2                                   # 2 倍繪製再縮小，邊緣較平滑
+    w, h = W * S, H * S
+
+    def lerp(c1, c2, t):
+        return tuple(int(c1[i] + (c2[i] - c1[i]) * t) for i in range(3))
+
+    # 天空：杏色 → 奶油色
+    sky = [(0, (255, 196, 140)), (0.42, (255, 222, 176)), (0.7, (255, 240, 214)), (1, (255, 232, 200))]
+    img = Image.new("RGB", (w, h))
+    d0 = ImageDraw.Draw(img)
+    for y in range(h):
+        t = y / h
+        for (t1, c1), (t2, c2) in zip(sky, sky[1:]):
+            if t1 <= t <= t2:
+                d0.line([(0, y), (w, y)], fill=lerp(c1, c2, (t - t1) / (t2 - t1)))
+                break
+    img = img.convert("RGBA")
+
+    def layer(rgb=(255, 244, 226)):
+        # 透明像素帶同色，模糊時才不會把黑色滲進光暈（PIL 不做預乘 alpha）
+        return Image.new("RGBA", (w, h), (*rgb, 0))
+
+    # 夕陽光暈
+    for box, rgba in (((560, 230, 1240, 760), (255, 250, 236, 235)), ((-200, -260, 520, 260), (255, 170, 120, 90))):
+        glow = layer(rgba[:3])
+        ImageDraw.Draw(glow).ellipse(tuple(v * S for v in box), fill=rgba)
+        img = Image.alpha_composite(img, glow.filter(ImageFilter.GaussianBlur(70 * S)))
     d = ImageDraw.Draw(img)
-    # skyline
-    import random
-    random.seed(7)
-    x = 0
-    while x < W:
-        w = random.randint(40, 90)
-        h = random.randint(60, 200)
-        d.rectangle((x, H - 110 - h, x + w, H - 110), fill=(36, 38, 82))
-        for wy in range(H - 100 - h, H - 120, 22):
-            for wx in range(x + 8, x + w - 10, 18):
-                if random.random() < 0.45:
-                    d.rectangle((wx, wy, wx + 8, wy + 10), fill=(255, 214, 140))
-        x += w + random.randint(2, 10)
-    d.rectangle((0, H - 110, W, H), fill=(44, 46, 70))
-    for lx in range(0, W, 120):
-        d.rectangle((lx, H - 58, lx + 60, H - 50), fill=(245, 235, 210))
+    # 太陽與海
+    sea_y = 452 * S
+    d.ellipse((850 * S, 392 * S, 950 * S, 492 * S), fill=(255, 246, 222))
+    sea = layer((255, 226, 180))             # 海面左右兩端羽化，不留硬邊
+    sm = Image.new("L", (w, 1))
+    for x in range(w):
+        t = min(1.0, max(0.0, (x / S - 380) / 240), max(0.0, (1240 - x / S) / 140))
+        sm.putpixel((x, 0), int(255 * t * t * (3 - 2 * t)))
+    sea.paste((255, 226, 180, 255), (0, sea_y, w, 500 * S), sm.resize((w, 500 * S - sea_y)))
+    img = Image.alpha_composite(img, sea)
+    d = ImageDraw.Draw(img)
+    rnd = random.Random(5)
+    for i in range(40):
+        yy = sea_y + rnd.uniform(4, 44) * S
+        sp = (yy - sea_y) / S * 4 + 30
+        cx = 900 * S + rnd.uniform(-sp, sp) * S
+        ww = rnd.uniform(10, 40) * S
+        d.rounded_rectangle((cx - ww / 2, yy, cx + ww / 2, yy + 2.4 * S), radius=S, fill=(255, 253, 244))
+
+    def ridge(points, color, base):
+        pts = [(x * S, y * S) for x, y in points]
+        d.polygon([(pts[0][0], base * S)] + pts + [(pts[-1][0], base * S)], fill=color)
+
+    ridge([(-20, 300), (120, 270), (240, 290), (360, 262), (470, 300), (600, 360), (700, 420), (790, 446), (850, 453)], (243, 198, 165), 453)
+    ridge([(950, 453), (1000, 444), (1050, 410), (1120, 330), (1170, 300), (1220, 330), (1260, 380)], (243, 198, 165), 453)
+    ridge([(-20, 380), (120, 372), (260, 396), (420, 430), (560, 466), (660, 490), (740, 502)], (232, 168, 128), 520)
+    ridge([(1040, 502), (1090, 484), (1150, 448), (1220, 420)], (232, 168, 128), 520)
+    # 地面與道路（一點透視、台灣標線）
+    d.rectangle((0, 500 * S, w, h), fill=(236, 206, 170))
+    vx = 900 * S
+    d.polygon([(vx - 40 * S, 500 * S), (vx + 40 * S, 500 * S), (vx + 760 * S, h), (vx - 760 * S, h)], fill=(214, 172, 135))
+    for k in range(0, 9):
+        x1 = vx - 700 * S + k * 175 * S
+        d.polygon([(x1, 600 * S), (x1 + 90 * S, 600 * S), (x1 + 110 * S, 630 * S), (x1 - 10 * S, 630 * S)], fill=(255, 248, 236))
+    d.polygon([(vx - 4 * S, 500 * S), (vx + 4 * S, 500 * S), (vx + 26 * S, 590 * S), (vx - 26 * S, 590 * S)], fill=(245, 194, 64))
+    mist = layer((255, 246, 232))
+    ImageDraw.Draw(mist).rectangle((0, 430 * S, w, 520 * S), fill=(255, 246, 232, 150))
+    mist = mist.filter(ImageFilter.GaussianBlur(14 * S))
+    img = Image.alpha_composite(img, mist)
+    d = ImageDraw.Draw(img)
+
+    # 提燈串
+    def lantern_at(cx, top, lw, char=None, font=None):
+        lh = lw * 1.55
+        lg = layer((255, 184, 96))
+        ImageDraw.Draw(lg).ellipse((cx - lw * 1.3, top - lw * .2, cx + lw * 1.3, top + lh * 1.25), fill=(255, 184, 96, 150))
+        lg = lg.filter(ImageFilter.GaussianBlur(lw * .45))
+        nonlocal_img[0] = Image.alpha_composite(nonlocal_img[0], lg)
+        dd = ImageDraw.Draw(nonlocal_img[0])
+        dd.line([(cx, top - lw * .25), (cx, top + lw * .1)], fill=(94, 59, 34), width=max(2, int(lw * .05)))
+        body = (cx - lw / 2, top + lw * .18, cx + lw / 2, top + lh - lw * .12)
+        steps = 18
+        for i in range(steps):
+            t = i / (steps - 1)
+            col = lerp((217, 67, 43), (255, 231, 170), t ** 1.4)
+            inset_x = (body[2] - body[0]) * .5 * t * .92
+            inset_y = (body[3] - body[1]) * .5 * t * .88
+            dd.ellipse((body[0] + inset_x, body[1] + inset_y, body[2] - inset_x, body[3] - inset_y), fill=col)
+        for k in (-.28, 0, .28):
+            xk = cx + k * lw
+            dd.arc((xk - lw * .22, body[1], xk + lw * .22, body[3]), 90, 270, fill=(150, 50, 25), width=max(1, int(lw * .025)))
+        cap_w = lw * .42
+        dd.rounded_rectangle((cx - cap_w / 2, top + lw * .06, cx + cap_w / 2, top + lw * .24), radius=int(lw * .05), fill=(94, 59, 34))
+        dd.rounded_rectangle((cx - cap_w / 2, top + lh - lw * .2, cx + cap_w / 2, top + lh - lw * .02), radius=int(lw * .05), fill=(94, 59, 34))
+        dd.line([(cx, top + lh - lw * .02), (cx, top + lh + lw * .16)], fill=(199, 56, 31), width=max(2, int(lw * .06)))
+        if char and font:
+            dd.text((cx, (body[1] + body[3]) / 2), char, font=font, fill=(74, 36, 20), anchor="mm")
+
+    nonlocal_img = [img]
     font_path = "/System/Library/Fonts/STHeiti Medium.ttc"
     try:
-        f_big = ImageFont.truetype(font_path, 150)
-        f_mid = ImageFont.truetype(font_path, 40)
-        f_en = ImageFont.truetype(font_path, 34)
+        f_big = ImageFont.truetype(font_path, 150 * S)
+        f_mid = ImageFont.truetype(font_path, 38 * S)
+        f_en = ImageFont.truetype(font_path, 26 * S)
+        f_lt = ImageFont.truetype(font_path, 34 * S)
     except OSError:
-        f_big = f_mid = f_en = ImageFont.load_default()
-    d.text((84, 170), SITE_NAME, font=f_big, fill=(255, 241, 205), stroke_width=4, stroke_fill=(120, 84, 40))
-    d.text((90, 122), "F I N E S  ·  OPEN WORLD TRAFFIC", font=f_en, fill=(232, 205, 140))
-    d.text((90, 350), "違規就有警察出現的 3D 開放世界", font=f_mid, fill=(255, 255, 255))
-    d.text((90, 404), f"＋ {len(VIOLATIONS)} 種台灣交通罰單圖鑑", font=f_mid, fill=(255, 232, 190))
-    d.line((90, 330, 560, 330), fill=(232, 205, 140), width=2)
+        f_big = f_mid = f_en = f_lt = ImageFont.load_default()
+    rope = [(x, 40 + 120 * (x / W) * (1 - x / W)) for x in range(-20, W + 40, 10)]
+    ImageDraw.Draw(img).line([(x * S, y * S) for x, y in rope], fill=(106, 65, 40), width=3 * S)
+    for x, ch, lw in ((120, None, 54), (240, None, 64), (1080, None, 54), (960, None, 64),
+                      (600, None, 60), (720, None, 60), (840, None, 64), (360, None, 64), (480, None, 60)):
+        ytop = 40 + 120 * (x / W) * (1 - x / W)
+        lantern_at(x * S, ytop * S, lw * S, ch, f_lt)
+    img = nonlocal_img[0]
+    d = ImageDraw.Draw(img)
+
+    # 標題：深墨色 + 暖光
+    tx, ty = 84, 222
+    halo = layer((255, 246, 228))
+    hd = ImageDraw.Draw(halo)
+    hd.text((tx * S, ty * S), SITE_NAME, font=f_big, fill=(255, 246, 228, 255), stroke_width=18 * S, stroke_fill=(255, 238, 205, 255))
+    halo = halo.filter(ImageFilter.GaussianBlur(16 * S))
+    img = Image.alpha_composite(img, halo)
+    d = ImageDraw.Draw(img)
+    d.text((tx * S, ty * S), SITE_NAME, font=f_big, fill=(58, 42, 31))
+    ex = 90 * S                              # 英文副標：手動字距，避免空白寬度不一
+    for ch in "FINES · OPEN WORLD TRAFFIC":
+        if ch == " ":
+            ex += 12 * S
+            continue
+        if ch == "·":                         # 黑體的間隔號是全形，改畫小圓點
+            d.ellipse((ex, 190 * S, ex + 5 * S, 195 * S), fill=(217, 67, 43))
+            ex += 10 * S
+            continue
+        d.text((ex, 182 * S), ch, font=f_en, fill=(138, 90, 53))
+        ex += d.textlength(ch, font=f_en) + 5 * S
+    pill = layer((255, 255, 255))
+    pd = ImageDraw.Draw(pill)
+    pd.rounded_rectangle((84 * S, 410 * S, 700 * S, 470 * S), radius=30 * S, fill=(255, 255, 255, 150), outline=(255, 255, 255, 230), width=2 * S)
+    img = Image.alpha_composite(img, pill)
+    d = ImageDraw.Draw(img)
+    d.text((110 * S, 440 * S), "違規就有警察出現的 3D 開放世界", font=f_mid, fill=(58, 42, 31), anchor="lm")
+    d.text((90 * S, 512 * S), f"＋ {len(VIOLATIONS)} 種台灣交通罰單圖鑑", font=f_mid, fill=(107, 84, 68), anchor="lm")
+    # 印章
+    seal = layer((217, 67, 43))
+    sd = ImageDraw.Draw(seal)
+    tb = d.textbbox((tx * S, ty * S), SITE_NAME, font=f_big)   # 量出標題外框，印章放在「語」右側、垂直置中
+    ss = 96 * S
+    sx, sy = tb[2] + 30 * S, (tb[1] + tb[3]) / 2 - ss / 2 + 6 * S
+    sd.rounded_rectangle((sx, sy, sx + ss, sy + ss), radius=20 * S, fill=(217, 67, 43, 235))
+    sd.rounded_rectangle((sx + 8 * S, sy + 8 * S, sx + ss - 8 * S, sy + ss - 8 * S), radius=14 * S, outline=(255, 243, 226, 255), width=3 * S)
+    try:
+        f_seal = ImageFont.truetype(font_path, 58 * S)
+        sd.text((sx + ss / 2, sy + ss / 2 + 2 * S), "罰", font=f_seal, fill=(255, 248, 236, 255), anchor="mm")
+    except OSError:
+        pass
+    seal = seal.rotate(-10, resample=Image.BICUBIC, center=(sx + ss / 2, sy + ss / 2))
+    img = Image.alpha_composite(img, seal)
     os.makedirs(os.path.join(ROOT, "assets/img"), exist_ok=True)
-    img.convert("RGB").save(os.path.join(ROOT, "assets/img/og.png"), optimize=True)
+    img.convert("RGB").resize((W, H), Image.LANCZOS).save(os.path.join(ROOT, "assets/img/og.png"), optimize=True)
 
 
 def build_favicon():
-    write("assets/img/favicon.svg", """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe7a8"/><stop offset="1" stop-color="#c9973f"/></linearGradient></defs><path d="M32 2 62 32 32 62 2 32Z" fill="#1c2244" stroke="url(#g)" stroke-width="4"/><path d="M24 18h18v6H31v6h9v6h-9v10h-7z" fill="url(#g)"/></svg>
+    # 朱紅印章「罰」：以幾何筆畫繪製（不依賴使用者字型）
+    write("assets/img/favicon.svg", """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="13" fill="#D9432B"/><rect x="6.5" y="6.5" width="51" height="51" rx="9" fill="none" stroke="#FFF3E2" stroke-width="2"/><g fill="none" stroke="#FFF8EC" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><rect x="15" y="12" width="34" height="9.5" rx="1.5"/><path d="M26.3 12v9.5M37.7 12v9.5M20.5 26h6M14.5 31h18M17 36h12.5M17 41h12.5"/><rect x="17" y="45.5" width="12.5" height="7" rx="1"/><path d="M39.5 29v14M48 26v23.5q0 3-3 3h-2.5"/></g></svg>
 """)
 
 
@@ -601,14 +1091,16 @@ def build_learn():
         "@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
             {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in L.FAQ],
     }, breadcrumb([("首頁", "/"), ("交通學院", path)])]
-    body = f"""<body class="page learn">
+    hero_lts = "".join(f'<span class="h-lt" style="--d:{d}s">{lantern("lt-svg", c)}</span>' for c, d in (("交", -0.6), ("通", -2.1), ("學", -1.3), ("院", -3.0)))
+    body = f"""<body class="site page learn">
 {nav(prefix, 'learn')}
-<main>
+<main id="main">
   <section class="l-hero">
+    <div class="l-hero-lts" aria-hidden="true"><span class="rope"></span>{hero_lts}</div>
     <div class="l-hero-in wrap">
-      <nav class="crumbs" aria-label="麵包屑"><a href="../">首頁</a><span>›</span><span>交通學院</span></nav>
+      {crumbs([("首頁", "../"), ("交通學院", None)])}
       <p class="eyebrow">TRAFFIC ACADEMY</p>
-      <h1>交通學院<span>三分鐘看懂一張罰單</span></h1>
+      <h1>交通學院<span>{phr('三分鐘看懂一張罰單')}</span></h1>
       <p class="lead">罰單不只是一個金額。它從哪裡來、什麼時候要處理、覺得不合理又該怎麼辦——這裡用最短的篇幅講清楚。</p>
       <nav class="l-toc" aria-label="章節">
         <a href="#journey"><b>01</b>罰單的旅程</a><a href="#glossary"><b>02</b>術語對照</a><a href="#myths"><b>03</b>迷思破解</a><a href="#quiz"><b>04</b>罰多少？測驗</a>
@@ -616,7 +1108,7 @@ def build_learn():
     </div>
   </section>
 
-  <div class="wrap">
+  <div class="wrap l-body">
   <section class="block" id="journey">
     <div class="l-head"><small>CHAPTER 01</small><h2>一張罰單的旅程</h2><p>從違規那一秒，到你決定繳費或申訴。</p></div>
     <ol class="journey">{L.journey_html()}</ol>
@@ -635,18 +1127,18 @@ def build_learn():
   <section class="block" id="quiz">
     <div class="l-head"><small>CHAPTER 04</small><h2>罰多少？快問快答</h2><p>從 {len(VIOLATIONS)} 種違規隨機出 6 題，猜猜看法定罰鍰是多少。</p></div>
     <div class="quiz" id="quiz-app" aria-live="polite">
-      <div class="quiz-start"><p class="q-big">你對罰單金額的直覺準不準？</p><button class="btn-primary" type="button" data-act="start"><span>開始測驗</span></button></div>
+      <div class="quiz-start"><span class="qs-lt" aria-hidden="true">{lantern("lt-svg", "?")}</span><p class="q-big">你對罰單金額的<wbr>直覺準不準？</p><button class="btn-primary" type="button" data-act="start"><span>開始測驗</span></button></div>
     </div>
   </section>
 
   <section class="block game-block">
-    <h2><span class="sec-orn">◆</span>學完了？到晴空市實習</h2>
+    <h2>{ORN}學完了？到晴空市實習</h2>
     <p>在 3D 開放世界裡開車，違規就有警車鳴笛追上來，當場開出罰單卡。看看你能收集幾張。</p>
-    <a class="btn-primary sm" href="../play/"><span>開始遊戲</span></a>
+    <a class="btn-primary sm" href="../play/">{use("i-play")}<span>開始遊戲</span></a>
   </section>
 
-  <section class="block"><h2><span class="sec-orn">◆</span>常見問題</h2><div class="faq">{L.faq_html()}</div></section>
-  <p class="note">本頁為交通安全教育整理，不構成法律意見。罰鍰與程序依《道路交通管理處罰條例》及「違反道路交通管理事件統一裁罰基準及處理細則」，法規可能修正，請以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" target="_blank" rel="noopener">全國法規資料庫</a>為準。最後更新：{TODAY}</p>
+  <section class="block"><h2>{ORN}常見問題</h2><div class="faq">{L.faq_html()}</div></section>
+  <p class="note">本頁為交通安全教育整理，不構成法律意見。罰鍰與程序依《道路交通管理處罰條例》及「違反道路交通管理事件統一裁罰基準及處理細則」，法規可能修正，請以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" target="_blank" rel="noopener">全國法規資料庫</a>為準。最後更新：<time datetime="{TODAY}">{TODAY}</time></p>
   </div>
 </main>
 {footer(prefix)}

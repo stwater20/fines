@@ -3,6 +3,28 @@ import * as THREE from 'three';
 import { makeCar, makePed, makeScooter, makeGarbage, makeLabel, setIndicators } from './vehicles.js';
 import { LINES, HALF, CITY, RING_IN, ONE_WAY_X, G, getIx, lightFor } from './world.js';
 
+/* 國道車流：單向環線（南側往東、東側往北、北側往西、西側往南），兩個車道、圓角轉彎 */
+const RING_LANES = [RING_IN + 2.25, RING_IN + 6.75];
+const RING_R = 5; // 轉角半徑
+const RING_D = [[1, 0], [0, -1], [-1, 0], [0, 1]];   // 各邊行進方向
+const RING_N = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // 各邊朝外法線
+function ringLen(r) { return 4 * (2 * (r - RING_R) + Math.PI * RING_R / 2); }
+/** 位置、朝向，以及距離下個轉角的長度 */
+function ringPos(r, s) {
+  const L = 2 * (r - RING_R), A = Math.PI * RING_R / 2, P = 4 * (L + A);
+  s = ((s % P) + P) % P;
+  const k = Math.floor(s / (L + A)), u = s - k * (L + A);
+  const d = RING_D[k], n = RING_N[k];
+  if (u < L) {
+    const ox = n[0] * r - d[0] * (r - RING_R), oz = n[1] * r - d[1] * (r - RING_R);
+    return { x: ox + d[0] * u, z: oz + d[1] * u, h: Math.atan2(d[0], d[1]), toCorner: L - u };
+  }
+  const th = (u - L) / RING_R;
+  const cx = n[0] * (r - RING_R) + d[0] * (r - RING_R), cz = n[1] * (r - RING_R) + d[1] * (r - RING_R);
+  const c = Math.cos(th), sn = Math.sin(th);
+  return { x: cx + (n[0] * c + d[0] * sn) * RING_R, z: cz + (n[1] * c + d[1] * sn) * RING_R, h: Math.atan2(-n[0] * sn + d[0] * c, -n[1] * sn + d[1] * c), toCorner: 0 };
+}
+
 const NPC_COLORS = [0xffb3c1, 0x9ed8ff, 0xffe08a, 0xb8f2c2, 0xd4c1ff, 0xffffff, 0xff9f80, 0x8fb0ff, 0xc9ccd6, 0x3d4a7a];
 const SANBAO = {
   weave: '三寶：蛇行亂切',
@@ -51,6 +73,18 @@ export class Traffic {
       for (let k = 0; k < (lane.c === 0 ? 2 : 1); k++) add(lane, 'car');
       for (let k = 0; k < (lane.c === 0 ? 2 : 1); k++) add(lane, 'scooter', { delivery: Math.random() < 0.3 });
     }
+    // 國道車流：每車道 6 台，平均分布
+    RING_LANES.forEach((r, li) => {
+      const P = ringLen(r);
+      for (let k = 0; k < 6; k++) {
+        const mesh = makeCar(NPC_COLORS[n++ % NPC_COLORS.length]);
+        scene.add(mesh);
+        const car = { mesh, kind: 'car', ring: { r, P }, s: (k + li * 0.5) / 6 * P + Math.random() * 20, v: 22, x: 0, z: 0, h: 0, r: 2.1, npc: true,
+          vmax: li === 0 ? 27 + Math.random() * 3 : 23 + Math.random() * 3, sanbao: null, label: null };
+        this.cars.push(car);
+        this.placeRing(car);
+      }
+    });
     // garbage truck playing 給愛麗絲
     const gl = this.lanes.find(l => l.axis === 'h' && l.c === -70 && l.dir === 1);
     this.garbage = add(gl, 'garbage');
@@ -83,6 +117,7 @@ export class Traffic {
     const all = this.cars.concat(others);
     const blink = (t % 0.8) < 0.4;
     for (const car of this.cars) {
+      if (car.ring) { this.updateRing(car, dt, all); continue; }
       const { lane } = car;
       const scooter = car.kind === 'scooter';
       let target = car.vmax;
@@ -144,6 +179,31 @@ export class Traffic {
     this.updatePeds(dt, t, player);
   }
 
+  placeRing(car) {
+    const q = ringPos(car.ring.r, car.s);
+    car.x = q.x; car.z = q.z; car.h = q.h; car.toCorner = q.toCorner;
+    car.mesh.position.set(q.x, 0, q.z);
+    car.mesh.rotation.y = q.h;
+  }
+
+  updateRing(car, dt, all) {
+    let target = car.vmax;
+    target = Math.min(target, 9 + car.toCorner * 0.55); // 轉角前減速
+    const fx = Math.sin(car.h), fz = Math.cos(car.h), look = 10 + car.v * 1.1;
+    for (const o of all) {
+      if (o === car || o.hidden) continue;
+      const dx = o.x - car.x, dz = o.z - car.z;
+      if (Math.abs(dx) > look || Math.abs(dz) > look) continue;
+      const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
+      if (ahead > 0 && ahead < look && side < 1.9) target = Math.min(target, Math.max(0, ahead - 7) * 0.9);
+    }
+    const acc = target > car.v ? 5 : 14;
+    car.v += Math.sign(target - car.v) * Math.min(Math.abs(target - car.v), acc * dt);
+    car.s += car.v * dt;
+    this.placeRing(car);
+    for (const w of car.mesh.userData.wheels) w.rotation.x += car.v * dt / 0.44;
+  }
+
   updateGarbage(t) {
     const g = this.garbage, on = g.collecting > 0;
     const fx = g.lane.axis === 'v' ? 0 : g.lane.dir, fz = g.lane.axis === 'v' ? g.lane.dir : 0;
@@ -166,7 +226,7 @@ export class Traffic {
     }
     if (this.sbTimer > 0 || active.length >= 2) return;
     this.sbTimer = 14 + Math.random() * 12;
-    const cands = this.cars.filter(c => c.kind === 'car' && !c.sanbao && (() => { const d = Math.hypot(c.x - player.x, c.z - player.z); return d > 25 && d < 110; })());
+    const cands = this.cars.filter(c => c.kind === 'car' && !c.ring && !c.sanbao && (() => { const d = Math.hypot(c.x - player.x, c.z - player.z); return d > 25 && d < 110; })());
     if (!cands.length) return;
     const car = cands[Math.floor(Math.random() * cands.length)];
     const types = Object.keys(SANBAO);
