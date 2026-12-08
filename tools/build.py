@@ -106,18 +106,19 @@ def head(*, title, desc, path, prefix, jsonld=None, extra_head="", robots="index
 
 
 def nav(prefix, active=""):
-    def a(href, label, key):
+    def a(href, label, key, short):
         cls = ' class="on"' if key == active else ""
-        return f'<a href="{prefix}{href}"{cls}>{label}</a>'
+        return f'<a href="{prefix}{href}"{cls}><span class="nl">{label}</span><span class="ns" aria-hidden="true">{short}</span></a>'
     return f"""<header class="topbar">
   <a class="brand" href="{prefix}./" aria-label="{SITE_NAME} 首頁">
     <span class="brand-mark" aria-hidden="true">◆</span>
     <span class="brand-zh">{SITE_NAME}</span><span class="brand-en">{SITE_EN}</span>
   </a>
   <nav class="nav">
-    {a('violations/', '違規圖鑑', 'violations')}
-    {a('guides/', '專題', 'guides')}
-    {a('play/', '開始遊戲', 'play')}
+    {a('violations/', '違規圖鑑', 'violations', '圖鑑')}
+    {a('learn/', '交通學院', 'learn', '學院')}
+    {a('guides/', '專題', 'guides', '專題')}
+    {a('play/', '開始遊戲', 'play', '開玩')}
   </nav>
 </header>"""
 
@@ -127,7 +128,7 @@ def footer(prefix):
   <div class="foot-orn" aria-hidden="true">◇ ─── ◆ ─── ◇</div>
   <p>本站內容依《道路交通管理處罰條例》整理，僅供交通安全教育與遊戲參考，不構成法律意見。
   罰鍰為法定範圍，實際金額以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" rel="noopener" target="_blank">全國法規資料庫</a>最新條文與各地裁罰基準為準。</p>
-  <p class="foot-links"><a href="{prefix}./">首頁</a> · <a href="{prefix}violations/">違規圖鑑</a> · <a href="{prefix}guides/">專題</a> · <a href="{prefix}play/">開始遊戲</a></p>
+  <p class="foot-links"><a href="{prefix}./">首頁</a> · <a href="{prefix}violations/">違規圖鑑</a> · <a href="{prefix}learn/">交通學院</a> · <a href="{prefix}guides/">專題</a> · <a href="{prefix}play/">開始遊戲</a></p>
   <p class="foot-copy">© {YEAR} {SITE_NAME} {SITE_EN}</p>
 </footer>"""
 
@@ -180,17 +181,41 @@ def build_home():
   <div class="hero-inner">
     <p class="eyebrow">OPEN WORLD · TAIWAN TRAFFIC LAW</p>
     <h1 class="title"><span class="title-zh">{SITE_NAME}</span><span class="title-en">{SITE_EN}</span></h1>
-    <p class="lead">一座守法就平安、違規就有警察的城市。<br>開著車在開放世界裡探索——然後看看你能收集幾張罰單。</p>
+    <p class="lead">一座守法就平安、違規就有警察的城市。<br>開著車在開放世界裡探索、收集罰單——然後順便搞懂台灣交通法規。</p>
     <div class="cta">
       <a class="btn-primary" href="play/"><span>開始遊戲</span></a>
-      <a class="btn-ghost" href="violations/">違規圖鑑</a>
+      <a class="btn-ghost" href="learn/">交通學院</a>
     </div>
   </div>
+</section>
+
+<section class="stats" aria-label="數據">
+  <div><b>{len(VIOLATIONS)}</b><small>種真實違規</small></div>
+  <div><b>NT$ {money(max(v["fine"][1] for v in VIOLATIONS))}</b><small>最高法定罰鍰</small></div>
+  <div><b>{len(GUIDES) + 1}</b><small>篇知識專題</small></div>
+  <div><b>0 元</b><small>免安裝・瀏覽器即玩</small></div>
 </section>
 
 <section class="band">
   <div class="sec-head"><span class="sec-orn">◆</span><h2>遊戲特色</h2><p>FEATURES</p></div>
   <ul class="feats">{feat_html}</ul>
+</section>
+
+<section class="band">
+  <div class="sec-head"><span class="sec-orn">◆</span><h2>交通學院</h2><p>ACADEMY</p></div>
+  <div class="academy">
+    <div>
+      <h3>三分鐘看懂一張罰單</h3>
+      <p>罰單從哪來、應到案日期是什麼、罰鍰和罰金差在哪、不服又能怎麼辦？用一頁講清楚，最後還有「罰多少？」快問快答。</p>
+      <a class="btn-primary sm" href="learn/"><span>進入交通學院</span></a>
+    </div>
+    <ol>
+      <li><a href="learn/#journey"><b>01</b>一張罰單的旅程</a></li>
+      <li><a href="learn/#glossary"><b>02</b>罰鍰 vs 罰金・吊扣 vs 吊銷</a></li>
+      <li><a href="learn/#myths"><b>03</b>迷思破解：黃燈可以衝嗎？</a></li>
+      <li><a href="learn/#quiz"><b>04</b>罰多少？快問快答</a></li>
+    </ol>
+  </div>
 </section>
 
 <section class="band">
@@ -476,7 +501,7 @@ def build_404():
 
 
 def build_sitemap():
-    urls = ["/", "/play/", "/violations/", "/guides/"] + [f"/violations/{v['slug']}/" for v in VIOLATIONS] + [f"/guides/{g['slug']}/" for g in GUIDES]
+    urls = ["/", "/play/", "/violations/", "/learn/", "/guides/"] + [f"/violations/{v['slug']}/" for v in VIOLATIONS] + [f"/guides/{g['slug']}/" for g in GUIDES]
     items = "\n".join(f"  <url><loc>{BASE_URL}{u}</loc><lastmod>{TODAY}</lastmod></url>" for u in urls)
     write("sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{items}\n</urlset>\n')
     write("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {BASE_URL}/sitemap.xml\n")
@@ -560,6 +585,78 @@ def build_favicon():
 """)
 
 
+# ---------------------------------------------------------------- learn (交通學院)
+
+def build_learn():
+    import learn_page as L
+    prefix = "../"
+    title = f"交通學院｜一張罰單的旅程、罰單術語、迷思破解與罰多少小測驗｜{SITE_NAME}"
+    desc = "三分鐘看懂台灣交通罰單：從舉發、到案、陳述到行政訴訟的完整流程，罰鍰與罰金、吊扣與吊銷的差別，常見交通迷思，以及「罰多少？」互動小測驗。"
+    path = "/learn/"
+    ld = [{
+        "@context": "https://schema.org", "@type": "Article", "headline": "一張罰單的旅程：台灣交通罰單完整知識", "description": desc,
+        "inLanguage": "zh-TW", "url": BASE_URL + path, "dateModified": TODAY, "image": BASE_URL + "/assets/img/og.png",
+        "author": {"@type": "Organization", "name": SITE_NAME}, "publisher": {"@type": "Organization", "name": SITE_NAME},
+    }, {
+        "@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+            {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in L.FAQ],
+    }, breadcrumb([("首頁", "/"), ("交通學院", path)])]
+    body = f"""<body class="page learn">
+{nav(prefix, 'learn')}
+<main>
+  <section class="l-hero">
+    <div class="l-hero-in wrap">
+      <nav class="crumbs" aria-label="麵包屑"><a href="../">首頁</a><span>›</span><span>交通學院</span></nav>
+      <p class="eyebrow">TRAFFIC ACADEMY</p>
+      <h1>交通學院<span>三分鐘看懂一張罰單</span></h1>
+      <p class="lead">罰單不只是一個金額。它從哪裡來、什麼時候要處理、覺得不合理又該怎麼辦——這裡用最短的篇幅講清楚。</p>
+      <nav class="l-toc" aria-label="章節">
+        <a href="#journey"><b>01</b>罰單的旅程</a><a href="#glossary"><b>02</b>術語對照</a><a href="#myths"><b>03</b>迷思破解</a><a href="#quiz"><b>04</b>罰多少？測驗</a>
+      </nav>
+    </div>
+  </section>
+
+  <div class="wrap">
+  <section class="block" id="journey">
+    <div class="l-head"><small>CHAPTER 01</small><h2>一張罰單的旅程</h2><p>從違規那一秒，到你決定繳費或申訴。</p></div>
+    <ol class="journey">{L.journey_html()}</ol>
+  </section>
+
+  <section class="block" id="glossary">
+    <div class="l-head"><small>CHAPTER 02</small><h2>罰單上的術語，一次對照</h2><p>長得很像，意思差很多。</p></div>
+    <div class="glossary">{L.glossary_html()}</div>
+  </section>
+
+  <section class="block" id="myths">
+    <div class="l-head"><small>CHAPTER 03</small><h2>迷思破解</h2><p>你聽過的「路上常識」，有幾個是錯的？點卡片翻面。</p></div>
+    <div class="myths">{L.myths_html()}</div>
+  </section>
+
+  <section class="block" id="quiz">
+    <div class="l-head"><small>CHAPTER 04</small><h2>罰多少？快問快答</h2><p>從 {len(VIOLATIONS)} 種違規隨機出 6 題，猜猜看法定罰鍰是多少。</p></div>
+    <div class="quiz" id="quiz-app" aria-live="polite">
+      <div class="quiz-start"><p class="q-big">你對罰單金額的直覺準不準？</p><button class="btn-primary" type="button" data-act="start"><span>開始測驗</span></button></div>
+    </div>
+  </section>
+
+  <section class="block game-block">
+    <h2><span class="sec-orn">◆</span>學完了？到晴空市實習</h2>
+    <p>在 3D 開放世界裡開車，違規就有警車鳴笛追上來，當場開出罰單卡。看看你能收集幾張。</p>
+    <a class="btn-primary sm" href="../play/"><span>開始遊戲</span></a>
+  </section>
+
+  <section class="block"><h2><span class="sec-orn">◆</span>常見問題</h2><div class="faq">{L.faq_html()}</div></section>
+  <p class="note">本頁為交通安全教育整理，不構成法律意見。罰鍰與程序依《道路交通管理處罰條例》及「違反道路交通管理事件統一裁罰基準及處理細則」，法規可能修正，請以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" target="_blank" rel="noopener">全國法規資料庫</a>為準。最後更新：{TODAY}</p>
+  </div>
+</main>
+{footer(prefix)}
+<script type="module" src="../assets/js/learn.js"></script>
+</body>
+</html>
+"""
+    write("learn/index.html", head(title=title, desc=desc, path=path, prefix=prefix, jsonld=ld, og_type="article") + body)
+
+
 if __name__ == "__main__":
     build_home()
     build_index()
@@ -567,6 +664,7 @@ if __name__ == "__main__":
         build_violation(v, i)
     build_play()
     build_guides()
+    build_learn()
     build_404()
     build_sitemap()
     build_js_data()

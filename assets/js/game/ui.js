@@ -69,6 +69,7 @@ export class UI {
       <div class="modal ticket-modal" id="ticket-modal"></div>
       <div class="modal codex-modal" id="codex-modal"></div>
       <div class="modal start" id="start"></div>
+      <div class="radio" id="radio"><span class="radio-tag"><i></i>FM 87.6 晴空廣播</span><div class="radio-track"><span id="radio-text"></span></div></div>
       <div class="touch" id="touch">
         <div class="t-left"><button data-k="left">◀</button><button data-k="right">▶</button></div>
         <div class="t-mid"><button data-tap="KeyQ">⇦</button><button data-tap="KeyB">帶</button><button data-tap="KeyR">檢舉</button><button data-tap="KeyH">叭</button><button data-tap="KeyF">喝</button><button data-tap="Tab">選單</button><button data-tap="KeyE">⇨</button></div>
@@ -80,7 +81,7 @@ export class UI {
       limit: $('#limit', root), limitV: $('#limit-v', root), zoneSmall: $('#zone-small', root),
       toasts: $('#toasts', root), banner: $('#zone-banner', root), prompt: $('#prompt', root), flash: $('#flash', root),
       ticket: $('#ticket-modal', root), codexM: $('#codex-modal', root), start: $('#start', root), phone: $('#phone-ov', root),
-      beltTip: $('#belt-tip', root), minimap: $('#minimap', root), achPops: $('#ach-pops', root), hint: $('#hint', root),
+      beltTip: $('#belt-tip', root), radio: $('#radio', root), radioText: $('#radio-text', root), minimap: $('#minimap', root), achPops: $('#ach-pops', root), hint: $('#hint', root),
     };
     this.st = ['left', 'belt', 'phone', 'drunk', 'right'].reduce((o, k) => (o[k] = $('#st-' + k, root), o), {});
     this.mm = this.el.minimap.getContext('2d');
@@ -222,6 +223,14 @@ export class UI {
       };
       next();
     });
+  }
+
+  radio(text) {
+    const r = this.el.radio;
+    this.el.radioText.textContent = text;
+    r.classList.remove('show'); void r.offsetWidth; r.classList.add('show');
+    clearTimeout(this._radioT);
+    this._radioT = setTimeout(() => r.classList.remove('show'), 14000);
   }
 
   isMenuOpen() { return this.el.codexM.classList.contains('show'); }

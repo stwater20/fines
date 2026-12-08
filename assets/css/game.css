@@ -288,3 +288,17 @@ body.night #ui::after { background: radial-gradient(ellipse at center, transpare
 .cam-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 7; }
 .cam-flash.go { animation: camf .45s ease-out; }
 @keyframes camf { 0% { opacity: .9; } 100% { opacity: 0; } }
+
+/* -------- 晴空廣播 -------- */
+.radio { position: absolute; left: 50%; bottom: 14px; transform: translate(-50%, 140%); display: flex; align-items: center; width: min(560px, 60vw); height: 34px; border-radius: 999px; overflow: hidden; z-index: 2;
+  background: rgba(14, 16, 44, .78); border: 1px solid rgba(217, 179, 108, .45); backdrop-filter: blur(6px); transition: transform .5s cubic-bezier(.2, 1.2, .3, 1); }
+.radio.show { transform: translate(-50%, 0); }
+.radio-tag { flex: none; display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 12px; font: 700 11px var(--sans); letter-spacing: .08em; color: #2a1a08; background: linear-gradient(90deg, #ffe7a8, #d9b36c); }
+.radio-tag i { width: 7px; height: 7px; border-radius: 50%; background: #d7263d; animation: onair 1s steps(2) infinite; }
+@keyframes onair { 50% { opacity: .2; } }
+.radio-track { flex: 1; overflow: hidden; white-space: nowrap; -webkit-mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.radio-track span { display: inline-block; padding-left: 100%; font-size: 13px; color: #f2ecff; }
+.radio.show .radio-track span { animation: marquee 13s linear forwards; }
+@keyframes marquee { to { transform: translateX(-100%); } }
+body.is-touch .radio { bottom: auto; top: 64px; transform: translate(-50%, -300%); }
+body.is-touch .radio.show { transform: translate(-50%, 0); }

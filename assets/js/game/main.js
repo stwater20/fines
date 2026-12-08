@@ -13,6 +13,7 @@ import { UI, storeSave } from './ui.js';
 import { Sound } from './audio.js';
 import { ACHIEVEMENTS, SKINS, isUnlocked } from './progress.js';
 import { BY_SLUG } from '../violations-data.js';
+import { radioLine } from './radio.js';
 
 /* ---------------- renderer ---------------- */
 const canvas = document.getElementById('scene');
@@ -502,6 +503,8 @@ function frame(now) {
     const sb = traffic.cars.find(c => c.sanbao && !c.sanbao.reported && Math.hypot(c.x - player.x, c.z - player.z) < 40);
     ui.hint(sb ? '⚠ 三寶就在附近！按 <kbd>R</kbd> 用行車紀錄器檢舉' : '');
     sound.engine(player.speed, input.keys.up);
+    state.radioT = (state.radioT ?? 25) - dt;
+    if (state.radioT < 0) { state.radioT = 50 + Math.random() * 30; ui.radio(radioLine(save(), { clean: state.clean, night: TOD[state.tod].night > 0.5 })); }
     state.achT -= dt;
     if (state.achT < 0) { state.achT = 0.5; checkAchievements(); }
   } else if (!state.running && !state.garageCam) {
@@ -546,3 +549,6 @@ ui.startScreen().then(() => {
   setTimeout(() => ui.info('提示：上路前記得按 B 繫安全帶。'), 1500);
   setTimeout(() => ui.info('晴空市有三寶、檢舉魔人和機車海，小心駕駛！'), 5000);
 });
+
+// 開發用：?debug 可從主控台觸發事件
+if (new URLSearchParams(location.search).has('debug')) window.__game = { ui, state, onViolation, issueTickets, police, radioLine };
