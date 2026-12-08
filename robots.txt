@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://fines.sectools.tw/sitemap.xml

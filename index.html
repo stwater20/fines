@@ -1,29 +1,132 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant-TW">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>fines</title>
-  <style>
-    :root { color-scheme: light dark; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
-      background: Canvas;
-      color: CanvasText;
-    }
-    main { text-align: center; padding: 16px; }
-    h1 { margin: 0 0 8px; font-size: 2rem; }
-    p { margin: 0; opacity: 0.7; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>罰單物語｜3D 開放世界交通違規遊戲 × 台灣罰單圖鑑</title>
+<meta name="description" content="罰單物語是一款 3D 開放世界駕駛遊戲：在城市裡只要違反台灣交通法規，警察就會出現開罰單。同時收錄闖紅燈、超速、未禮讓行人等違規的法條、罰鍰與情境解說。">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://fines.sectools.tw/">
+<meta name="theme-color" content="#141a33">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="罰單物語">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:title" content="罰單物語｜3D 開放世界交通違規遊戲 × 台灣罰單圖鑑">
+<meta property="og:description" content="罰單物語是一款 3D 開放世界駕駛遊戲：在城市裡只要違反台灣交通法規，警察就會出現開罰單。同時收錄闖紅燈、超速、未禮讓行人等違規的法條、罰鍰與情境解說。">
+<meta property="og:url" content="https://fines.sectools.tw/">
+<meta property="og:image" content="https://fines.sectools.tw/assets/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="罰單物語｜3D 開放世界交通違規遊戲 × 台灣罰單圖鑑">
+<meta name="twitter:description" content="罰單物語是一款 3D 開放世界駕駛遊戲：在城市裡只要違反台灣交通法規，警察就會出現開罰單。同時收錄闖紅燈、超速、未禮讓行人等違規的法條、罰鍰與情境解說。">
+<meta name="twitter:image" content="https://fines.sectools.tw/assets/img/og.png">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/site.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "罰單物語", "alternateName": "FINES", "url": "https://fines.sectools.tw/", "inLanguage": "zh-TW", "description": "罰單物語是一款 3D 開放世界駕駛遊戲：在城市裡只要違反台灣交通法規，警察就會出現開罰單。同時收錄闖紅燈、超速、未禮讓行人等違規的法條、罰鍰與情境解說。"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "罰單物語", "url": "https://fines.sectools.tw/play/", "genre": ["Driving", "Open world", "Educational"], "gamePlatform": "Web browser", "applicationCategory": "Game", "operatingSystem": "Any", "inLanguage": "zh-TW", "description": "罰單物語是一款 3D 開放世界駕駛遊戲：在城市裡只要違反台灣交通法規，警察就會出現開罰單。同時收錄闖紅燈、超速、未禮讓行人等違規的法條、罰鍰與情境解說。", "image": "https://fines.sectools.tw/assets/img/og.png", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "TWD"}}</script>
 </head>
-<body>
-  <main>
-    <h1>fines</h1>
-    <p>網站建置中</p>
-  </main>
+<body class="home">
+<header class="topbar">
+  <a class="brand" href="./" aria-label="罰單物語 首頁">
+    <span class="brand-mark" aria-hidden="true">◆</span>
+    <span class="brand-zh">罰單物語</span><span class="brand-en">FINES</span>
+  </a>
+  <nav class="nav">
+    <a href="violations/">違規圖鑑</a>
+    <a href="play/">開始遊戲</a>
+  </nav>
+</header>
+<main>
+<section class="hero">
+  <div class="sky" aria-hidden="true">
+    <div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+    <svg class="skyline" viewBox="0 0 1200 260" preserveAspectRatio="none"><path d="M0 260V170h60v-40h50v60h40V90h70v80h30v-50h60v70h50V60h80v110h40v-70h60v80h50v-40h70V70h60v100h40v-60h70v70h50v-90h70v110h40v-50h60v60h30v100z"/></svg>
+    <div class="road"><div class="lane"></div></div>
+    <div class="beacon" aria-hidden="true"><i class="red"></i><i class="blue"></i></div>
+  </div>
+  <div class="hero-inner">
+    <p class="eyebrow">OPEN WORLD · TAIWAN TRAFFIC LAW</p>
+    <h1 class="title"><span class="title-zh">罰單物語</span><span class="title-en">FINES</span></h1>
+    <p class="lead">一座守法就平安、違規就有警察的城市。<br>開著車在開放世界裡探索——然後看看你能收集幾張罰單。</p>
+    <div class="cta">
+      <a class="btn-primary" href="play/"><span>開始遊戲</span></a>
+      <a class="btn-ghost" href="violations/">違規圖鑑</a>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="sec-head"><span class="sec-orn">◆</span><h2>遊戲特色</h2><p>FEATURES</p></div>
+  <ul class="feats"><li><span class="f-no">01</span><h3>開放世界城市</h3><p>紅綠燈、斑馬線、學區、單行道、夜市、環城快速公路，一座會呼吸的城市。</p></li>
+<li><span class="f-no">02</span><h3>違規即時偵測</h3><p>20 種真實台灣交通違規，越線、闖燈、手持手機，一個都逃不掉。</p></li>
+<li><span class="f-no">03</span><h3>警車追緝</h3><p>鳴笛閃燈的警車會追上你。乖乖靠邊，或是……試試看逃跑的下場。</p></li>
+<li><span class="f-no">04</span><h3>罰單圖鑑</h3><p>每張罰單都是一張收藏卡，三星到五星，收集全部違規解鎖完整圖鑑。</p></li></ul>
+</section>
+
+<section class="band">
+  <div class="sec-head"><span class="sec-orn">◆</span><h2>高額罰單排行</h2><p>MOST EXPENSIVE</p></div>
+  <div class="vgrid"><a class="vcard r5" href="violations/drunk-driving/">
+  <div class="vcard-top"><svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><path d="M3.5 10h6M14.5 10h6M12 14.2V21"/></svg><span class="vcard-cat">駕駛行為</span><span class="stars" aria-label="5 星">★★★★★</span></div>
+  <h3>酒後駕車</h3>
+  <p class="vcard-fine">新臺幣 30,000–120,000 元</p>
+  <p class="vcard-art">第35條第1項</p>
+</a>
+<a class="vcard r5" href="violations/severe-speeding/">
+  <div class="vcard-top"><svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/><circle cx="12" cy="16" r="1.2"/></svg><span class="vcard-cat">速度</span><span class="stars" aria-label="5 星">★★★★★</span></div>
+  <h3>嚴重超速（超過 40 公里以上）</h3>
+  <p class="vcard-fine">新臺幣 6,000–36,000 元</p>
+  <p class="vcard-art">第43條第1項第2款</p>
+</a>
+<a class="vcard r5" href="violations/dangerous-driving/">
+  <div class="vcard-top"><svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><path d="M3.5 10h6M14.5 10h6M12 14.2V21"/></svg><span class="vcard-cat">駕駛行為</span><span class="stars" aria-label="5 星">★★★★★</span></div>
+  <h3>蛇行、甩尾等危險駕駛</h3>
+  <p class="vcard-fine">新臺幣 6,000–36,000 元</p>
+  <p class="vcard-art">第43條第1項第1款</p>
+</a>
+<a class="vcard r5" href="violations/evading-police/">
+  <div class="vcard-top"><svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18v-5a6 6 0 0 1 12 0v5"/><path d="M4 18h16v3H4zM12 2v2M4 6l1.5 1.5M20 6l-1.5 1.5"/></svg><span class="vcard-cat">事故與攔查</span><span class="stars" aria-label="5 星">★★★★★</span></div>
+  <h3>拒絕停車受檢</h3>
+  <p class="vcard-fine">新臺幣 10,000–30,000 元</p>
+  <p class="vcard-art">第60條第1項</p>
+</a>
+<a class="vcard r4" href="violations/pedestrian-yield/">
+  <div class="vcard-top"><svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="4" r="2"/><path d="M10 22l2-7 3 3v6M9 12l3-4 3 3 3 1M12 8l-1 7"/></svg><span class="vcard-cat">行人</span><span class="stars" aria-label="4 星">★★★★</span></div>
+  <h3>未停讓行人</h3>
+  <p class="vcard-fine">新臺幣 1,200–6,000 元</p>
+  <p class="vcard-art">第44條第2項</p>
+</a>
+<a class="vcard r4" href="violations/highway-speed/">
+  <div class="vcard-top"><svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 22L10 2M17 22L14 2M12 4v3M12 11v3M12 18v3"/></svg><span class="vcard-cat">快速公路</span><span class="stars" aria-label="4 星">★★★★</span></div>
+  <h3>快速公路超速或低於最低速限</h3>
+  <p class="vcard-fine">新臺幣 3,000–6,000 元</p>
+  <p class="vcard-art">第33條第1項</p>
+</a></div>
+  <p class="center"><a class="btn-ghost" href="violations/">查看全部 20 種違規</a></p>
+</section>
+
+<section class="band howto">
+  <div class="sec-head"><span class="sec-orn">◆</span><h2>操作方式</h2><p>CONTROLS</p></div>
+  <dl class="keys">
+    <div><dt>W A S D / 方向鍵</dt><dd>油門、煞車、轉向</dd></div>
+    <div><dt>Space</dt><dd>手煞車（小心危險駕駛）</dd></div>
+    <div><dt>Q / E</dt><dd>左 / 右方向燈</dd></div>
+    <div><dt>B</dt><dd>繫上安全帶</dd></div>
+    <div><dt>P</dt><dd>拿起 / 放下手機</dd></div>
+    <div><dt>C</dt><dd>切換視角</dd></div>
+    <div><dt>Tab</dt><dd>罰單圖鑑</dd></div>
+  </dl>
+</section>
+</main>
+<footer class="foot">
+  <div class="foot-orn" aria-hidden="true">◇ ─── ◆ ─── ◇</div>
+  <p>本站內容依《道路交通管理處罰條例》整理，僅供交通安全教育與遊戲參考，不構成法律意見。
+  罰鍰為法定範圍，實際金額以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=K0040012" rel="noopener" target="_blank">全國法規資料庫</a>最新條文與各地裁罰基準為準。</p>
+  <p class="foot-links"><a href="./">首頁</a> · <a href="violations/">違規圖鑑</a> · <a href="play/">開始遊戲</a></p>
+  <p class="foot-copy">© 2026 罰單物語 FINES</p>
+</footer>
 </body>
 </html>

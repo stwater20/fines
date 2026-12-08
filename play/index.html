@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>開始遊戲｜罰單物語 3D 開放世界交通違規遊戲</title>
+<meta name="description" content="直接在瀏覽器遊玩的 3D 開放世界駕駛遊戲。違反台灣交通法規，警車就會鳴笛追上來開罰單。收集全部罰單卡，完成罰單圖鑑。">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://fines.sectools.tw/play/">
+<meta name="theme-color" content="#141a33">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="罰單物語">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:title" content="開始遊戲｜罰單物語 3D 開放世界交通違規遊戲">
+<meta property="og:description" content="直接在瀏覽器遊玩的 3D 開放世界駕駛遊戲。違反台灣交通法規，警車就會鳴笛追上來開罰單。收集全部罰單卡，完成罰單圖鑑。">
+<meta property="og:url" content="https://fines.sectools.tw/play/">
+<meta property="og:image" content="https://fines.sectools.tw/assets/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="開始遊戲｜罰單物語 3D 開放世界交通違規遊戲">
+<meta name="twitter:description" content="直接在瀏覽器遊玩的 3D 開放世界駕駛遊戲。違反台灣交通法規，警車就會鳴笛追上來開罰單。收集全部罰單卡，完成罰單圖鑑。">
+<meta name="twitter:image" content="https://fines.sectools.tw/assets/img/og.png">
+<link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首頁", "item": "https://fines.sectools.tw/"}, {"@type": "ListItem", "position": 2, "name": "開始遊戲", "item": "https://fines.sectools.tw/play/"}]}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<link rel="stylesheet" href="../assets/css/game.css">
+</head>
+<body class="game">
+<div id="app">
+  <canvas id="scene" aria-label="3D 遊戲畫面"></canvas>
+  <div id="ui"></div>
+</div>
+<noscript><div class="nojs">此遊戲需要啟用 JavaScript 與 WebGL。</div></noscript>
+<section class="sr-only">
+  <h1>罰單物語：3D 開放世界交通違規遊戲</h1>
+  <p>直接在瀏覽器遊玩的 3D 開放世界駕駛遊戲。違反台灣交通法規，警車就會鳴笛追上來開罰單。收集全部罰單卡，完成罰單圖鑑。</p>
+  <h2>遊戲中可觸發的違規</h2>
+  <nav><a href="../violations/red-light/">闖紅燈</a><a href="../violations/red-light-right-turn/">紅燈右轉</a><a href="../violations/speeding/">超速（40 公里以內）</a><a href="../violations/severe-speeding/">嚴重超速（超過 40 公里以上）</a><a href="../violations/pedestrian-yield/">未停讓行人</a><a href="../violations/stop-sign/">未依「停」標誌停車再開</a><a href="../violations/wrong-way/">逆向行駛</a><a href="../violations/double-yellow/">跨越雙黃線（分向限制線）</a><a href="../violations/illegal-u-turn/">違規迴轉</a><a href="../violations/sidewalk-driving/">行駛人行道</a><a href="../violations/red-curb-parking/">紅線停車</a><a href="../violations/phone-while-driving/">開車手持手機</a><a href="../violations/seatbelt/">未繫安全帶</a><a href="../violations/no-turn-signal/">轉彎未打方向燈</a><a href="../violations/dangerous-driving/">蛇行、甩尾等危險駕駛</a><a href="../violations/drunk-driving/">酒後駕車</a><a href="../violations/highway-speed/">快速公路超速或低於最低速限</a><a href="../violations/highway-shoulder/">違規行駛路肩</a><a href="../violations/hit-and-run/">肇事逃逸（無人傷亡）</a><a href="../violations/evading-police/">拒絕停車受檢</a></nav>
+</section>
+<script type="module" src="../assets/js/game/main.js"></script>
+</body>
+</html>
