@@ -16,7 +16,7 @@ import random
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from violations_data import VIOLATIONS, CATEGORIES, LAW_PCODE, rarity  # noqa: E402
+from violations_data import VIOLATIONS, CATEGORIES, LAW_PCODE, SEARCH_ALIASES, rarity  # noqa: E402
 from guides_data import GUIDES  # noqa: E402
 BY_SLUG = {v['slug']: v for v in VIOLATIONS}
 
@@ -27,6 +27,18 @@ SITE_EN = "FINES"
 TODAY = datetime.date.today().isoformat()
 YEAR = datetime.date.today().year
 THEME_COLOR = "#FFF3E2"
+PUBLISHED = "2026-12-08"                     # 網站首次上線日（JSON-LD datePublished）
+GITHUB_REPO = "stwater20/fines"
+GITHUB_URL = f"https://github.com/{GITHUB_REPO}"
+SECTOOLS_URL = "https://sectools.tw/"
+AUTHOR_URL = "https://sectools.tw/about/sean"
+# 所有 Article / WebSite 的 author、publisher：由 SecTools.tw 維護
+PUBLISHER = {"@type": "Organization", "name": "SecTools.tw", "url": SECTOOLS_URL,
+             "description": "第一個繁體中文開源資安推廣網站", "sameAs": ["https://github.com/stwater20"]}
+AUTHOR = {"@type": "Person", "name": "Sean S. Chen", "url": AUTHOR_URL}
+# Google Search Console 驗證：用「網域」資源（DNS TXT）驗證 sectools.tw 就不需要；
+# 若改用「網址前置字元」資源的 HTML 標記驗證，把 content 值填在這裡（或設環境變數 GOOGLE_SITE_VERIFICATION）。
+GOOGLE_SITE_VERIFICATION = os.environ.get("GOOGLE_SITE_VERIFICATION", "")
 
 e = html.escape
 
@@ -108,6 +120,9 @@ SPRITE = """<svg class="sprite" width="0" height="0" aria-hidden="true" focusabl
 <radialGradient id="ltg" cx=".5" cy=".46" r=".62"><stop offset="0" stop-color="#FFE9B4"/><stop offset=".3" stop-color="#FFB547"/><stop offset=".7" stop-color="#F28C28"/><stop offset="1" stop-color="#D9432B"/></radialGradient>
 <radialGradient id="lte" cx=".5" cy=".5" r=".56"><stop offset=".62" stop-color="#8C1E0A" stop-opacity="0"/><stop offset="1" stop-color="#8C1E0A" stop-opacity=".34"/></radialGradient>
 <symbol id="lt" viewBox="0 0 60 100"><path d="M30 0v10" stroke="#5E3B22" stroke-width="1.8"/><rect x="18.5" y="9" width="23" height="8" rx="3" fill="#5E3B22"/><path d="M20 16C5 23 3.5 73 20 84h20c16.5-11 15-61 0-68z" fill="url(#ltg)"/><path d="M20 16C5 23 3.5 73 20 84h20c16.5-11 15-61 0-68z" fill="url(#lte)"/><g fill="none" stroke="#9C2F15" stroke-opacity=".3" stroke-width="1"><path d="M11 30q19 5 38 0M7 43q23 5 46 0M7 57q23 5 46 0M11 71q19 5 38 0"/><path d="M24.5 16c-6 13-6 55 0 68M35.5 16c6 13 6 55 0 68"/></g><path d="M15 27c-5 12-5 32 0 45" fill="none" stroke="#FFF3DA" stroke-opacity=".62" stroke-width="2.4" stroke-linecap="round"/><rect x="18.5" y="83" width="23" height="8" rx="3" fill="#5E3B22"/><path d="M30 91v8" stroke="#C7381F" stroke-width="2.6" stroke-linecap="round"/></symbol>
+<symbol id="i-github" viewBox="0 0 16 16"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 4.5 5.6v5.9c0 4.7 3.1 8.4 7.5 9.7 4.4-1.3 7.5-5 7.5-9.7V5.6z"/><path d="m8.6 12.1 2.4 2.4 4.6-4.7"/></g></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5h17"/><path d="M6 16.5v-4M10.5 16.5V8M15 16.5v-6M19.5 16.5V5"/></g></symbol>
 <symbol id="seal" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="13" fill="#D9432B"/><rect x="6.5" y="6.5" width="51" height="51" rx="9" fill="none" stroke="#FFF3E2" stroke-width="2"/><g fill="none" stroke="#FFF8EC" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="15" y="12" width="34" height="9.5" rx="1.5"/><path d="M26.3 12v9.5M37.7 12v9.5M20.5 26h6M14.5 31h18M17 36h12.5M17 41h12.5"/><rect x="17" y="45.5" width="12.5" height="7" rx="1"/><path d="M39.5 29v14M48 26v23.5q0 3-3 3h-2.5"/></g></symbol>
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.5 5.6v12.8c0 .8.9 1.3 1.6.9l10-6.4c.6-.4.6-1.3 0-1.7l-10-6.4c-.7-.5-1.6 0-1.6.8z" fill="currentColor"/></symbol>
 <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13M12.5 6.5 18 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -126,7 +141,7 @@ def lantern(cls="lt-i", char=""):
     return f'<svg class="{cls}" viewBox="0 0 60 100" aria-hidden="true" focusable="false"><use href="#lt"/>{txt}</svg>'
 
 
-def head(*, title, desc, path, prefix, jsonld=None, extra_head="", robots="index,follow", og_type="website", theme=THEME_COLOR):
+def head(*, title, desc, path, prefix, jsonld=None, extra_head="", robots="index,follow,max-image-preview:large,max-snippet:-1", og_type="website", theme=THEME_COLOR):
     url = BASE_URL + path
     ld = ""
     if jsonld:
@@ -152,11 +167,18 @@ def head(*, title, desc, path, prefix, jsonld=None, extra_head="", robots="index
 <meta property="og:image" content="{BASE_URL}/assets/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="罰單物語：黃昏湯街提燈與交通罰單印章">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{e(title)}">
 <meta name="twitter:description" content="{e(desc)}">
 <meta name="twitter:image" content="{BASE_URL}/assets/img/og.png">
+<meta name="twitter:image:alt" content="罰單物語：黃昏湯街提燈與交通罰單印章">
+<meta name="author" content="SecTools.tw">
+{f'<meta name="google-site-verification" content="{e(GOOGLE_SITE_VERIFICATION)}">' + chr(10) if GOOGLE_SITE_VERIFICATION and path == "/" else ""}<link rel="author" href="{AUTHOR_URL}">
 <link rel="icon" href="{prefix}assets/img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="{prefix}assets/img/favicon-48.png" type="image/png" sizes="48x48">
+<link rel="apple-touch-icon" href="{prefix}assets/img/apple-touch-icon.png">
+<link rel="manifest" href="{prefix}site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -182,6 +204,7 @@ def nav(prefix, active=""):
   <nav class="nav" aria-label="主選單">
     {a('violations/', '違規圖鑑', 'violations', '圖鑑')}
     {a('learn/', '交通學院', 'learn', '學院')}
+    {a('stats/', '交通數據', 'stats', '數據')}
     {a('guides/', '專題', 'guides', '專題')}
     {a('play/', '開始遊戲', 'play', '開玩', 'nav-play')}
   </nav>
@@ -195,9 +218,24 @@ def footer(prefix):
   <a class="foot-brand" href="{prefix}./"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#seal"/></svg><span>{SITE_NAME}</span><small>{SITE_EN}</small></a>
   <p>本站內容依《道路交通管理處罰條例》整理，僅供交通安全教育與遊戲參考，不構成法律意見。
   罰鍰為法定範圍，實際金額以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" rel="noopener" target="_blank">全國法規資料庫</a>最新條文與各地裁罰基準為準。</p>
-  <nav class="foot-links" aria-label="頁尾選單"><a href="{prefix}./">首頁</a><a href="{prefix}violations/">違規圖鑑</a><a href="{prefix}learn/">交通學院</a><a href="{prefix}guides/">專題</a><a href="{prefix}play/">開始遊戲</a></nav>
-  <p class="foot-copy">© {YEAR} {SITE_NAME} {SITE_EN}</p>
-</footer>"""
+  <nav class="foot-links" aria-label="頁尾選單"><a href="{prefix}./">首頁</a><a href="{prefix}violations/">違規圖鑑</a><a href="{prefix}learn/">交通學院</a><a href="{prefix}stats/">交通數據</a><a href="{prefix}guides/">專題</a><a href="{prefix}play/">開始遊戲</a></nav>
+  <div class="foot-made">
+    <a class="foot-st" href="{SECTOOLS_URL}" target="_blank" rel="noopener">
+      <span class="st-mark" aria-hidden="true">{use("i-shield")}</span>
+      <span class="st-txt"><span>由 <b>SecTools.tw</b> 維護</span><small>第一個繁體中文開源資安推廣網站</small></span>
+    </a>
+    {gh_star()}
+  </div>
+  <p class="foot-copy"><span>© {YEAR} <a href="{SECTOOLS_URL}" target="_blank" rel="noopener">SecTools.tw</a></span><span>{SITE_NAME} {SITE_EN}</span><span>Coded by <a href="{AUTHOR_URL}" target="_blank" rel="noopener">Sean S. Chen</a></span><span><a href="{GITHUB_URL}/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a></span></p>
+</footer>
+<script src="{prefix}assets/js/site.js" defer></script>"""
+
+
+def gh_star(cls=""):
+    """GitHub 按星星：玻璃膠囊按鈕，site.js 會從 GitHub API 補上星星數（有星星才顯示）。"""
+    return (f'<a class="gh-star{(" " + cls) if cls else ""}" href="{GITHUB_URL}" target="_blank" rel="noopener" data-gh-repo="{GITHUB_REPO}" '
+            f'aria-label="到 GitHub 為罰單物語按星星">{use("i-github")}<span class="gh-l">在 GitHub 按星星</span>'
+            f'<span class="gh-n" hidden><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 .9l2.2 4.5 4.9.7-3.6 3.5.9 4.9L8 12.2l-4.4 2.3.9-4.9L.9 6.1l4.9-.7z"/></svg><b></b></span></a>')
 
 
 def crumbs(items):
@@ -522,12 +560,14 @@ def build_home():
     ld = [{
         "@context": "https://schema.org", "@type": "WebSite", "name": SITE_NAME, "alternateName": SITE_EN,
         "url": BASE_URL + "/", "inLanguage": "zh-TW", "description": desc,
-    }, {
+        "publisher": PUBLISHER, "author": AUTHOR, "datePublished": PUBLISHED, "dateModified": TODAY,
+    }, dict(PUBLISHER, **{"@context": "https://schema.org"}), {
         "@context": "https://schema.org", "@type": "VideoGame", "name": SITE_NAME, "url": BASE_URL + "/play/",
         "genre": ["Driving", "Open world", "Educational"], "gamePlatform": "Web browser",
         "applicationCategory": "Game", "operatingSystem": "Any", "inLanguage": "zh-TW",
         "description": desc, "image": BASE_URL + "/assets/img/og.png",
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "TWD"},
+        "publisher": PUBLISHER, "author": AUTHOR, "sameAs": [GITHUB_URL], "isAccessibleForFree": True,
     }]
     top = sorted(VIOLATIONS, key=lambda v: -v["fine"][1])[:6]
     cards = "\n".join(card(v, prefix) for v in top)
@@ -556,6 +596,11 @@ def build_home():
 
     def sec_head(zh, en):
         return f'<div class="sec-head">{ORN}<h2>{zh}</h2><p>{en}</p></div>'
+
+    import stats_data as S
+    home_tiles = "".join(
+        f'<li class="s-tile{" hot" if t.get("hot") else ""}"><small>{e(t["label"])}</small><b>{t["value"]}<em>{e(t.get("unit", ""))}</em></b><span>{t["note"]}</span></li>'
+        for t in S.TILES[:4])
 
     body = f"""<body class="site home">
 {nav(prefix)}
@@ -603,6 +648,18 @@ def build_home():
 </section>
 
 <section class="band">
+  {sec_head("交通數據", "BY THE NUMBERS")}
+  <div class="home-stats">
+    <div>
+      <h3>{phr(S.HOME_H)}</h3>
+      <p>{S.HOME_P}</p>
+      <a class="btn-primary sm" href="stats/">{use("i-chart")}<span>看完整圖表分析</span></a>
+    </div>
+    <ul class="s-tiles">{home_tiles}</ul>
+  </div>
+</section>
+
+<section class="band">
   {sec_head("高額罰單排行", "MOST EXPENSIVE")}
   <div class="vgrid">{cards}</div>
   <p class="center more"><a class="btn-ghost" href="violations/"><span>查看全部 {len(VIOLATIONS)} 種違規</span>{use("i-arrow")}</a></p>
@@ -646,7 +703,7 @@ def build_index():
         for v in VIOLATIONS)
     ld = [{
         "@context": "https://schema.org", "@type": "CollectionPage", "name": title, "url": BASE_URL + "/violations/",
-        "description": desc, "inLanguage": "zh-TW",
+        "description": desc, "inLanguage": "zh-TW", "publisher": PUBLISHER,
         "mainEntity": {"@type": "ItemList", "itemListElement": [
             {"@type": "ListItem", "position": i + 1, "url": f"{BASE_URL}/violations/{v['slug']}/", "name": v["name"]}
             for i, v in enumerate(VIOLATIONS)]},
@@ -685,15 +742,26 @@ def build_violation(v, idx):
     r = rarity(v)
     a, b = v["fine"]
     money_str = f"{money(a)} 元" if a == b else f"{money(a)}–{money(b)} 元"
-    title = f"{v['name']}罰多少？罰鍰 {money_str}・{v['article']}情境解說｜{SITE_NAME}"
-    desc = f"{v['name']}依道路交通管理處罰條例{v['article']}，處{fine_text(v)}罰鍰。{v['summary']}"[:155]
+    aliases = SEARCH_ALIASES.get(v["slug"], [v["short"]])
+    q0 = aliases[0]                              # 最常被搜尋的口語說法，例如「開車滑手機」
+    if q0 == v["name"]:
+        title = f"{q0}罰多少？罰鍰 {money_str}・{v['article']}情境解說｜{SITE_NAME}"
+    else:
+        title = f"{q0}罰多少？{v['name']}罰鍰 {money_str}・{v['article']}｜{SITE_NAME}"
+    answer = f"依道路交通管理處罰條例{v['article']}，{v['name']}處{fine_text(v)}罰鍰。" + (f"另{v['extra']}。" if v["extra"] else "")
+    desc = f"{q0}罰多少？{answer}{v['summary']}"[:150]
     path = f"/violations/{v['slug']}/"
-    faq = v["faq"] + [(f"{v['name']}罰多少錢？", f"依道路交通管理處罰條例{v['article']}，處{fine_text(v)}罰鍰。" + (f"另{v['extra']}。" if v["extra"] else ""))]
+    faq = [(f"{q0}罰多少錢？", answer)] + v["faq"]
+    if q0 != v["name"]:
+        faq.append((f"{v['name']}是什麼？", v["summary"]))
+    aka = "".join(f"<span>{e(x)}</span>" for x in aliases)
     ld = [{
         "@context": "https://schema.org", "@type": "Article", "headline": f"{v['name']}罰多少？法條、罰鍰與情境解說",
+        "alternativeHeadline": f"{q0}罰多少？", "keywords": ", ".join(aliases + [v["name"], v["article"], "罰鍰", "交通罰單"]),
         "description": desc, "inLanguage": "zh-TW", "url": BASE_URL + path, "dateModified": TODAY,
         "image": BASE_URL + "/assets/img/og.png",
-        "author": {"@type": "Organization", "name": SITE_NAME}, "publisher": {"@type": "Organization", "name": SITE_NAME},
+        "author": AUTHOR, "publisher": PUBLISHER, "datePublished": PUBLISHED,
+        "mainEntityOfPage": {"@type": "WebPage", "@id": BASE_URL + path},
         "about": {"@type": "Legislation", "name": "道路交通管理處罰條例", "legislationIdentifier": v["article"], "url": law_url(v)},
     }, {
         "@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
@@ -723,6 +791,7 @@ def build_violation(v, idx):
           <h1>{phr(v['name'])}</h1>
           {stars(r)}
           <p class="ticket-sum">{e(v['summary'])}</p>
+          <p class="ticket-aka"><b>也就是常說的</b>{aka}</p>
         </div>
         <dl class="ticket-r">
           <div><dt>罰鍰</dt><dd class="big">{fine_html(v)}<svg class="hanko" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#seal"/></svg></dd></div>
@@ -731,6 +800,11 @@ def build_violation(v, idx):
         </dl>
       </div>
     </header>
+
+    <section class="block quick-answer" aria-labelledby="qa-h">
+      <h2 id="qa-h">{ORN}{phr(q0)}罰多少？</h2>
+      <p><b>{fine_text(v)}。</b>{e(answer)}</p>
+    </section>
 
     <section class="block">
       <h2>{ORN}常見違規情境</h2>
@@ -779,7 +853,14 @@ def build_play():
     prefix = "../"
     title = f"開始遊戲｜{SITE_NAME} 3D 開放世界交通違規遊戲"
     desc = "直接在瀏覽器遊玩的 3D 開放世界駕駛遊戲。違反台灣交通法規，警車就會鳴笛追上來開罰單。收集全部罰單卡，完成罰單圖鑑。"
-    ld = [breadcrumb([("首頁", "/"), ("開始遊戲", "/play/")])]
+    ld = [{
+        "@context": "https://schema.org", "@type": "VideoGame", "name": SITE_NAME, "alternateName": SITE_EN,
+        "url": BASE_URL + "/play/", "description": desc, "inLanguage": "zh-TW", "image": BASE_URL + "/assets/img/og.png",
+        "genre": ["Driving", "Open world", "Educational"], "gamePlatform": "Web browser", "playMode": "SinglePlayer",
+        "applicationCategory": "Game", "operatingSystem": "Any", "isAccessibleForFree": True,
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "TWD"},
+        "publisher": PUBLISHER, "author": AUTHOR, "sameAs": [GITHUB_URL],
+    }, breadcrumb([("首頁", "/"), ("開始遊戲", "/play/")])]
     importmap = """<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <link rel="stylesheet" href="../assets/css/game.css">
 """
@@ -814,7 +895,13 @@ def build_guides():
     prefix = "../"
     title = f"交通專題｜民眾檢舉、台灣三寶、機車停等區、行人優先｜{SITE_NAME}"
     desc = "罰單物語交通專題：民眾檢舉怎麼運作、台灣三寶行為與罰則、機車停等區與兩段式左轉、行人優先新制，一次看懂台灣路上的眉角。"
-    ld = [breadcrumb([("首頁", "/"), ("專題", "/guides/")])]
+    ld = [{
+        "@context": "https://schema.org", "@type": "CollectionPage", "name": title, "url": BASE_URL + "/guides/",
+        "description": desc, "inLanguage": "zh-TW", "publisher": PUBLISHER,
+        "mainEntity": {"@type": "ItemList", "itemListElement": [
+            {"@type": "ListItem", "position": i + 1, "url": f"{BASE_URL}/guides/{g['slug']}/", "name": g["title"]}
+            for i, g in enumerate(GUIDES)]},
+    }, breadcrumb([("首頁", "/"), ("專題", "/guides/")])]
     body = f"""<body class="site page">
 {nav(prefix, 'guides')}
 <main class="wrap" id="main">
@@ -839,7 +926,8 @@ def build_guides():
         ld2 = [{
             "@context": "https://schema.org", "@type": "Article", "headline": g["title"], "description": g["desc"],
             "inLanguage": "zh-TW", "url": BASE_URL + path, "dateModified": TODAY, "image": BASE_URL + "/assets/img/og.png",
-            "author": {"@type": "Organization", "name": SITE_NAME}, "publisher": {"@type": "Organization", "name": SITE_NAME},
+            "author": AUTHOR, "publisher": PUBLISHER, "datePublished": PUBLISHED,
+        "mainEntityOfPage": {"@type": "WebPage", "@id": BASE_URL + path},
         }, {
             "@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
                 {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in g["faq"]],
@@ -882,7 +970,7 @@ def build_404():
 
 
 def build_sitemap():
-    urls = ["/", "/play/", "/violations/", "/learn/", "/guides/"] + [f"/violations/{v['slug']}/" for v in VIOLATIONS] + [f"/guides/{g['slug']}/" for g in GUIDES]
+    urls = ["/", "/play/", "/violations/", "/learn/", "/stats/", "/guides/"] + [f"/violations/{v['slug']}/" for v in VIOLATIONS] + [f"/guides/{g['slug']}/" for g in GUIDES]
     items = "\n".join(f"  <url><loc>{BASE_URL}{u}</loc><lastmod>{TODAY}</lastmod></url>" for u in urls)
     write("sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{items}\n</urlset>\n')
     write("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {BASE_URL}/sitemap.xml\n")
@@ -1075,6 +1163,68 @@ def build_favicon():
 """)
 
 
+def build_icons():
+    """PNG 圖示（Google 搜尋結果 favicon 48px、iOS 主畫面 180px、PWA 192/512px）與 site.webmanifest。
+    以與 favicon.svg 相同的幾何筆畫繪製「罰」字印章。"""
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        print("Pillow 不存在，略過 PNG 圖示")
+        return
+
+    def seal(size, pad=0.0, bg=None):
+        k = 8                                   # 8 倍繪製再縮小
+        n = size * k
+        img = Image.new("RGBA", (n, n), bg or (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        inner = n * (1 - 2 * pad)
+        o = n * pad
+        u = inner / 64
+
+        def P(x, y):
+            return (o + x * u, o + y * u)
+
+        def R(x, y, w, h):
+            return [P(x, y), P(x + w, y + h)]
+        d.rounded_rectangle(R(2, 2, 60, 60), radius=13 * u, fill="#D9432B")
+        d.rounded_rectangle(R(6.5, 6.5, 51, 51), radius=9 * u, outline="#FFF3E2", width=max(1, round(2 * u)))
+        w = max(1, round(3.4 * u))
+        col = "#FFF8EC"
+        d.rounded_rectangle(R(15, 12, 34, 9.5), radius=1.5 * u, outline=col, width=w)
+        d.rounded_rectangle(R(17, 45.5, 12.5, 7), radius=1 * u, outline=col, width=w)
+        segs = [((26.3, 12), (26.3, 21.5)), ((37.7, 12), (37.7, 21.5)), ((20.5, 26), (26.5, 26)), ((14.5, 31), (32.5, 31)),
+                ((17, 36), (29.5, 36)), ((17, 41), (29.5, 41)), ((39.5, 29), (39.5, 43)), ((48, 26), (48, 49.5))]
+        for a, b in segs:
+            d.line([P(*a), P(*b)], fill=col, width=w)
+        # q 0 3 -3 3 → 由 (48,49.5) 經控制點 (48,52.5) 到 (45,52.5)，再到 (42.5,52.5)
+        pts = [((1 - t) ** 2 * 48 + 2 * (1 - t) * t * 48 + t * t * 45, (1 - t) ** 2 * 49.5 + 2 * (1 - t) * t * 52.5 + t * t * 52.5)
+               for t in [i / 12 for i in range(13)]] + [(42.5, 52.5)]
+        d.line([P(*q) for q in pts], fill=col, width=w, joint="curve")
+        for x, y in [(14.5, 31), (32.5, 31), (17, 36), (29.5, 36), (17, 41), (29.5, 41), (20.5, 26), (26.5, 26), (39.5, 29), (39.5, 43), (48, 26), (42.5, 52.5)]:
+            r = w / 2
+            cx, cy = P(x, y)
+            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=col)
+        return img.resize((size, size), Image.LANCZOS)
+
+    out = os.path.join(ROOT, "assets/img")
+    os.makedirs(out, exist_ok=True)
+    seal(48).save(os.path.join(out, "favicon-48.png"), optimize=True)
+    seal(180, pad=0.08, bg=(255, 243, 226, 255)).convert("RGB").save(os.path.join(out, "apple-touch-icon.png"), optimize=True)
+    seal(192).save(os.path.join(out, "icon-192.png"), optimize=True)
+    seal(512, pad=0.1, bg=(255, 243, 226, 255)).save(os.path.join(out, "icon-512-maskable.png"), optimize=True)
+    manifest = {
+        "name": f"{SITE_NAME} {SITE_EN}", "short_name": SITE_NAME, "lang": "zh-Hant-TW",
+        "description": "3D 開放世界交通違規遊戲 × 台灣罰單圖鑑與交通知識",
+        "start_url": "/", "scope": "/", "display": "standalone",
+        "background_color": "#FFF8EC", "theme_color": "#FFD9AA",
+        "icons": [
+            {"src": "/assets/img/icon-192.png", "sizes": "192x192", "type": "image/png"},
+            {"src": "/assets/img/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+        ],
+    }
+    write("site.webmanifest", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+
+
 # ---------------------------------------------------------------- learn (交通學院)
 
 def build_learn():
@@ -1086,7 +1236,8 @@ def build_learn():
     ld = [{
         "@context": "https://schema.org", "@type": "Article", "headline": "一張罰單的旅程：台灣交通罰單完整知識", "description": desc,
         "inLanguage": "zh-TW", "url": BASE_URL + path, "dateModified": TODAY, "image": BASE_URL + "/assets/img/og.png",
-        "author": {"@type": "Organization", "name": SITE_NAME}, "publisher": {"@type": "Organization", "name": SITE_NAME},
+        "author": AUTHOR, "publisher": PUBLISHER, "datePublished": PUBLISHED,
+        "mainEntityOfPage": {"@type": "WebPage", "@id": BASE_URL + path},
     }, {
         "@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
             {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in L.FAQ],
@@ -1148,6 +1299,129 @@ def build_learn():
 """
     write("learn/index.html", head(title=title, desc=desc, path=path, prefix=prefix, jsonld=ld, og_type="article") + body)
 
+# ---------------------------------------------------------------- stats (交通數據)
+
+def num_cell(v):
+    return "—" if v is None else f"{v:,}"
+
+
+def chart_figure(c, sources):
+    """一張圖：figcaption、可聚焦的繪圖區（stats.js 畫）、洞察、數據表、出處。"""
+    spec = {k: c[k] for k in ("type", "unit", "x", "series", "rows", "notes", "highlight", "hl", "color", "anyHl", "share", "xFmt", "xSuffix", "height", "peak") if k in c}
+    if c["type"] in ("line", "col"):
+        head_cells = "".join(f'<th scope="col">{e(s["name"])}</th>' for s in c["series"])
+        body_rows = "".join(
+            f'<tr><th scope="row">{e(str(x))}</th>' + "".join(
+                f'<td>{num_cell(s["values"][i])}</td>' for s in c["series"]) + "</tr>"
+            for i, x in enumerate(c["x"]))
+        table = f'<table><thead><tr><th scope="col">{e(c.get("xLabel", "年"))}</th>{head_cells}</tr></thead><tbody>{body_rows}</tbody></table>'
+        aria = f'{c["title"]}：' + "；".join(
+            f'{s["name"]} {c["x"][0]} 年 {s["values"][0]:,}{c["unit"]}，{c["x"][-1]} 年 {s["values"][-1]:,}{c["unit"]}'
+            for s in c["series"] if s["values"][0] is not None and s["values"][-1] is not None)
+    else:
+        body_rows = "".join(f'<tr><th scope="row">{e(r["label"])}</th><td>{r["value"]:,}</td>' + (f'<td>{e(r["share"])}</td>' if "share" in r else "") + "</tr>" for r in c["rows"])
+        share_h = '<th scope="col">占比</th>' if any("share" in r for r in c["rows"]) else ""
+        table = f'<table><thead><tr><th scope="col">{e(c.get("xLabel", "項目"))}</th><th scope="col">{e(c["unit"] or "數量")}</th>{share_h}</tr></thead><tbody>{body_rows}</tbody></table>'
+        aria = f'{c["title"]}：' + "、".join(f'{r["label"]} {r["value"]:,}' for r in c["rows"][:5])
+    legend = ""
+    if c["type"] == "line" and len(c["series"]) > 1:
+        legend = '<ul class="legend">' + "".join(f'<li><i style="background:{s["color"]}"></i>{e(s["name"])}</li>' for s in c["series"]) + "</ul>"
+    srcs = "、".join(f'<a href="{e(sources[k]["url"])}" target="_blank" rel="noopener">{e(sources[k]["name"])}</a>' for k in c["src"])
+    insight = f'<p class="insight">{c["insight"]}</p>' if c.get("insight") else ""
+    definition = f'{e(c["def"])}。' if c.get("def") else ""
+    plot_cls = "chart-plot bars" if c["type"] == "bars" else "chart-plot"
+    return f"""<figure class="chart" id="{c['id']}" data-chart="{c['id']}">
+  <figcaption><h3>{phr(c['title'])}</h3><p>{e(c['sub'])}</p></figcaption>
+  {legend}
+  <div class="{plot_cls}" role="img" tabindex="0" aria-label="{e(aria)}（可用左右方向鍵逐年查看）"></div>
+  <script type="application/json" id="cd-{c['id']}">{json.dumps(spec, ensure_ascii=False)}</script>
+  {insight}
+  <div class="chart-foot">
+    <p class="chart-src">{definition}資料來源：{srcs}</p>
+    <details class="chart-table"><summary>看數據表</summary><div class="table-wrap">{table}</div></details>
+  </div>
+</figure>"""
+
+
+def build_stats():
+    import stats_data as S
+    prefix = "../"
+    path = "/stats/"
+    title = S.TITLE + f"｜{SITE_NAME}"
+    desc = S.DESC
+    tiles = "".join(
+        f'<li class="s-tile{" hot" if t.get("hot") else ""}"><small>{e(t["label"])}</small><b>{t["value"]}<em>{e(t.get("unit", ""))}</em></b><span>{t["note"]}</span></li>'
+        for t in S.TILES)
+    secs = ""
+    for sec in S.SECTIONS:
+        charts = [c for c in S.CHARTS if c["section"] == sec["id"]]
+        if not charts:
+            continue
+        figs = "\n".join(chart_figure(c, S.SOURCES) for c in charts)
+        if sec.get("grid"):
+            figs = f'<div class="s-grid2">{figs}</div>'
+        secs += f"""<section class="s-sec" id="{sec['id']}">
+  <h2>{ORN}{phr(sec['title'])}</h2>
+  <p class="s-lead">{sec['lead']}</p>
+  {figs}
+</section>
+"""
+    toc = "".join(f'<a href="#{sec["id"]}">{e(sec["short"])}</a>' for sec in S.SECTIONS if any(c["section"] == sec["id"] for c in S.CHARTS))
+    src_list = "".join(f'<li><a href="{e(v["url"])}" target="_blank" rel="noopener">{e(v["name"])}</a>{("：" + e(v["note"])) if v.get("note") else ""}</li>' for v in S.SOURCES.values())
+    faq_html = "".join(f'<details><summary>{e(q)}</summary><p>{e(a)}</p></details>' for q, a in S.FAQ)
+    ld = [{
+        "@context": "https://schema.org", "@type": "Article", "headline": S.TITLE, "description": desc,
+        "inLanguage": "zh-TW", "url": BASE_URL + path, "dateModified": S.UPDATED, "image": BASE_URL + "/assets/img/og.png",
+        "author": AUTHOR, "publisher": PUBLISHER, "datePublished": S.UPDATED,
+        "mainEntityOfPage": {"@type": "WebPage", "@id": BASE_URL + path},
+    }] + [{
+        "@context": "https://schema.org", "@type": "Dataset", "name": c["title"],
+        "description": f'台灣{c["title"]}（{c["sub"]}）。{c.get("def", "")}。資料取自政府公開統計，由罰單物語整理繪製。',
+        "keywords": ["台灣", "交通事故", "交通罰單", "道路安全", "統計"],
+        "url": f"{BASE_URL}{path}#{c['id']}", "inLanguage": "zh-TW", "isAccessibleForFree": True,
+        "license": "https://data.gov.tw/license", "spatialCoverage": {"@type": "Place", "name": "臺灣"},
+        **({"temporalCoverage": f'{c["x"][0]}/{c["x"][-1]}'} if c["type"] in ("line", "col") else {}),
+        "creator": [{"@type": "GovernmentOrganization", "name": S.SOURCES[k]["org"], "url": S.SOURCES[k]["url"]} for k in c["src"]],
+        "isBasedOn": [S.SOURCES[k]["url"] for k in c["src"]],
+        "variableMeasured": [s["name"] for s in c["series"]] if c["type"] in ("line", "col") else c["title"],
+    } for c in S.CHARTS] + [{
+        "@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+            {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in S.FAQ],
+    }, breadcrumb([("首頁", "/"), ("交通數據", path)])]
+    body = f"""<body class="site page stats">
+{nav(prefix, 'stats')}
+<main class="wrap" id="main">
+  {crumbs([("首頁", "../"), ("交通數據", None)])}
+  <header class="page-head">
+    <p class="eyebrow">TRAFFIC DATA</p>
+    <h1>{phr(S.H1)}</h1>
+    <p class="lead">{S.LEAD}</p>
+    <nav class="chips" aria-label="章節">{toc}</nav>
+  </header>
+  <ul class="s-tiles" aria-label="重點數字">{tiles}</ul>
+  {secs}
+  <section class="s-sec s-method block" id="method">
+    <h2>{ORN}資料怎麼來的</h2>
+    <ul>{S.METHOD}</ul>
+    <h3>資料來源</h3>
+    <ul>{src_list}</ul>
+  </section>
+  <section class="s-sec block"><h2>{ORN}常見問題</h2><div class="faq">{faq_html}</div></section>
+  <section class="block game-block">
+    <h2>{ORN}看完數字，去晴空市練習守法</h2>
+    <p>在遊戲裡闖紅燈只會拿到一張好笑的罰單卡；在現實裡，代價是上面那些數字。</p>
+    <a class="btn-primary sm" href="../play/">{use("i-play")}<span>開始遊戲</span></a>
+  </section>
+  <p class="note">本頁數字取自政府公開統計，依政府資料開放授權條款使用；圖表由罰單物語整理繪製，分析文字為本站觀點。最後更新：<time datetime="{S.UPDATED}">{S.UPDATED}</time></p>
+</main>
+{footer(prefix)}
+<script type="module" src="../assets/js/stats.js"></script>
+</body>
+</html>
+"""
+    write("stats/index.html", head(title=title, desc=desc, path=path, prefix=prefix, jsonld=ld, og_type="article") + body)
+
+
 
 if __name__ == "__main__":
     build_home()
@@ -1157,9 +1431,11 @@ if __name__ == "__main__":
     build_play()
     build_guides()
     build_learn()
+    build_stats()
     build_404()
     build_sitemap()
     build_js_data()
     build_favicon()
+    build_icons()
     build_og()
     print(f"built {len(VIOLATIONS)} violation pages")

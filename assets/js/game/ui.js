@@ -767,7 +767,8 @@ export class UI {
           <div class="start-btns"><button type="button" class="gbtn primary lg btn-start">開始駕駛</button><button type="button" class="gbtn lg btn-garage">車庫・成就</button></div>
           ${touch ? '<p class="start-touch">左手 ◀ ▶ 轉向，右手油門與煞車；拇指上方的小按鈕可以打方向燈、繫安全帶、按喇叭與檢舉三寶。</p>'
             : `<div class="start-keys">${keys.map(([k, l]) => `<span>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}<em>${l}</em></span>`).join('')}</div>`}
-          <nav class="start-nav"><a class="gbtn sm" href="../">回首頁</a><a class="gbtn sm" href="../violations/">違規圖鑑</a></nav>
+          <nav class="start-nav"><a class="gbtn sm" href="../">回首頁</a><a class="gbtn sm" href="../violations/">違規圖鑑</a><a class="gbtn sm gh" href="https://github.com/stwater20/fines" target="_blank" rel="noopener" aria-label="到 GitHub 為罰單物語按星星"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 .9l2.2 4.5 4.9.7-3.6 3.5.9 4.9L8 12.2l-4.4 2.3.9-4.9L.9 6.1l4.9-.7z"/></svg>GitHub 按星星</a></nav>
+          <p class="start-credit">由 <a href="https://sectools.tw/" target="_blank" rel="noopener">SecTools.tw</a> 維護・開源於 GitHub</p>
         </div>`;
       s.classList.add('show');
       this.root.classList.add('pre');

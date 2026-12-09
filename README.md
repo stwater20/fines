@@ -1,12 +1,154 @@
+<div align="center">
+
+<img src="assets/img/apple-touch-icon.png" width="96" height="96" alt="罰單物語 印章圖示">
+
 # 罰單物語 FINES
 
-3D 開放世界交通違規遊戲（Three.js）＋ 台灣交通違規罰單圖鑑（靜態 SEO 頁面）。
+**在瀏覽器裡開車，違規就有警察。**<br>
+一款搞笑的 3D 開放世界交通違規遊戲，加上一座認真的台灣交通知識網站。
 
-- 遊戲：`play/`，程式在 `assets/js/game/`（晴空廣播跑馬燈台詞在 `radio.js`；網址加 `?debug` 可在主控台用 `window.__game` 觸發事件）
-- 地圖：`world.js` 是道路幾何、區域與速限（`roadInfo`／`zoneAt`／`roadNameAt`，違規判定靠它，改動要小心）；街景拆在 `streets.js`（街名與分區）、`signage.js`／`roadsigns.js`（國道與路牌）、`city.js`（騎樓、招牌）、`onsen.js`（湯花溫泉街）、`batches.js`／`kit.js`（合併幾何與分區繪製）
-- 設計：網站與遊戲介面共用「湯街提燈 × 暖光玻璃」設計變數（`assets/css/site.css` 的 `:root`），標題字體 jf 粉圓（Huninn），內文思源黑體
-- 交通學院：`learn/`，內容在 `tools/learn_page.py`，測驗與翻牌互動在 `assets/js/learn.js`
-- 違規資料單一來源：`tools/violations_data.py`
-- 產生所有頁面、sitemap、OG 圖：`python3 tools/build.py`（需 Pillow 產生 og.png）
+[**▶ 線上試玩**](https://fines.sectools.tw/play/) ・ [網站首頁](https://fines.sectools.tw/) ・ [違規圖鑑](https://fines.sectools.tw/violations/) ・ [交通學院](https://fines.sectools.tw/learn/) ・ [交通數據](https://fines.sectools.tw/stats/)
 
-罰鍰依《道路交通管理處罰條例》整理，僅供教育與遊戲參考，實際以全國法規資料庫為準。
+[![Live](https://img.shields.io/badge/live-fines.sectools.tw-F28C28?style=flat-square)](https://fines.sectools.tw/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2B63A6?style=flat-square)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/stwater20/fines?style=flat-square&color=E8962E)](https://github.com/stwater20/fines/stargazers)
+[![Three.js](https://img.shields.io/badge/three.js-r160-3A2A1F?style=flat-square)](https://threejs.org/)
+[![No build step](https://img.shields.io/badge/build-none%20%E2%80%94%20static-6E9A45?style=flat-square)](#本機開發)
+
+<img src="docs/screenshots/home.jpg" alt="罰單物語首頁：黃昏金光的湯街提燈插畫" width="100%">
+
+</div>
+
+## 這是什麼
+
+**罰單物語**有兩個部分：
+
+| | 遊戲 `/play/` | 網站 |
+|---|---|---|
+| 調性 | 搞笑、爽快 | 清楚、正確、好讀 |
+| 內容 | 在「晴空市」開車：闖紅燈、超速、不禮讓行人……警車馬上鳴笛追上來，當場開出一張扭蛋風格的罰單卡 | 22 種常見違規的法條與罰鍰、一張罰單從舉發到申訴的完整流程、歷年交通事故與取締數據圖表 |
+| 目的 | 讓人笑著記住「這樣會被罰」 | 讓人真的看懂台灣交通法規 |
+
+全部是靜態檔案，不需要後端、不需要帳號，打開網址就能玩。
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/game.jpg" alt="遊戲畫面：暖光玻璃 HUD、雷達小地圖、通緝星等與街名"></td>
+<td width="50%"><img src="docs/screenshots/ticket.jpg" alt="罰單卡：違規當下彈出的扭蛋風格罰單"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/stats.jpg" alt="交通數據頁：依用路人與年齡的交通事故死亡圖表"></td>
+<td><img src="docs/screenshots/phone.jpg" alt="手機直式遊玩：通知縮成頂端小膠囊，不擋路"></td>
+</tr>
+</table>
+
+## 遊戲特色
+
+- **一座台灣城市**：紅綠燈、斑馬線、學區、夜市、騎樓商圈、湯花溫泉街，以及繞城的國道1號晴空環線（綠底指示牌、ETC 門架、隔音牆、100/60 速限）。
+- **22 種真實違規即時判定**：闖紅燈、紅燈右轉、超速、逆向、跨越雙黃線、未禮讓行人、手持手機、未繫安全帶、酒駕……規則與網站圖鑑共用同一份資料。
+- **警車追緝**：五顆通緝星、雷達小地圖、街名顯示。乖乖靠邊，或是試試看逃跑的下場。
+- **罰單卡收藏**：每張罰單都是三到五星的收藏卡，集滿解鎖完整圖鑑；另有成就與車庫塗裝。
+- **台灣街頭日常**：機車海、三寶、檢舉魔人、救護車、會放〈少女的祈禱〉的垃圾車、晴空廣播跑馬燈。
+- **日夜切換與手機版**：觸控操作；手機上的通知是頂端小膠囊，不擋畫面。
+
+### 操作方式
+
+| 鍵盤 | 動作 | | 鍵盤 | 動作 |
+|---|---|---|---|---|
+| `W` `A` `S` `D` / 方向鍵 | 油門、煞車、轉向 | | `P` | 拿起 / 放下手機 |
+| `Space` | 手煞車 | | `F` | 互動 |
+| `Q` / `E` | 左 / 右方向燈 | | `R` | 檢舉三寶 |
+| `B` | 繫上安全帶 | | `H` | 喇叭 |
+| `C` | 切換視角 | | `N` | 日夜切換 |
+| `Tab` | 選單（圖鑑、成就、車庫） | | `Enter` | 開始駕駛 |
+
+手機：左手 ◀ ▶ 轉向，右手油門與煞車，拇指上方的小按鈕打方向燈、繫安全帶、按喇叭、檢舉三寶。
+
+## 網站內容
+
+| 頁面 | 內容 |
+|---|---|
+| [違規圖鑑](https://fines.sectools.tw/violations/) | 22 種違規，各自一頁：法條、罰鍰範圍、記點與吊扣、真實情境、常見問題 |
+| [交通學院](https://fines.sectools.tw/learn/) | 一張罰單的旅程、罰鍰 vs 罰金、迷思破解翻牌卡、「罰多少？」快問快答 |
+| [交通數據](https://fines.sectools.tw/stats/) | 歷年交通事故、死亡、行人與酒駕、取締件數的互動圖表與分析，每張圖都附數據表與出處 |
+| [交通專題](https://fines.sectools.tw/guides/) | 民眾檢舉、台灣三寶、機車停等區與兩段式左轉、行人優先 |
+
+SEO：每頁都有 canonical、Open Graph、Twitter Card 與 JSON-LD（`Article`、`FAQPage`、`BreadcrumbList`、`VideoGame`、`Dataset`），另有 `sitemap.xml`、`robots.txt` 與 `site.webmanifest`。
+
+## 本機開發
+
+不需要 npm，也沒有打包步驟。需要 Python 3（產生 OG 圖與 PNG 圖示時要 [Pillow](https://pypi.org/project/pillow/)）。
+
+```bash
+git clone https://github.com/stwater20/fines.git
+cd fines
+python3 tools/build.py          # 產生所有 HTML、sitemap、OG 圖、圖示
+python3 -m http.server 8000     # 打開 http://localhost:8000/
+```
+
+- 網站頁面全部由 `tools/build.py` 產生，**不要直接改產生出來的 HTML**，改 `tools/` 裡的資料或樣板後重跑。
+- 遊戲網址加上 `?debug`（例如 `http://localhost:8000/play/?debug`），可以在主控台用 `window.__game` 觸發事件、檢查狀態。
+- 推到 `main` 後由 GitHub Pages 自動部署到 <https://fines.sectools.tw>。
+
+## 專案結構
+
+```text
+fines/
+├── tools/                      # 靜態網站產生器（Python）
+│   ├── build.py                #   主程式：所有頁面、sitemap、OG 圖、圖示
+│   ├── violations_data.py      #   ★ 違規資料單一來源（法條、罰鍰、情境、FAQ）
+│   ├── stats_data.py           #   交通數據頁的數字、定義與出處
+│   ├── learn_page.py           #   交通學院內容
+│   └── guides_data.py          #   專題內容
+├── assets/
+│   ├── css/site.css            # 網站樣式與設計變數（:root）
+│   ├── css/game.css            # 遊戲 HUD 樣式
+│   ├── js/site.js              # 全站小工具（GitHub 星星數）
+│   ├── js/stats.js             # 交通數據圖表（SVG，無外部函式庫）
+│   ├── js/learn.js             # 交通學院測驗與翻牌
+│   ├── js/violations-data.js   # 由 build.py 產生，遊戲讀這份
+│   └── js/game/                # 遊戲（Three.js ES modules）
+├── play/ violations/ learn/ stats/ guides/   # 產生出來的頁面
+└── docs/screenshots/           # README 截圖
+```
+
+遊戲模組：
+
+| 檔案 | 負責 |
+|---|---|
+| `main.js` | 主迴圈、鏡頭、日夜、警察追緝、通緝星等 |
+| `world.js` | 道路幾何、區域、速限；`roadInfo` / `zoneAt` / `roadNameAt`（違規判定靠它，改動要小心） |
+| `rules.js` | 違規判定，每條規則對應 `violations-data.js` 的一個 slug |
+| `traffic.js` | NPC 車流、機車海、國道車流、三寶、行人 |
+| `chaos.js` | 檢舉魔人、救護車等街頭事件 |
+| `streets.js` | 街名與分區（純資料） |
+| `city.js` / `onsen.js` | 騎樓店屋、招牌、湯花溫泉街 |
+| `signage.js` / `roadsigns.js` | 國道設施與台灣路牌 |
+| `batches.js` / `kit.js` | 合併幾何、貼圖圖集（效能） |
+| `ui.js` | HUD、罰單卡、圖鑑、開始畫面、觸控按鈕 |
+| `vehicles.js` / `toon.js` | 車輛模型與卡通材質 |
+| `progress.js` / `radio.js` / `audio.js` | 成就與塗裝、廣播跑馬燈、合成音效 |
+
+設計系統「湯街提燈 × 暖光玻璃」：暖紙色底、提燈橘點綴、Apple 風格的暖光玻璃按鈕；標題 jf 粉圓（Huninn），內文思源黑體（Noto Sans TC）。所有變數在 `assets/css/site.css` 的 `:root`，網站與遊戲共用。
+
+## 資料來源與正確性
+
+- 罰鍰、記點、吊扣依《[道路交通管理處罰條例](https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=K0040012)》整理。法規可能修正，實際金額以全國法規資料庫最新條文與各地裁罰基準為準。
+- 交通數據頁的數字來自交通部、內政部警政署公開的統計資料，每張圖下方都標了出處連結與資料定義（例如 30 日死亡與 24 小時死亡是不同的數字）。政府開放資料依[政府資料開放授權條款](https://data.gov.tw/license)使用。
+- 遊戲裡的城市、街道、店名全部是虛構的。
+
+發現法條或數字有誤？歡迎[開 issue](https://github.com/stwater20/fines/issues) 或直接送 PR 修改 `tools/violations_data.py` / `tools/stats_data.py`。
+
+> 本專案為交通安全教育與娛樂用途，**不構成法律意見**。請遵守交通規則——在遊戲裡被開罰單很好笑，在現實裡不是。
+
+## 致謝
+
+- [three.js](https://threejs.org/)（MIT）
+- [jf 粉圓 Huninn](https://fonts.google.com/specimen/Huninn) 與 [Noto Sans TC](https://fonts.google.com/noto/specimen/Noto+Sans+TC)（SIL Open Font License）
+- [Shields.io](https://shields.io/) 徽章
+
+## 維護與授權
+
+由 **[SecTools.tw](https://sectools.tw/)**（第一個繁體中文開源資安推廣網站）維護，Coded by [Sean S. Chen](https://sectools.tw/about/sean)。
+
+程式碼以 [MIT License](LICENSE) 釋出。覺得好玩或有幫助的話，[到 GitHub 按個星星 ⭐](https://github.com/stwater20/fines) 吧！

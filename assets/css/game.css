@@ -802,6 +802,10 @@ body.fast #ui::before {
 #ui .start-keys em { font-style: normal; margin-left: 3px; color: var(--ink); }
 #ui .start-touch { max-width: 30em; margin: 22px auto 14px; padding: 12px 18px; border-radius: 20px; font: 500 15px/1.75 var(--sans); color: var(--ink); background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-hi), var(--glass-shadow); }
 #ui .start-nav { display: flex; justify-content: center; gap: 10px; margin-top: 6px; }
+#ui .start-nav { flex-wrap: wrap; }
+#ui .start-nav .gh svg { width: 14px; height: 14px; margin-right: 6px; color: #E8962E; flex: none; }
+#ui .start-credit { margin: 10px 0 0; font-size: 12px; letter-spacing: .06em; color: rgba(74, 50, 34, .72); }
+#ui .start-credit a { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(74, 50, 34, .35); }
 
 /* ================================================================ touch controls：控制中心風格的圓形玻璃按鈕 */
 #ui .touch {
