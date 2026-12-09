@@ -1376,3 +1376,86 @@ body.is-touch #ui .phone-overlay.on { transform: translateY(-60%); }
   #ui .stg { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { #ui .stc { transition: none; } #ui .stc:hover { transform: none; } }
+
+/* ---------------------------------------------------------------- 儀表上的煞車／倒車指示 */
+#ui .drive-ind {
+  position: absolute; left: 50%; top: -6px; z-index: 2; transform: translate(-50%, 4px) scale(.9); opacity: 0;
+  padding: 3px 10px; border-radius: 999px; white-space: nowrap; pointer-events: none;
+  font: 700 12px/1.25 var(--sans); letter-spacing: .08em;
+  transition: opacity .16s ease-out, transform .2s var(--spring);
+}
+#ui .drive-ind.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+#ui .drive-ind.brake { color: #fff; background: #D9432B; box-shadow: 0 0 0 2px rgba(255,255,255,.75), 0 0 16px rgba(217,67,43,.65); }
+#ui .drive-ind.rev { color: #2A1D14; background: #fff; box-shadow: 0 0 0 2px rgba(42,29,20,.18), 0 0 14px rgba(255,255,255,.8); }
+#ui .cluster:has(.drive-ind.brake) .gauge .val { stroke: #E0533A; }
+
+/* ---------------------------------------------------------------- 觸控按鈕：液態玻璃（透明、強模糊、亮邊與高光） */
+#ui .touch {
+  --tb-bg: linear-gradient(160deg, rgba(255,255,255,.46), rgba(255,255,255,.14) 52%, rgba(255,255,255,.26));
+  --tb-edge: rgba(255,255,255,.66);
+  --tb-fg: #2A1D14;
+  --tb-sh: inset 0 1.5px 0 rgba(255,255,255,.95), inset 0 -1.5px 0 rgba(255,255,255,.32), inset 0 -14px 22px rgba(255,255,255,.14), 0 10px 26px rgba(40,22,10,.24), 0 2px 6px rgba(40,22,10,.14);
+}
+#ui.night .touch {
+  --tb-bg: linear-gradient(160deg, rgba(255,255,255,.24), rgba(255,255,255,.06) 52%, rgba(255,255,255,.12));
+  --tb-edge: rgba(255,255,255,.34);
+  --tb-fg: #FFF8EE;
+  --tb-sh: inset 0 1.5px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(255,255,255,.14), 0 10px 26px rgba(0,0,0,.4);
+}
+#ui .tb:not(.act) {
+  -webkit-backdrop-filter: blur(14px) saturate(190%) brightness(1.06); backdrop-filter: blur(14px) saturate(190%) brightness(1.06);
+}
+#ui .tb:not(.act)::before { left: 12%; right: 12%; top: 3px; height: 46%; background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,0)); opacity: .5; }
+#ui .tb:not(.act)::after {   /* 底部的折射亮光 */
+  content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(80% 45% at 50% 104%, rgba(255,255,255,.42), transparent 70%), radial-gradient(60% 40% at 22% 8%, rgba(255,255,255,.3), transparent 70%);
+}
+#ui.night .tb:not(.act)::after { opacity: .35; }
+#ui .tb:not(.act) .ico { filter: drop-shadow(0 1px 0 rgba(255,255,255,.55)); }
+#ui.night .tb:not(.act) .ico { filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+#ui .tb:not(.act) span { text-shadow: 0 1px 0 rgba(255,255,255,.55); }
+#ui.night .tb:not(.act) span { text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+#ui .tb:not(.act).on {
+  transform: scale(.93); color: #2A1D14;
+  background: linear-gradient(160deg, rgba(255,222,170,.86), rgba(242,140,40,.62));
+  border-color: rgba(255,240,214,.95);
+  box-shadow: inset 0 1.5px 0 rgba(255,255,255,.9), inset 0 -8px 16px rgba(190,80,10,.25), 0 0 0 3px rgba(255,181,71,.32), 0 0 26px rgba(255,158,64,.55);
+}
+#ui .tb.brake.on, #ui .tb.hb.on { color: #fff; background: linear-gradient(160deg, rgba(255,160,140,.9), rgba(217,67,43,.75)); border-color: rgba(255,220,210,.95); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.7), 0 0 0 3px rgba(217,67,43,.3), 0 0 26px rgba(217,67,43,.55); }
+#ui .tb.brake.on span, #ui .tb.hb.on span { text-shadow: none; }
+#ui .tb.big { width: 80px; height: 80px; }
+#ui .tb.big .ico { width: 34px; height: 34px; }
+#ui .tb.hb { width: 58px; height: 58px; }
+#ui .tb.gas { width: 80px; height: 116px; border-radius: 40px; }
+#ui .tb.brake .ico, #ui .tb.gas .ico { width: 30px; height: 30px; }
+#ui .tb:not(.act) span { font-size: 13px; }
+
+body.is-touch #ui .hud-bl { bottom: calc(12px + var(--sab) + 80px + 10px + 54px + 12px); }
+body.is-touch #ui .hud-br { bottom: calc(12px + var(--sab) + 116px + 10px + 54px + 12px); }
+/* 直式手機：方向鍵、煞車、油門放大；手煞車疊在煞車上方，375px 寬也放得下 */
+@media (max-width: 600px) {
+  body.is-touch #ui .tb.big { width: 76px; height: 76px; }
+  body.is-touch #ui .tb.big .ico { width: 32px; height: 32px; }
+  body.is-touch #ui .tb.gas { width: 76px; height: 110px; border-radius: 38px; }
+  body.is-touch #ui .tb.hb { width: 50px; height: 50px; }
+  body.is-touch #ui .t-steer { gap: 10px; }
+  body.is-touch #ui .t-pedals { display: grid; grid-template-columns: 76px 76px; column-gap: 10px; row-gap: 8px; align-items: end; }
+  body.is-touch #ui .t-pedals .tb.hb { grid-column: 1; grid-row: 1; justify-self: center; }
+  body.is-touch #ui .t-pedals .tb.brake { grid-column: 1; grid-row: 2; }
+  body.is-touch #ui .t-pedals .tb.gas { grid-column: 2; grid-row: 1 / span 2; }
+  body.is-touch #ui .hud-bl { bottom: calc(10px + var(--sab) + 76px + 8px + 52px + 10px); }
+  body.is-touch #ui .hud-br { bottom: calc(10px + var(--sab) + 134px + 8px + 52px + 10px); }
+}
+/* 橫向手機 */
+@media (max-height: 520px) and (orientation: landscape) {
+  body.is-touch #ui .tb.big { width: 70px; height: 70px; }
+  body.is-touch #ui .tb.big .ico { width: 30px; height: 30px; }
+  body.is-touch #ui .tb.gas { width: 70px; height: 96px; border-radius: 35px; }
+  body.is-touch #ui .tb.hb { width: 52px; height: 52px; }
+  body.is-touch #ui .hud-bl { bottom: calc(10px + var(--sab) + 70px + 8px + 52px + 8px); }
+  body.is-touch #ui .hud-br { bottom: calc(10px + var(--sab) + 96px + 8px + 52px + 8px); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  #ui .tb:not(.act) { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255,250,242,.94); }
+  #ui.night .tb:not(.act) { background: rgba(52,34,22,.94); }
+}

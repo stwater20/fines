@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildWorld, roadInfo, zoneAt } from './world.js';
 import * as worldMod from './world.js'; // optional exports: roadNameAt, DISTRICTS
-import { makeCar, makeSkin, setIndicators } from './vehicles.js';
+import { makeCar, makeSkin, setIndicators, TAIL } from './vehicles.js';
 import { Traffic } from './traffic.js';
 import { Rules } from './rules.js';
 import { Chaos } from './chaos.js';
@@ -93,6 +93,10 @@ const player = {
   belt: false, phone: false, sigL: false, sigR: false, drunk: 0, duiReported: false, handbrake: false,
 };
 let car = null;
+// 玩家車的煞車燈與倒車燈：煞車時尾燈大亮，倒車時亮白燈
+const TAIL_ON = new THREE.Color(4.2, 0.32, 0.28);
+const PLAYER_TAIL = TAIL.clone();
+const REV_LAMP = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 2.8) });
 const headlight = new THREE.SpotLight(0xfff0d0, 0, 80, 0.6, 0.55, 1.2);
 headlight.position.set(0, 1.2, 2.2);
 headlight.target.position.set(0, 0, 22);
@@ -101,6 +105,13 @@ function setSkin(id, color) {
   if (!skin || !isUnlocked(save(), skin)) id = 'sakura';
   if (car) { car.remove(headlight, headlight.target); scene.remove(car); }
   car = makeSkin(id, color);
+  car.rotation.order = 'YXZ'; // yaw, then pitch (brake dive) and roll in the car's own frame
+  const tails = [];
+  car.traverse(o => { if (o.isMesh && o.material === TAIL) { o.material = PLAYER_TAIL; tails.push(o); } });
+  car.userData.revLamps = tails.slice(0, 2).map(t => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.13, 0.05), REV_LAMP);
+    m.position.copy(t.position); m.position.x *= 0.5; m.visible = false; t.parent.add(m); return m;
+  });
   car.add(headlight, headlight.target);
   scene.add(car);
   player.r = car.userData.radius || 2.0;
@@ -155,7 +166,7 @@ function onViolation(slug, data = {}) {
   const dup = state.pending.find(p => p.v.slug === slug);
   if (dup) { for (const t of tags) if (!dup.tags.includes(t)) dup.tags.push(t); return; }
   state.pending.push({ v, charge: chargeFor(v, data), place: zoneAt(player.x, player.z).name, time: nowStr(), tags });
-  if (police.state === 'idle') state.dispatchAt = world.time + 1.2;
+  if (police.state === 'idle') state.dispatchAt = world.time + 3.5;
 }
 
 const rules = new Rules(world, traffic, onViolation, (ev) => {
@@ -206,8 +217,13 @@ function updatePlayer(dt) {
   p.steer += (steerT - p.steer) * Math.min(1, dt * 7);
   const spd = Math.abs(p.vf);
   const heavy = save().skin === 'garbage' ? 0.7 : save().skin === 'pickup' ? 0.85 : 1;
-  if (up) p.vf += (p.vf < -0.5 ? 26 : 15 * heavy * Math.max(0.12, 1 - p.vf / (54 * heavy))) * dt;
-  if (down) p.vf -= (p.vf > 0.5 ? 28 : 8) * dt;
+  if (up) p.vf += (p.vf < -0.5 ? 26 : 11 * heavy * Math.max(0.12, 1 - p.vf / (54 * heavy))) * dt;
+  // 煞車：先停住，按住約 0.4 秒後才開始倒車，「煞車」和「倒車」分得清楚
+  if (down) {
+    if (p.vf > 0.5) p.vf -= 28 * dt;
+    else if (p.vf < -0.3 || (p.revHold = (p.revHold || 0) + dt) > 0.4) p.vf -= 8 * dt;
+    else p.vf -= Math.sign(p.vf) * Math.min(Math.abs(p.vf), 28 * dt);
+  } else p.revHold = 0;
   p.vf = Math.max(-9, p.vf);
   p.vf -= p.vf * 0.16 * dt;
   if (!up && !down) p.vf -= Math.sign(p.vf) * Math.min(Math.abs(p.vf), 2.2 * dt);
@@ -245,11 +261,23 @@ function updatePlayer(dt) {
   car.position.set(p.x, 0, p.z);
   car.rotation.y = p.h;
   car.rotation.z = -p.steer * Math.min(1, spd / 30) * 0.05;
+  // 煞車燈、倒車燈、車頭下沉，加上 HUD 與倒車提示音，讓煞車和倒車一眼就看得出來
+  const braking = !frozen && ((down && p.vf > 0.3) || (up && p.vf < -0.3) || (p.handbrake && spd > 0.5));
+  const reversing = p.vf < -0.3;
+  PLAYER_TAIL.color.copy(braking ? TAIL_ON : TAIL.color);
+  for (const m of car.userData.revLamps || []) m.visible = reversing;
+  const dive = braking ? 0.05 * Math.min(1, spd / 6) : up && p.vf > 0 && p.vf < 18 ? -0.018 : 0;
+  p.pitch = (p.pitch || 0) + (dive - (p.pitch || 0)) * Math.min(1, dt * 7);
+  car.rotation.x = p.pitch;
+  ui.setDrive?.(braking, reversing, spd < 0.5);
+  p.revBeep = reversing ? (p.revBeep ?? 0) - dt : 0;
+  if (reversing && p.revBeep <= 0) { sound.beep(); p.revBeep = 0.8; }
   for (const w of car.userData.wheels) w.rotation.x += p.vf * dt / 0.44;
   car.userData.wheels[0].rotation.y = car.userData.wheels[1].rotation.y = p.steer * 0.4;
 }
 
 /* ---------------- police AI ---------------- */
+const PULL_T = 12; // 被攔停後有 12 秒可以靠邊停車
 function spawnPolice() {
   const p = player, fx = Math.sin(p.h), fz = Math.cos(p.h);
   let pos = null;
@@ -276,8 +304,9 @@ function updatePolice(dt) {
   let target = { x: p.x, z: p.z }, want = 0, prompting = false;
   if (P.state === 'chase') {
     target = { x: p.x - Math.sin(p.h) * 7, z: p.z - Math.cos(p.h) * 7 };
-    want = dist > 40 ? 52 : Math.max(6, p.speed + dist * 0.5);
-    if (dist < 15) { P.state = 'pull'; P.timer = 8; state.pullStart = world.time; sound.alert(); }
+    // 警車比玩家慢一點：遠處最多 30 m/s（108 km/h），靠近時只比玩家快一些
+    want = dist > 40 ? 30 : Math.min(30, Math.max(5, p.speed * 0.9 + dist * 0.25));
+    if (dist < 13) { P.state = 'pull'; P.timer = PULL_T; state.pullStart = world.time; sound.alert(); }
     P.far = dist > 320 ? P.far + dt : 0;
     if (P.far > 12) { mailedTickets(); return false; }
   } else if (P.state === 'pull') {
@@ -286,7 +315,7 @@ function updatePolice(dt) {
     want = Math.max(0, Math.min(p.speed + (dist - 9) * 0.8, 50));
     P.timer -= dt;
     P.still = p.kmh < 3 ? P.still + dt : 0;
-    ui.prompt('🚨 警察：前方車輛請靠邊停車！', `放開油門並停車（${Math.max(0, P.timer).toFixed(1)} 秒）`, Math.max(0, P.timer) / 8);
+    ui.prompt('🚨 警察：前方車輛請靠邊停車！', `放開油門並停車（${Math.max(0, P.timer).toFixed(1)} 秒）`, Math.max(0, P.timer) / PULL_T);
     if (P.still > 0.8) {
       if (world.time - state.pullStart < 3.2) stats().quickStop++;
       P.state = 'ticket'; ui.hidePrompt(); issueTickets(false);
@@ -302,15 +331,15 @@ function updatePolice(dt) {
     target = { x: P.x + Math.sin(P.h) * 50, z: P.z + Math.cos(P.h) * 50 };
     want = 25;
     P.timer -= dt;
-    if (P.timer < 0 || dist > 140) { P.state = 'idle'; P.active = false; P.mesh.visible = false; if (state.pending.length) state.dispatchAt = world.time + 1.5; }
+    if (P.timer < 0 || dist > 140) { P.state = 'idle'; P.active = false; P.mesh.visible = false; if (state.pending.length) state.dispatchAt = world.time + 4; }
   }
   const tx = target.x - P.x, tz = target.z - P.z;
   const desired = Math.atan2(tx, tz);
   let dh = Math.atan2(Math.sin(desired - P.h), Math.cos(desired - P.h));
   if (Math.hypot(tx, tz) < 2) dh = Math.atan2(Math.sin(p.h - P.h), Math.cos(p.h - P.h));
-  P.h += Math.max(-2.2 * dt, Math.min(2.2 * dt, dh * 3 * dt));
-  if (Math.abs(dh) > 1.2) want = Math.min(want, 14);
-  P.v += Math.sign(want - P.v) * Math.min(Math.abs(want - P.v), (want > P.v ? 20 : 30) * dt);
+  P.h += Math.max(-1.8 * dt, Math.min(1.8 * dt, dh * 2.6 * dt));
+  if (Math.abs(dh) > 1.2) want = Math.min(want, 12);
+  P.v += Math.sign(want - P.v) * Math.min(Math.abs(want - P.v), (want > P.v ? 11 : 26) * dt);
   P.x += Math.sin(P.h) * P.v * dt; P.z += Math.cos(P.h) * P.v * dt;
   collide(P, world.colliders.boxes, world.colliders.circles);
   P.stuck += dt;
@@ -324,7 +353,7 @@ function updatePolice(dt) {
   for (const w of P.mesh.userData.wheels) w.rotation.x += P.v * dt / 0.44;
   const b = P.mesh.userData.beacon, f = (world.time * 6 | 0) % 2;
   b.red.visible = !!f; b.blue.visible = !f;
-  sound.siren(P.state !== 'leave', dist);
+  sound.siren(P.state === 'chase' || P.state === 'pull', dist); // 停車開單時只閃燈不鳴笛
   return prompting;
 }
 

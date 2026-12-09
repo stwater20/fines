@@ -1,4 +1,6 @@
 // Tiny synthesized sound engine (no audio files needed)
+// 整體音量偏小、所有聲音經過一顆限幅器，警笛用柔和的正弦波慢慢起伏，不刺耳
+const MASTER = 0.34;
 export class Sound {
   constructor() { this.ctx = null; this.muted = false; this.sirenOn = false; Sound.current = this; } // ui.js 用 Sound.current 依罰單動畫的節點播放音效
 
@@ -7,19 +9,23 @@ export class Sound {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const ctx = this.ctx = new AC();
-    this.master = ctx.createGain(); this.master.gain.value = 0.5; this.master.connect(ctx.destination);
+    this.master = ctx.createGain(); this.master.gain.value = MASTER;
+    const lim = ctx.createDynamicsCompressor(); // 疊在一起的音效不會突然爆音
+    lim.threshold.value = -16; lim.knee.value = 12; lim.ratio.value = 8; lim.attack.value = 0.004; lim.release.value = 0.2;
+    this.master.connect(lim).connect(ctx.destination);
     // engine
     this.eng = ctx.createOscillator(); this.eng.type = 'sawtooth';
     this.engF = ctx.createBiquadFilter(); this.engF.type = 'lowpass'; this.engF.frequency.value = 500;
     this.engG = ctx.createGain(); this.engG.gain.value = 0.0;
     this.eng.connect(this.engF).connect(this.engG).connect(this.master); this.eng.start();
-    // siren
-    this.sir = ctx.createOscillator(); this.sir.type = 'triangle';
+    // siren: sine wail through a lowpass, slow rise and fall
+    this.sir = ctx.createOscillator(); this.sir.type = 'sine';
+    this.sirF = ctx.createBiquadFilter(); this.sirF.type = 'lowpass'; this.sirF.frequency.value = 1300;
     this.sirG = ctx.createGain(); this.sirG.gain.value = 0;
-    this.sir.connect(this.sirG).connect(this.master); this.sir.start();
+    this.sir.connect(this.sirF).connect(this.sirG).connect(this.master); this.sir.start();
   }
 
-  setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 0.5; }
+  setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : MASTER; }
 
   engine(speed, throttle) {
     if (!this.ctx) return;
@@ -28,38 +34,40 @@ export class Sound {
     const gear = speed % 14 / 14;
     this.eng.frequency.setTargetAtTime(55 + gear * 60 + speed * 1.6, t, 0.08);
     this.engF.frequency.setTargetAtTime(300 + speed * 18 + (throttle ? 300 : 0), t, 0.1);
-    this.engG.gain.setTargetAtTime(0.04 + (throttle ? 0.04 : 0) + Math.min(speed, 40) * 0.0012, t, 0.1);
+    this.engG.gain.setTargetAtTime(0.025 + (throttle ? 0.025 : 0) + Math.min(speed, 40) * 0.0008, t, 0.1);
   }
 
   siren(on, distance = 50) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    const vol = on ? Math.max(0.02, Math.min(0.18, 9 / Math.max(distance, 1))) : 0;
-    this.sirG.gain.setTargetAtTime(vol, t, 0.2);
-    if (on) this.sir.frequency.setTargetAtTime((t * 1.6) % 2 < 1 ? 960 : 720, t, 0.02);
+    const vol = on ? Math.max(0.012, Math.min(0.055, 3.5 / Math.max(distance, 1))) : 0;
+    this.sirG.gain.setTargetAtTime(vol, t, 0.35);
+    if (on) this.sir.frequency.setTargetAtTime(690 + 150 * Math.sin(t * Math.PI * 0.55), t, 0.08); // 約 3.6 秒一個起伏
   }
 
   ambulance(on, distance = 50) {
     if (!this.ctx) return;
     if (!this.amb) {
-      this.amb = this.ctx.createOscillator(); this.amb.type = 'square';
-      this.ambF = this.ctx.createBiquadFilter(); this.ambF.type = 'lowpass'; this.ambF.frequency.value = 1800;
+      this.amb = this.ctx.createOscillator(); this.amb.type = 'triangle';
+      this.ambF = this.ctx.createBiquadFilter(); this.ambF.type = 'lowpass'; this.ambF.frequency.value = 1200;
       this.ambG = this.ctx.createGain(); this.ambG.gain.value = 0;
       this.amb.connect(this.ambF).connect(this.ambG).connect(this.master); this.amb.start();
     }
     const t = this.ctx.currentTime;
-    this.ambG.gain.setTargetAtTime(on ? Math.max(0.015, Math.min(0.09, 7 / Math.max(distance, 1))) : 0, t, 0.2);
+    this.ambG.gain.setTargetAtTime(on ? Math.max(0.01, Math.min(0.045, 4 / Math.max(distance, 1))) : 0, t, 0.3);
     if (on) this.amb.frequency.setTargetAtTime((t * 1.1) % 2 < 1 ? 650 : 900, t, 0.05);
   }
 
-  horn() { this.blip([392, 494], 0.22, 'square', 0.07); }
-  shutter() { this.blip([2400, 1800], 0.04, 'square', 0.08); }
-  fanfare() { this.blip([659, 784, 1047, 1319, 1568], 0.12, 'triangle', 0.14); }
+  horn() { this.blip([392, 494], 0.22, 'triangle', 0.1); }
+  shutter() { this.blip([2400, 1800], 0.04, 'triangle', 0.06); }
+  fanfare() { this.blip([659, 784, 1047, 1319, 1568], 0.12, 'triangle', 0.1); }
+  /** soft reverse-gear beep */
+  beep() { this.blip([1046], 0.09, 'sine', 0.045); }
 
   /** 給愛麗絲 (Beethoven, public domain) — Taiwanese garbage trucks play it */
   elise(on, distance = 50) {
     if (!this.ctx) return;
-    const vol = on ? Math.max(0, Math.min(0.12, 10 / Math.max(distance, 1) - 0.06)) : 0;
+    const vol = on ? Math.max(0, Math.min(0.07, 6 / Math.max(distance, 1) - 0.04)) : 0;
     this.eliseVol = vol;
     if (vol <= 0.001 || this.muted) return;
     const ctx = this.ctx;
@@ -83,7 +91,7 @@ export class Sound {
     }
   }
 
-  blip(freqs, dur = 0.12, type = 'square', vol = 0.12, delay = 0) {
+  blip(freqs, dur = 0.12, type = 'triangle', vol = 0.12, delay = 0) {
     if (!this.ctx || this.muted) return;
     const ctx = this.ctx; let t = ctx.currentTime + delay;
     for (const f of freqs) {
@@ -94,7 +102,7 @@ export class Sound {
       t += dur * 0.8;
     }
   }
-  alert() { this.blip([880, 660], 0.14, 'square', 0.08); }
+  alert() { this.blip([880, 660], 0.14, 'triangle', 0.08); }
   // main.js 在開卡前會對每張罰單各呼叫一次 reveal()；罰單音效改由 ui.showTickets() 依動畫節點逐張播放
   // （ticketIntro → ticketLand → ticketCash → ticketStamp），這裡保留介面但不發聲，避免多張罰單的音效同時疊在一起。
   reveal() {}
@@ -103,10 +111,10 @@ export class Sound {
   /** 開場：被攔停＝警笛短鳴一聲；逕行舉發＝測速相機連拍兩下 */
   ticketIntro(mailed) {
     if (!this.ctx || this.muted) return;
-    if (mailed) { this.blip([2400, 1800], 0.04, 'square', 0.07); this.blip([2400, 1800], 0.04, 'square', 0.05, 0.16); return; }
+    if (mailed) { this.blip([2400, 1800], 0.04, 'triangle', 0.07); this.blip([2400, 1800], 0.04, 'triangle', 0.05, 0.16); return; }
     const ctx = this.ctx, t = ctx.currentTime;
     const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-    o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 2000;
+    o.type = 'triangle'; f.type = 'lowpass'; f.frequency.value = 1400;
     o.frequency.setValueAtTime(540, t);
     o.frequency.exponentialRampToValueAtTime(1320, t + 0.2);
     o.frequency.exponentialRampToValueAtTime(720, t + 0.42);
@@ -147,12 +155,12 @@ export class Sound {
     f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8; g.gain.value = vol;
     s.buffer = b; s.connect(f).connect(g).connect(this.master); s.start();
   }
-  tick() { this.blip([1200], 0.05, 'square', 0.05); }
+  tick() { this.blip([1200], 0.05, 'triangle', 0.05); }
   crash() {
     if (!this.ctx || this.muted) return;
     const ctx = this.ctx, n = ctx.sampleRate * 0.3, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
-    const s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = 0.3;
+    const s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = 0.2;
     s.buffer = b; s.connect(g).connect(this.master); s.start();
   }
 }

@@ -2,6 +2,8 @@
 import { roadInfo, zoneAt, laneDir, lightFor, ONE_WAY_X, HALF } from './world.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// 超速容許值：超過速限未滿 10 km/h 實務上多以勸導處理，遊戲也只在超過 10 km/h 後才開罰
+const TOL = 10;
 
 export class Rules {
   constructor(world, traffic, report, onEvent = () => {}) {
@@ -98,19 +100,19 @@ export class Rules {
       wrongWay = (vx * info.dir[0] + vz * info.dir[1]) < -2;
     }
     if (info.type !== 'road' || info.c !== 0) this.yaw = info.type === 'intersection' ? this.yaw : [];
-    if (info.type !== 'intersection' && this.timer('wrong', wrongWay, dt) > 1.6) { this.report('wrong-way'); this.timers.wrong = 0; }
+    if (info.type !== 'intersection' && this.timer('wrong', wrongWay, dt) > 2.5) { this.report('wrong-way'); this.timers.wrong = 0; }
 
     /* --- sidewalk --- */
-    if (this.timer('side', (info.type === 'sidewalk' || info.type === 'block') && kmh > 3, dt) > 1) this.report('sidewalk-driving');
+    if (this.timer('side', (info.type === 'sidewalk' || info.type === 'block') && kmh > 3, dt) > 1.5) this.report('sidewalk-driving');
 
     /* --- speed --- */
     if (zone.highway) {
-      if (this.timer('hs', kmh > zone.limit + 3, dt) > 1) this.report('highway-speed', { excess: kmh - zone.limit });
+      if (this.timer('hs', kmh > zone.limit + TOL, dt) > 1.5) this.report('highway-speed', { excess: kmh - zone.limit });
       if (this.timer('hl', kmh < zone.min && kmh > 5, dt) > 5) { this.report('highway-speed', { low: true }); this.timers.hl = 0; }
       if (this.timer('sh', info.type === 'ring' && info.shoulder && kmh > 5, dt) > 1.5) this.report('highway-shoulder');
     } else {
       this.timers.hs = this.timers.hl = this.timers.sh = 0;
-      if (this.timer('sp', kmh > zone.limit + 3, dt) > 1) {
+      if (this.timer('sp', kmh > zone.limit + TOL, dt) > 1.5) {
         const excess = kmh - zone.limit;
         if (excess >= 40) this.report('severe-speeding', { excess, cool: 12 });
         else this.report('speeding', { excess, cool: 12 });
@@ -118,8 +120,8 @@ export class Rules {
     }
 
     /* --- in-car behaviour --- */
-    if (this.timer('belt', !p.belt && kmh > 10, dt) > 3) this.report('seatbelt', { cool: 25 });
-    if (this.timer('phone', p.phone && kmh > 3, dt) > 2) this.report('phone-while-driving', { cool: 15 });
+    if (this.timer('belt', !p.belt && kmh > 10, dt) > 6) this.report('seatbelt', { cool: 25 });
+    if (this.timer('phone', p.phone && kmh > 3, dt) > 3) this.report('phone-while-driving', { cool: 15 });
     if (p.drunk > 0 && kmh > 5 && !p.duiReported) { p.duiReported = true; this.report('drunk-driving', { cool: 1 }); }
 
     /* --- dangerous driving: handbrake drift / zig-zag --- */
@@ -154,7 +156,7 @@ export class Rules {
         if (p.x >= x0 - 0.6 && p.x <= x1 + 0.6 && p.z >= z0 - 0.6 && p.z <= z1 + 0.6 && lightFor(b.ix, b.axis, this.world.time) !== 'g') { inBox = true; break; }
       }
     }
-    if (this.timer('sbox', inBox, dt) > 1.5) { this.report('scooter-box', { cool: 15 }); this.timers.sbox = -20; }
+    if (this.timer('sbox', inBox, dt) > 2.5) { this.report('scooter-box', { cool: 15 }); this.timers.sbox = -20; }
 
     /* --- red curb parking --- */
     let onRed = false;

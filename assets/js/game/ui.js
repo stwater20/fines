@@ -219,6 +219,7 @@ export class UI {
                 <g class="ticks">${Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * 1.5 * Math.PI; return `<circle cx="${(60 + Math.cos(a) * 40).toFixed(1)}" cy="${(60 + Math.sin(a) * 40).toFixed(1)}" r="${i % 2 ? 1 : 1.6}"/>`; }).join('')}</g>
               </svg>
               <div class="spd"><b id="spd">0</b><small>km/h</small></div>
+              <span class="drive-ind" id="drive-ind" aria-hidden="true"></span>
             </div>
             <div class="signs">
               <div class="limit" id="limit" title="最高速限"><span id="limit-v">50</span></div>
@@ -272,6 +273,7 @@ export class UI {
     this.el = {
       quest: $('#quest', root), qChip: $('#q-chip', root), codexC: $('#q-codex-c', root), cleanC: $('#q-clean-c', root),
       codex: $('#q-codex', root), codexBar: $('#q-codex-bar', root), clean: $('#q-clean', root), best: $('#q-best', root),
+      drive: $('#drive-ind', root), brakeLab: $('.tb.brake span', root),
       money: $('#money', root), total: $('#m-total', root), count: $('#m-count', root), wanted: $('#wanted', root),
       spd: $('#spd', root), arc: $('#spd-arc', root), glo: $('#spd-glo', root), cluster: $('#cluster', root),
       limit: $('#limit', root), limitV: $('#limit-v', root), minsp: $('#minsp', root), minspV: $('#minsp-v', root),
@@ -341,6 +343,18 @@ export class UI {
     this._clean = t;
     this.el.clean.textContent = t;
     this.el.cleanC.textContent = t;
+  }
+
+  /** 煞車／倒車狀態：儀表上方亮「煞車」或「R 倒車」，觸控的煞車鍵停住時改叫「倒車」 */
+  setDrive(brake, rev, stopped) {
+    const k = rev ? 'rev' : brake ? 'brake' : '';
+    if (k !== this._drv) {
+      this._drv = k;
+      this.el.drive.textContent = rev ? 'R 倒車' : brake ? '煞車' : '';
+      this.el.drive.className = 'drive-ind' + (k ? ' on ' + k : '');
+    }
+    const lab = rev || stopped ? '倒車' : '煞車';
+    if (lab !== this._brLab && this.el.brakeLab) { this._brLab = lab; this.el.brakeLab.textContent = lab; }
   }
 
   setSpeed(kmh, zone) {

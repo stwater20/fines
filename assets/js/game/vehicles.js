@@ -7,7 +7,7 @@ wheelGeo.rotateZ(Math.PI / 2);
 const capGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.4, 10).rotateZ(Math.PI / 2);
 const glass = () => toon(0x3d5a8c);
 const HEAD = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.1, 1.7) });
-const TAIL = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 0.15, 0.2) });
+export const TAIL = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 0.15, 0.2) });
 const IND_OFF = new THREE.MeshBasicMaterial({ color: 0x8a6a2a });
 const IND_ON = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.8, 0.2) });
 
