@@ -8,8 +8,9 @@ export const SIGN_FONT = FONT;
 export const TW = {
   fwy: '#00703a',      // freeway guide green
   fwyDeep: '#00552c',
-  city: '#1d4f9c',     // city guide / street-name blue
-  plate: '#1f55a8',
+  city: '#00703a',     // 地名方向指示標誌「指22」: 綠底白字白色圖案白色邊線 (§96)
+  plate: '#00703a',    // 路名標誌「指25」: 綠底白字白色邊線 (§99)
+  reg: '#1d5fb8',      // 遵行標誌: 藍底白色圖案 (§57)
   prov: '#003876',     // provincial highway shield blue
   red: '#d7263d',
   white: '#ffffff',

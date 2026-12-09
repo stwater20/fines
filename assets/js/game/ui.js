@@ -3,6 +3,7 @@
 import { VIOLATIONS } from '../violations-data.js';
 import * as W from './world.js'; // 命名空間匯入：world.js 少了某個匯出也不會讓整個遊戲載入失敗
 import { ACHIEVEMENTS, SKINS, defaultStats, isUnlocked } from './progress.js';
+import { Sound } from './audio.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const fmt = (n) => n.toLocaleString('zh-TW');
@@ -27,6 +28,44 @@ export function loadSave() {
 export function storeSave(s) { try { localStorage.setItem(STORE, JSON.stringify(s)); } catch { /* ignore */ } }
 
 const RARITY_NAME = { 3: '普通', 4: '稀有', 5: '傳說' };
+const REDUCED_MQ = matchMedia('(prefers-reduced-motion: reduce)');
+// 罰單音效：main.js 建立的 Sound 會登記在 Sound.current；沒有音效或靜音時安靜略過
+const sfx = (name, ...args) => { try { Sound.current?.[name]?.(...args); } catch { /* 音效失敗不影響畫面 */ } };
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+/* 罰單揭曉的粒子：4★ 紫色、5★ 金色紙片從卡片後方噴出（front＝飛在卡片前面的那一半）；5★ 另有閃光 */
+const CONFETTI = {
+  4: ['#9B6BD6', '#B996EA', '#D9C6F5', '#FFB547', '#FFF3DC'],
+  5: ['#E8962E', '#F6C45A', '#FFD98A', '#FFF3DC', '#D9432B', '#F28C28'],
+};
+function confettiHTML(r, front) {
+  const pal = CONFETTI[r];
+  if (!pal) return '';
+  const R = Math.min(innerWidth, innerHeight);
+  const n = (r === 5 ? 26 : 16) / 2;
+  let h = '';
+  for (let k = 0; k < n; k++) {
+    const a = rnd(-172, -8) * Math.PI / 180; // 往上與兩側噴，再受重力落下
+    const d = R * rnd(0.3, 0.62);
+    const w = rnd(6, 11);
+    h += `<i class="cf" style="--x:${(Math.cos(a) * d * 1.3).toFixed(0)}px;--y:${(Math.sin(a) * d).toFixed(0)}px;--f:${(R * rnd(0.3, 0.55)).toFixed(0)}px;--rz:${rnd(-640, 640).toFixed(0)}deg;--rx:${rnd(360, 1080).toFixed(0)}deg;--dl:${rnd(0, 0.12).toFixed(2)}s;--du:${rnd(1.15, 1.7).toFixed(2)}s;width:${w.toFixed(1)}px;height:${(w * rnd(1.2, 1.9)).toFixed(1)}px;background:${pal[k % pal.length]}${k % 4 === 3 ? ';border-radius:50%' : ''}"></i>`;
+  }
+  if (r === 5 && front) {
+    for (let k = 0; k < 9; k++) {
+      h += `<i class="spk" style="--x:${(rnd(-0.55, 0.55) * Math.min(innerWidth, 560)).toFixed(0)}px;--y:${(rnd(-0.5, 0.5) * Math.min(innerHeight, 660)).toFixed(0)}px;--s:${rnd(10, 22).toFixed(0)}px;--dl:${rnd(0.15, 2.2).toFixed(2)}s"></i>`;
+    }
+  }
+  return h;
+}
+/* 「罰」章蓋下時噴出的墨點 */
+function inkHTML() {
+  let h = '<b></b>';
+  for (let k = 0; k < 9; k++) { // 大多噴出後就淡掉，只留兩三點淡淡的印泥
+    const a = (k / 9) * Math.PI * 2 + rnd(-0.3, 0.3), d = rnd(38, 52);
+    h += `<i style="--x:${(Math.cos(a) * d).toFixed(1)}px;--y:${(Math.sin(a) * d).toFixed(1)}px;--s:${rnd(2.5, 6).toFixed(1)}px;--dl:${rnd(0, 0.05).toFixed(2)}s;--o:${k % 3 ? 0 : 0.32}"></i>`;
+  }
+  return h;
+}
 
 /* ---------------------------------------------------------------- icons (inline SVG, 24×24, stroke = currentColor) */
 const svg = (body) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
@@ -49,6 +88,8 @@ const ICON = {
   ext: svg('<path d="M14 4.6h5.4V10M19.4 4.6l-8 8M18 14v4.1a1.3 1.3 0 0 1-1.3 1.3H5.9a1.3 1.3 0 0 1-1.3-1.3V7.3A1.3 1.3 0 0 1 5.9 6H10"/>'),
   pin: svg('<path d="M12 21s-6.4-5.6-6.4-11a6.4 6.4 0 0 1 12.8 0C18.4 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.3"/>'),
 };
+// 現實提醒：暖色三角警示（燈籠橘底、墨色驚嘆號）
+const CAUTION = '<svg viewBox="0 0 24 24"><path d="M10.4 3.9a1.85 1.85 0 0 1 3.2 0l8 13.9a1.85 1.85 0 0 1-1.6 2.8H4a1.85 1.85 0 0 1-1.6-2.8z" fill="#FFB547" stroke="#D9681A" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 8.9v5.2" stroke="#3A2A1F" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17.1" r="1.35" fill="#3A2A1F"/></svg>';
 const STAR = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.9l-5.8 3.2 1.4-6.4-4.9-4.4 6.5-.7z"/></svg>';
 
 // 觸控裝置上把「按 R」改寫成對應按鈕名稱
@@ -555,7 +596,9 @@ export class UI {
   }
 
   /* ------------------------------------------------------------ ticket gacha */
-  /** tickets: [{v, charge, place, time, tags}] ; mailed: bool */
+  /** tickets: [{v, charge, place, time, tags}] ; mailed: bool
+   *  揭曉流程（第一張）：紅藍警示燈掃過畫面邊緣 → 罰單落桌＋震動 → 罰鍰跳動 → 「罰」章蓋下＋墨點 → 現實提醒 → 按鈕。
+   *  同一次攔停的後續罰單省略警示燈、節奏更快；點畫面或按任意鍵直接跳到定格。 */
   showTickets(tickets, mailed = false) {
     return new Promise((resolve) => {
       const m = this.el.ticket;
@@ -563,9 +606,32 @@ export class UI {
       const results = [];
       this.root.classList.add('modal-open');
       const prevFocus = document.activeElement;
+      let cur = null; // 目前這張卡的狀態：{ settled, at, settle(), go() }
+
+      // 揭曉中：點任何地方（含按鈕）只會跳到定格，不會誤按「收下」
+      const onClick = (e) => {
+        if (!cur || cur.settled) return;
+        e.preventDefault(); e.stopPropagation();
+        cur.settle(true);
+      };
+      const onKey = (e) => {
+        if (!cur || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (/^(Shift|Control|Alt|Meta|OS|Tab|CapsLock|Fn)/.test(e.code)) return;
+        if (!cur.settled) { e.preventDefault(); cur.settle(true); return; }
+        const enter = e.code === 'Enter' || e.code === 'NumpadEnter';
+        if (enter && e.target?.closest?.('a')) return; // 焦點在「查看法條」連結上：讓 Enter 正常開啟
+        if ((enter || e.code === 'Space') && performance.now() - cur.at > 250) { e.preventDefault(); cur.go(); }
+      };
+      m.addEventListener('click', onClick, true);
+      window.addEventListener('keydown', onKey);
+
       const next = () => {
+        cur?.dispose();
+        cur = null;
         if (i >= tickets.length) {
-          m.classList.remove('show'); m.innerHTML = '';
+          m.removeEventListener('click', onClick, true);
+          window.removeEventListener('keydown', onKey);
+          m.className = 'modal ticket-modal'; m.innerHTML = ''; m.removeAttribute('style');
           if (!this.isMenuOpen()) this.root.classList.remove('modal-open');
           restoreFocus(prevFocus);
           resolve(results); return;
@@ -579,41 +645,108 @@ export class UI {
         storeSave(this.save);
         this.refreshTotals();
         results.push(tk);
+
+        const calm = REDUCED_MQ.matches;
+        const first = i === 0;
+        // 時間軸（秒）：land＝罰單落桌、count＝罰鍰跳動、stamp＝印章落下、remind＝現實提醒、act＝按鈕、settle＝定格
+        const T = first
+          ? { land: 0.62, count: 0.66, dur: 0.6, stamp: 1.32, remind: 1.42, act: 1.52, settle: 1.9 }
+          : { land: 0.36, count: 0.4, dur: 0.46, stamp: 0.94, remind: 1.02, act: 1.08, settle: 1.4 };
         const no = 'TW-' + Math.floor(100000 + Math.random() * 899999);
         const multi = tickets.length > 1;
+        const last = i === tickets.length - 1;
         const pips = multi && tickets.length <= 12 ? `<span class="pips">${tickets.map((_, k) => `<i class="${k < i ? 'done' : k === i ? 'cur' : ''}"></i>`).join('')}</span>` : '';
+        const range = `${fmt(v.fine[0])}${v.fine[0] === v.fine[1] ? '' : '–' + fmt(v.fine[1])}`;
+        const edge = calm ? '' : mailed ? (first ? '<i class="cam"></i>' : '') : first ? '<i class="pol pol-l"></i><i class="pol pol-r"></i><i class="pol-sw s1"></i><i class="pol-sw s2"></i>' : '';
+        m.className = `modal ticket-modal show r${v.rarity}${first ? ' first' : ' again'}${mailed ? ' mailed' : ''}${calm ? ' calm settled' : ''}`;
+        m.style.cssText = `--tl:${T.land}s;--ts:${T.stamp}s;--tr:${T.remind}s;--ta:${T.act}s`;
         m.innerHTML = `
-          <div class="reveal r${v.rarity}" aria-hidden="true"><div class="rays"></div><div class="beam"></div><div class="beam b2"></div><div class="burst"></div></div>
-          <div class="tk" role="dialog" aria-modal="true" aria-label="罰單 ${v.name}">
-            ${multi || mailed ? `<p class="tk-count">${mailed ? '<span class="tk-mail">📮 逕行舉發</span>' : ''}${multi ? `<span>第 <b>${i + 1}</b> 張・共 ${tickets.length} 張</span>${pips}` : ''}</p>` : ''}
-            <article class="tcard r${v.rarity}">
-              <div class="tc-top"><span>${mailed ? '逕行舉發 · 罰單已寄送到府' : '交通違規舉發通知單'}</span><span>${no}</span></div>
-              ${isNew ? '<div class="tc-new">NEW!</div>' : ''}
-              <div class="tc-rar"><span class="tc-stars">${'★'.repeat(v.rarity)}</span><small>${RARITY_NAME[v.rarity]}</small></div>
-              <h2>${v.name}</h2>
-              <p class="tc-art">道路交通管理處罰條例 ${v.article}</p>
-              <div class="tc-fine"><small>本次罰鍰</small><b>NT$ ${fmt(tk.charge)}</b><small>法定範圍 ${fmt(v.fine[0])}${v.fine[0] === v.fine[1] ? '' : '–' + fmt(v.fine[1])} 元</small></div>
-              ${v.extra ? `<p class="tc-extra">附加：${v.extra}</p>` : ''}
-              <p class="tc-sum">${v.summary}</p>
-              ${tk.tags && tk.tags.length ? `<div class="tc-tags">${tk.tags.map(x => `<span>${x}</span>`).join('')}</div>` : ''}
-              <div class="tc-meta"><span>地點：${tk.place}</span><span>${tk.time}</span></div>
-              <div class="stamp" aria-hidden="true">${mailed ? '寄' : '罰'}</div>
-            </article>
-            <div class="tk-act">
-              <a class="gbtn" href="../violations/${v.slug}/" target="_blank" rel="noopener">查看法條與情境${ICON.ext}</a>
-              <button type="button" class="gbtn primary btn-go">${i < tickets.length - 1 ? `下一張（${i + 1}/${tickets.length}）` : '收下罰單'}</button>
+          <div class="tk-stage">
+            <div class="tk-fx" aria-hidden="true">${edge}</div>
+            <div class="tk" role="dialog" aria-modal="true" aria-label="罰單：${v.name}">
+              ${multi || mailed ? `<p class="tk-count">${mailed ? '<span class="tk-mail">📮 逕行舉發</span>' : ''}${multi ? `<span>第 <b>${i + 1}</b> 張・共 ${tickets.length} 張</span>${pips}` : ''}</p>` : ''}
+              <div class="tc-wrap">
+                <div class="tc-fx back" aria-hidden="true"><i class="halo"></i><i class="rays"></i><i class="flash"></i>${calm ? '' : confettiHTML(v.rarity, 0)}</div>
+                <i class="shock" aria-hidden="true"></i>
+                <article class="tcard r${v.rarity}">
+                  <i class="tc-band" aria-hidden="true"></i>
+                  <div class="tc-body">
+                    <header class="tc-top"><span>${mailed ? '逕行舉發 · 罰單已寄送到府' : '交通違規舉發通知單'}</span><span class="tc-no">${no}</span></header>
+                    <div class="tc-head">
+                      <div class="tc-rar"><span class="tc-stars" role="img" aria-label="${v.rarity} 星">${Array.from({ length: v.rarity }, (_, k) => `<i style="--k:${k}">★</i>`).join('')}</span><small>${RARITY_NAME[v.rarity]}</small>${isNew ? '<span class="tc-new">NEW!</span>' : ''}</div>
+                      <h2>${v.name}</h2>
+                      <p class="tc-art">道路交通管理處罰條例 ${v.article}</p>
+                      <div class="stamp-wrap" aria-hidden="true"><div class="stamp">${mailed ? '寄' : '罰'}</div><div class="ink">${calm ? '' : inkHTML()}</div></div>
+                    </div>
+                    <div class="tc-fine"><small>本次罰鍰</small><b class="tc-amt"><span class="cur">NT$</span><span class="num">${calm ? fmt(tk.charge) : '0'}</span></b><small>法定範圍 ${range} 元</small></div>
+                    <div class="tc-info">
+                      ${v.extra ? `<p class="tc-extra">附加：${v.extra}</p>` : ''}
+                      <p class="tc-sum">${v.summary}</p>
+                    </div>
+                    <footer class="tc-meta">${(tk.tags || []).map(x => `<span class="tc-tag">${x}</span>`).join('')}<span class="tc-where">地點：${tk.place}</span><span class="tc-when">${tk.time}</span></footer>
+                  </div>
+                  ${v.remind ? `<aside class="tc-remind" aria-label="現實提醒"><span class="rm-ico" aria-hidden="true">${CAUTION}</span><div class="rm-txt"><b>現實提醒</b><p>${v.remind}</p></div></aside>` : ''}
+                  <div class="tc-holo" aria-hidden="true"><i></i></div>
+                </article>
+                <div class="tc-fx front" aria-hidden="true">${calm ? '' : confettiHTML(v.rarity, 1)}</div>
+              </div>
+              <div class="tk-act">
+                <a class="gbtn" href="../violations/${v.slug}/" target="_blank" rel="noopener">查看法條與情境${ICON.ext}</a>
+                <button type="button" class="gbtn primary btn-go">${last ? '收下罰單' : `下一張（${i + 1}/${tickets.length}）`}</button>
+              </div>
             </div>
           </div>`;
         m.classList.add('show');
+
         const btn = m.querySelector('.btn-go');
-        let done = false;
-        // 同一張罰單只前進一次（按鈕取得焦點時 Enter 會同時觸發 click 與 keydown）
-        const go = () => { if (done) return; done = true; clearTimeout(ft); window.removeEventListener('keydown', key); i++; next(); };
-        const key = (e) => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); go(); } };
-        btn.addEventListener('click', go);
-        setTimeout(() => { if (!done) window.addEventListener('keydown', key); }, 700);
-        // 按鈕浮現後把焦點移進對話框（鍵盤使用者可直接看到焦點環）
-        const ft = setTimeout(() => { if (!done && btn.isConnected) btn.focus({ preventScroll: true }); }, 1050);
+        const fine = m.querySelector('.tc-fine');
+        const num = m.querySelector('.tc-amt .num');
+        const timers = [];
+        const at = (sec, fn) => timers.push(setTimeout(fn, sec * 1000));
+        let raf = 0, stamped = false, done = false;
+        const card = {
+          settled: false, at: 0,
+          settle(skipped) {
+            if (card.settled) return;
+            card.settled = true; card.at = performance.now();
+            timers.forEach(clearTimeout); timers.length = 0;
+            cancelAnimationFrame(raf);
+            num.textContent = fmt(tk.charge);
+            if (skipped) {
+              // 把所有「一次性」的進場動畫直接快轉到最後一格；循環動畫（光束旋轉、閃卡流光）保留
+              for (const a of m.getAnimations?.({ subtree: true }) || []) {
+                try { if (a.effect?.getComputedTiming().iterations !== Infinity) a.finish(); } catch { /* ignore */ }
+              }
+              if (!stamped) { stamped = true; sfx('ticketStamp'); }
+            }
+            m.classList.add('settled');
+            if (btn.isConnected) btn.focus({ preventScroll: true });
+          },
+          go() { if (done) return; done = true; i++; next(); },
+          dispose() { timers.forEach(clearTimeout); cancelAnimationFrame(raf); },
+        };
+        cur = card;
+        btn.addEventListener('click', () => { if (card.settled) card.go(); });
+
+        if (calm) { // 減少動態：不跳數字、不震動、不掃燈，整張淡入
+          sfx('ticketStamp');
+          card.settle(false);
+          return;
+        }
+        if (first) sfx('ticketIntro', mailed);
+        at(T.land, () => sfx('ticketLand', v.rarity));
+        at(T.count, () => {
+          const t0 = performance.now(), to = tk.charge, dur = T.dur * 1000;
+          const step = (now) => {
+            const p = Math.min(1, (now - t0) / dur);
+            num.textContent = fmt(p < 1 ? Math.round(to * (1 - (1 - p) ** 3)) : to);
+            if (p < 1) raf = requestAnimationFrame(step);
+            else { fine.classList.add('counted'); sfx('ticketCash'); }
+          };
+          raf = requestAnimationFrame(step);
+        });
+        at(T.stamp, () => { stamped = true; sfx('ticketStamp'); });
+        at(T.settle, () => card.settle(false));
       };
       next();
     });

@@ -1,7 +1,7 @@
 // NPC traffic (cars, scooter swarms, garbage truck, 三寶) and pedestrians
 import * as THREE from 'three';
 import { makeCar, makePed, makeScooter, makeGarbage, makeLabel, setIndicators } from './vehicles.js';
-import { LINES, HALF, CITY, RING_IN, ONE_WAY_X, G, getIx, lightFor } from './world.js';
+import { LINES, HALF, CITY, RING_IN, ONE_WAY_X, G, getIx, lightFor, STOP, BOX1 } from './world.js';
 
 /* 國道車流：單向環線（南側往東、東側往北、北側往西、西側往南），兩個車道、圓角轉彎 */
 const RING_LANES = [RING_IN + 2.25, RING_IN + 6.75];
@@ -126,7 +126,7 @@ export class Traffic {
       const sNext = lane.dir > 0 ? Math.ceil((car.s + 0.01) / G) * G : Math.floor((car.s - 0.01) / G) * G;
       if (Math.abs(sNext) <= 140 && !(car.runRed || (sb && sb.type === 'redrun'))) {
         const ix = lane.axis === 'v' ? getIx(lane.c, sNext) : getIx(sNext, lane.c);
-        const stopAt = sNext - lane.dir * (HALF + (scooter ? 5.8 : car.kind === 'garbage' ? 11.5 : 10.4));
+        const stopAt = sNext - lane.dir * (scooter ? STOP + 1.3 : BOX1 + (car.kind === 'garbage' ? 3.0 : 2.6)); // scooters in the 停等區, cars behind it
         const dist = (stopAt - car.s) * lane.dir;
         if (ix && ix.type === 'signal' && dist > -0.5 && dist < 30) {
           const L = lightFor(ix, lane.axis, t);

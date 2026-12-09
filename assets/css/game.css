@@ -505,45 +505,61 @@ body.fast #ui::before {
 #ui .modal { position: absolute; inset: 0; z-index: 10; display: none; pointer-events: auto; }
 #ui .modal.show { display: flex; }
 
-/* ---------------------------------------------------------------- ticket gacha */
+/* ---------------------------------------------------------------- ticket gacha
+   時間軸由 ui.showTickets() 以 CSS 變數提供：--tl 罰單落桌、--ts 印章落下、--tr 現實提醒、--ta 按鈕。
+   每個元素的「靜態樣式＝定格畫面」，進場動畫一律用 both 補齊起點；跳過時 JS 直接把動畫快轉到終點。
+   效能：只動 transform／opacity；粒子 ≤ 26 片＋9 顆閃光＋9 顆墨點。 */
 #ui .ticket-modal {
-  z-index: 11; overflow: hidden auto; padding: 16px;
-  background: radial-gradient(ellipse 70% 60% at 50% 45%, rgba(255,214,160,.30), rgba(94,59,34,.62) 100%);
+  --rc: var(--r3); --rc-hi: #9CCBF2; --rc-lo: #2C6EA8; --rc-ink: #255F94;
+  --tl: .6s; --ts: 1.3s; --tr: 1.4s; --ta: 1.5s;
+  z-index: 11; overflow: hidden;
+  background: radial-gradient(ellipse 70% 60% at 50% 45%, rgba(255,214,160,.26), rgba(78,46,24,.68) 100%);
   -webkit-backdrop-filter: blur(9px) saturate(140%); backdrop-filter: blur(9px) saturate(140%);
 }
-#ui .reveal { position: fixed; inset: 0; overflow: hidden; pointer-events: none; --rc: var(--r3); }
-#ui .reveal.r4 { --rc: var(--r4); } #ui .reveal.r5 { --rc: var(--r5); }
-#ui .reveal .rays {
-  position: absolute; left: 50%; top: 50%; width: 180vmax; height: 180vmax; margin: -90vmax 0 0 -90vmax;
-  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rc) 34%, transparent) 0deg 5deg, transparent 5deg 15deg);
-  -webkit-mask: radial-gradient(circle, #000 0, rgba(0,0,0,.6) 18%, transparent 46%); mask: radial-gradient(circle, #000 0, rgba(0,0,0,.6) 18%, transparent 46%);
-  opacity: 0; animation: raysIn .7s .35s ease-out forwards, spin 30s linear infinite;
-}
-#ui .reveal.r5 .rays { background: repeating-conic-gradient(from 0deg, rgba(255,200,110,.5) 0deg 5deg, transparent 5deg 15deg); }
-@keyframes raysIn { to { opacity: 1; } }
-@keyframes spin { to { transform: rotate(360deg); } }
-#ui .reveal .beam {
-  position: absolute; left: 50%; top: -20%; width: 10px; height: 140%; border-radius: 10px;
-  background: linear-gradient(transparent, #fff 40%, var(--rc) 60%, transparent);
-  box-shadow: 0 0 60px 22px color-mix(in srgb, var(--rc) 80%, transparent);
-  transform: translateX(-50%) rotate(25deg); opacity: 0; animation: beam .8s ease-out forwards;
-}
-#ui .reveal .beam.b2 { animation-name: beam2; animation-delay: .1s; }
-@keyframes beam { from { transform: translate(-220%, -30%) rotate(25deg); opacity: 0; } 40% { opacity: 1; } to { transform: translate(-50%, 0) rotate(25deg); opacity: 0; } }
-@keyframes beam2 { from { transform: translate(120%, -30%) rotate(-25deg); opacity: 0; } 40% { opacity: 1; } to { transform: translate(-50%, 0) rotate(-25deg); opacity: 0; } }
-#ui .reveal .burst {
-  position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
-  background: #fff; box-shadow: 0 0 120px 80px var(--rc), 0 0 40px 30px #fff;
-  transform: scale(0); animation: burst 1.2s .45s ease-out forwards;
-}
-@keyframes burst { 30% { transform: scale(3); opacity: 1; } to { transform: scale(5); opacity: 0; } }
+#ui .ticket-modal.r4 { --rc: var(--r4); --rc-hi: #CDB4F2; --rc-lo: #7347B5; --rc-ink: #6A3FAE; }
+#ui .ticket-modal.r5 { --rc: var(--r5); --rc-hi: #FFD98A; --rc-lo: #B86A12; --rc-ink: #8F4E08; }
+#ui .ticket-modal.show { animation: tkBg .2s ease-out both; }
+@keyframes tkBg { from { opacity: 0; } }
 
-#ui .tk { position: relative; z-index: 1; margin: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 100%; }
+/* 舞台：落桌與蓋章時整個畫面（卡片＋光效）輕震，背景模糊層不動 */
+#ui .tk-stage {
+  position: absolute; inset: 0; display: flex; overflow: hidden;
+  padding: max(14px, var(--sat)) max(14px, var(--sar)) max(14px, var(--sab)) max(14px, var(--sal));
+  animation: tkShake .38s var(--tl) linear, tkShake2 .26s var(--ts) linear;
+}
+@keyframes tkShake {
+  0%, 100% { transform: none; }
+  12% { transform: translate3d(-7px, 6px, 0) rotate(-.35deg); }
+  28% { transform: translate3d(6px, -4px, 0) rotate(.3deg); }
+  44% { transform: translate3d(-4px, 3px, 0) rotate(-.15deg); }
+  62% { transform: translate3d(3px, -1px, 0); }
+  80% { transform: translate3d(-1px, 1px, 0); }
+}
+@keyframes tkShake2 { 0%, 100% { transform: none; } 20% { transform: translate3d(2px, 3px, 0); } 45% { transform: translate3d(-2px, -2px, 0); } 70% { transform: translate3d(1px, 1px, 0); } }
+
+/* 畫面邊緣的警示燈：左紅右藍交替雙閃＋兩道掃過的光帶（只在第一張） */
+#ui .tk-fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+#ui .pol { position: absolute; inset: 0; opacity: 0; will-change: opacity; }
+#ui .pol-l { background: radial-gradient(60% 110% at 0% 50%, rgba(255,52,40,.85), rgba(255,52,40,.34) 40%, transparent 72%), linear-gradient(90deg, rgba(255,52,40,.22), transparent 45%); animation: tkPolA 1.4s linear both; }
+#ui .pol-r { background: radial-gradient(60% 110% at 100% 50%, rgba(40,112,255,.85), rgba(40,112,255,.34) 40%, transparent 72%), linear-gradient(270deg, rgba(40,112,255,.22), transparent 45%); animation: tkPolB 1.4s linear both; }
+/* 台灣警車的紅藍「雙閃」：紅閃兩下 → 藍閃兩下，重複兩輪後淡出 */
+@keyframes tkPolA { 0% { opacity: 0; } 2%, 8% { opacity: 1; } 10%, 12% { opacity: .15; } 14%, 20% { opacity: 1; } 23%, 48% { opacity: 0; } 50%, 55% { opacity: .9; } 57%, 59% { opacity: .12; } 61%, 66% { opacity: .8; } 70%, 100% { opacity: 0; } }
+@keyframes tkPolB { 0%, 24% { opacity: 0; } 26%, 32% { opacity: 1; } 34%, 36% { opacity: .15; } 38%, 44% { opacity: 1; } 47%, 72% { opacity: 0; } 74%, 79% { opacity: .75; } 81%, 83% { opacity: .1; } 85%, 89% { opacity: .6; } 96%, 100% { opacity: 0; } }
+#ui .pol-sw { position: absolute; top: -10%; bottom: -10%; left: 0; width: 48vw; opacity: 0; will-change: transform, opacity; }
+#ui .pol-sw.s1 { background: linear-gradient(90deg, transparent, rgba(255,72,56,.30) 40%, rgba(255,150,120,.42) 52%, transparent); animation: tkSwR .78s .04s cubic-bezier(.45,0,.3,1) both; }
+#ui .pol-sw.s2 { background: linear-gradient(90deg, transparent, rgba(120,170,255,.42) 48%, rgba(56,124,255,.30) 60%, transparent); animation: tkSwL .78s .36s cubic-bezier(.45,0,.3,1) both; }
+@keyframes tkSwR { 0% { opacity: 0; transform: translate3d(-55vw,0,0) skewX(-16deg); } 15%, 80% { opacity: 1; } 100% { opacity: 0; transform: translate3d(110vw,0,0) skewX(-16deg); } }
+@keyframes tkSwL { 0% { opacity: 0; transform: translate3d(110vw,0,0) skewX(16deg); } 15%, 80% { opacity: 1; } 100% { opacity: 0; transform: translate3d(-55vw,0,0) skewX(16deg); } }
+/* 逕行舉發：測速相機連拍兩下 */
+#ui .cam { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse 90% 80% at 50% 42%, #FFFDF6, rgba(255,248,232,.75) 60%, rgba(255,236,206,.45)); animation: tkCam .8s ease-out both; }
+@keyframes tkCam { 0% { opacity: 0; } 5% { opacity: .92; } 20% { opacity: 0; } 30% { opacity: .6; } 44%, 100% { opacity: 0; } }
+
+#ui .tk { position: relative; z-index: 1; margin: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(460px, 100%); max-height: 100%; }
 #ui .tk-count {
   display: inline-flex; align-items: center; gap: 12px; min-height: 36px; padding: 4px 16px; border-radius: 999px;
   font: 500 14px/1.4 var(--sans); color: var(--ink); background: var(--glass-strong);
   border: 1px solid var(--glass-edge); box-shadow: var(--glass-hi), var(--glass-shadow);
-  animation: pillIn .4s .2s var(--spring) both;
+  animation: pillIn .4s calc(var(--tl) - .16s) var(--spring) both;
 }
 #ui .tk-count b { font: 400 18px var(--head); font-synthesis: none; color: var(--ink); }
 #ui .tk-mail { font-weight: 700; color: #8A2412; }
@@ -552,49 +568,181 @@ body.fast #ui::before {
 #ui .pips i.done { background: var(--lantern); }
 #ui .pips i.cur { background: var(--lantern-hi); box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--lantern); }
 
-/* 罰單本體：保持「印刷紙本」質感 */
+/* 卡片周圍的光效（以卡片中心為原點）：光暈、旋轉光束、落桌衝擊波、閃光、紙花 */
+#ui .tc-wrap { position: relative; isolation: isolate; width: 100%; min-height: 0; display: flex; justify-content: center; }
+#ui .tc-fx { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: -1; pointer-events: none; }
+#ui .tc-fx.front { z-index: 5; }
+#ui .tc-fx .halo {
+  position: absolute; left: -62vmin; top: -62vmin; width: 124vmin; height: 124vmin; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--rc) 50%, transparent), color-mix(in srgb, var(--rc) 16%, transparent) 38%, transparent 64%);
+  animation: tkFade .6s var(--tl) ease-out both;
+}
+#ui .r5 .tc-fx .halo { background: radial-gradient(circle, rgba(255,196,96,.62), rgba(232,150,46,.22) 40%, transparent 66%); }
+#ui .ticket-modal.settled.r5 .tc-fx .halo { animation: tkBreathe 2.6s ease-in-out infinite alternate; }
+@keyframes tkFade { from { opacity: 0; } }
+@keyframes tkBreathe { from { opacity: .72; } to { opacity: 1; } }
+#ui .tc-fx .rays {
+  position: absolute; left: -75vmax; top: -75vmax; width: 150vmax; height: 150vmax;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rc) 32%, transparent) 0deg 5deg, transparent 5deg 15deg);
+  -webkit-mask: radial-gradient(circle, #000 0, rgba(0,0,0,.55) 20%, transparent 48%); mask: radial-gradient(circle, #000 0, rgba(0,0,0,.55) 20%, transparent 48%);
+  animation: tkRaysIn .8s var(--tl) ease-out both, tkSpin 36s linear infinite;
+}
+#ui .r3 .tc-fx .rays { opacity: .55; }
+#ui .r5 .tc-fx .rays { background: repeating-conic-gradient(from 0deg, rgba(255,204,110,.5) 0deg 5deg, transparent 5deg 13deg); }
+@keyframes tkRaysIn { from { opacity: 0; transform: scale(.6); } }
+@keyframes tkSpin { to { rotate: 360deg; } }
+#ui .tc-wrap > .shock {
+  position: absolute; inset: 0; z-index: -1; border-radius: 22px; opacity: 0; pointer-events: none;
+  border: 3px solid var(--rc-hi); box-shadow: 0 0 26px var(--rc), inset 0 0 18px color-mix(in srgb, var(--rc) 60%, transparent);
+  animation: tkShock .5s var(--tl) cubic-bezier(.15,.7,.3,1);
+}
+@keyframes tkShock { 0% { opacity: 0; transform: scale(.96); } 6% { opacity: 1; } 100% { opacity: 0; transform: scale(1.28); } }
+#ui .tc-fx .flash {
+  position: absolute; left: -45vmin; top: -45vmin; width: 90vmin; height: 90vmin; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, #fff 0, color-mix(in srgb, var(--rc-hi) 80%, transparent) 22%, color-mix(in srgb, var(--rc) 30%, transparent) 46%, transparent 68%);
+  animation: tkFlash .7s var(--tl) ease-out both;
+}
+@keyframes tkFlash { 0% { opacity: 0; transform: scale(.4); } 18% { opacity: .95; } 100% { opacity: 0; transform: scale(1.5); } }
+/* 紙花：先往上、往兩側噴，再翻轉著落下 */
+#ui .tc-fx .cf {
+  position: absolute; left: 0; top: 0; border-radius: 2px; opacity: 0;
+  box-shadow: inset 0 0 0 .5px rgba(94,59,34,.15);
+  animation: tkPaper var(--du) calc(var(--tl) + var(--dl)) linear;
+}
+@keyframes tkPaper {
+  0% { opacity: 1; transform: translate3d(0,0,0) rotateZ(0) rotateX(0) scale(.3); animation-timing-function: cubic-bezier(.12,.75,.3,1); }
+  34% { opacity: 1; transform: translate3d(var(--x), var(--y), 0) rotateZ(calc(var(--rz) * .35)) rotateX(calc(var(--rx) * .35)) scale(1); animation-timing-function: cubic-bezier(.4,0,.8,.6); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(calc(var(--x) * 1.22), calc(var(--y) + var(--f)), 0) rotateZ(var(--rz)) rotateX(var(--rx)) scale(.9); }
+}
+/* 5★ 閃光：四芒星一閃一閃（循環，數量少） */
+#ui .tc-fx .spk {
+  position: absolute; left: calc(var(--x) - var(--s) / 2); top: calc(var(--y) - var(--s) / 2); width: var(--s); height: var(--s); opacity: 0;
+  background: radial-gradient(circle, #fff 0 18%, #FFE2A0 30%, rgba(255,196,96,0) 70%);
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  animation: tkTwinkle 2.4s calc(var(--tl) + var(--dl)) ease-in-out infinite both;
+}
+@keyframes tkTwinkle { 0%, 100% { opacity: 0; transform: scale(.2) rotate(0deg); } 18% { opacity: 1; transform: scale(1.15) rotate(45deg); } 36% { opacity: 0; transform: scale(.3) rotate(90deg); } }
+
+/* 罰單本體：印刷紙本質感，稀有度決定外框光色 */
 #ui .tcard {
-  --rc: var(--r3);
-  position: relative; width: min(440px, 92vw); max-height: calc(100vh - 160px); max-height: calc(100dvh - 160px); overflow: auto;
-  padding: 20px 24px 18px; border-radius: 20px; color: var(--ink); text-align: left;
+  position: relative; display: flex; flex-direction: column; overflow: hidden;
+  width: 100%; max-height: calc(100vh - 156px); max-height: calc(100dvh - 156px);
+  border-radius: 22px; color: var(--ink); text-align: left;
   background:
     repeating-linear-gradient(0deg, rgba(138,90,53,.025) 0 1px, transparent 1px 4px),
     linear-gradient(180deg, #FFFDF7, #FBF0DC);
-  box-shadow: 0 0 0 2px var(--rc), 0 0 0 7px color-mix(in srgb, var(--rc) 24%, transparent), 0 0 70px color-mix(in srgb, var(--rc) 60%, transparent), 0 30px 60px rgba(60,30,10,.45);
-  animation: cardIn .7s .5s cubic-bezier(.2, 1.3, .4, 1) both;
-  overscroll-behavior: contain; scrollbar-width: thin;
+  box-shadow: 0 0 0 2px var(--rc), 0 0 0 7px color-mix(in srgb, var(--rc) 24%, transparent), 0 0 64px color-mix(in srgb, var(--rc) 58%, transparent), 0 30px 60px rgba(60,30,10,.45);
+  transform-origin: 50% 85%;
+  animation: tkDrop .52s calc(var(--tl) - .36s) both, tkPress .24s var(--ts) ease-out;
 }
-#ui .tcard.r4 { --rc: var(--r4); } #ui .tcard.r5 { --rc: var(--r5); }
-@keyframes cardIn { from { opacity: 0; transform: perspective(800px) rotateY(90deg) scale(.7); } }
-#ui .tc-top { display: flex; justify-content: space-between; gap: 10px; padding-bottom: 9px; border-bottom: 1.5px dashed rgba(138,90,53,.32); font: 500 12px/1.4 var(--sans); letter-spacing: .08em; color: var(--ink-2); }
+#ui .tcard.r5 { box-shadow: 0 0 0 2px #F2B24A, 0 0 0 5px #FFF1CC, 0 0 0 7.5px var(--r5), 0 0 80px rgba(255,170,60,.72), 0 30px 60px rgba(60,30,10,.45); }
+@keyframes tkDrop {
+  0% { opacity: 0; transform: perspective(1000px) translate3d(0, -62vh, 0) rotateX(32deg) rotateZ(-7deg) scale(1.1); animation-timing-function: cubic-bezier(.5,0,.9,.55); }
+  22% { opacity: 1; }
+  70% { opacity: 1; transform: perspective(1000px) translate3d(0, 10px, 0) rotateX(-5deg) rotateZ(.8deg) scaleY(.965) scaleX(1.01); animation-timing-function: cubic-bezier(.2,.7,.4,1); }
+  86% { transform: perspective(1000px) translate3d(0, -4px, 0) rotateX(1deg) scale(1.004); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes tkPress { 30% { transform: scale(.985); } }
+#ui .tc-band { flex: none; height: 6px; background: linear-gradient(90deg, var(--rc-lo), var(--rc), var(--rc-hi), var(--rc), var(--rc-lo)); }
+#ui .tcard.r5 .tc-band { height: 7px; background: linear-gradient(90deg, #B86A12, #F2B24A 20%, #FFF1CC 38%, #E8962E 55%, #FFD98A 75%, #B86A12); }
+#ui .tc-body { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 12px 22px 12px; }
+#ui .tc-top { display: flex; justify-content: space-between; gap: 10px; padding-bottom: 8px; border-bottom: 1.5px dashed rgba(138,90,53,.3); font: 500 12px/1.4 var(--sans); letter-spacing: .08em; color: var(--ink-2); }
+#ui .tc-no { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#ui .tc-head { position: relative; padding: 10px 88px 0 0; }
+#ui .tc-rar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 28px; }
+#ui .tc-stars { display: inline-flex; gap: 1px; font-size: 24px; line-height: 1; color: var(--rc); }
+#ui .tc-stars i { display: inline-block; font-style: normal; text-shadow: 0 0 10px color-mix(in srgb, var(--rc) 55%, transparent), 0 1px 0 rgba(255,255,255,.8); animation: tkStar .38s calc(var(--tl) + .1s + var(--k) * .07s) var(--spring) both; }
+#ui .r5 .tc-stars i { color: #E8962E; text-shadow: 0 0 12px rgba(255,170,50,.8), 0 1px 0 #FFF1CC; }
+@keyframes tkStar { from { opacity: 0; transform: scale(.2) rotate(-60deg); } }
+#ui .tc-rar small { font: 600 13px/1 var(--sans); letter-spacing: .14em; color: var(--rc-ink); }
 #ui .tc-new {
-  position: absolute; top: 44px; right: 112px; padding: 2px 14px; border-radius: 999px;
-  font: 400 18px/1.4 var(--head); font-synthesis: none; letter-spacing: .04em; color: #fff;
-  background: linear-gradient(90deg, #B5361F, #C94530); box-shadow: 0 4px 14px rgba(217,67,43,.5), inset 0 1px 0 rgba(255,255,255,.35);
-  animation: newb .9s ease-in-out infinite alternate;
+  display: inline-block; padding: 2px 12px; border-radius: 999px; transform: rotate(-4deg);
+  font: 400 15px/1.45 var(--head); font-synthesis: none; letter-spacing: .04em; color: #fff;
+  background: linear-gradient(90deg, #B5361F, #C94530); box-shadow: 0 4px 14px rgba(217,67,43,.45), inset 0 1px 0 rgba(255,255,255,.35);
+  animation: tkNewIn .42s calc(var(--tl) + .48s) var(--spring) both, tkNewb .9s calc(var(--tl) + 1s) ease-in-out infinite alternate;
 }
-@keyframes newb { to { transform: scale(1.1) rotate(4deg); } }
-#ui .tc-rar { display: flex; align-items: baseline; gap: 10px; margin-top: 12px; }
-#ui .tc-stars { font-size: 24px; letter-spacing: 2px; color: var(--rc); text-shadow: 0 0 10px color-mix(in srgb, var(--rc) 55%, transparent); }
-#ui .tc-rar small { font: 500 13px var(--sans); letter-spacing: .1em; color: var(--ink-2); }
-#ui .tcard h2 { margin: 2px 0 0; font: 400 30px/1.3 var(--head); font-synthesis: none; letter-spacing: .04em; color: var(--ink); padding-right: 76px; }
-#ui .tc-art { margin: 2px 0 12px; font: 500 14px/1.6 var(--sans); color: var(--ink-2); }
-#ui .tc-fine { padding: 12px 16px; border-radius: 16px; background: color-mix(in srgb, var(--rc) 9%, #FFF8EC); border: 1px solid color-mix(in srgb, var(--rc) 38%, transparent); }
+@keyframes tkNewIn { from { opacity: 0; transform: scale(2.2) rotate(-14deg); } }
+@keyframes tkNewb { from { transform: rotate(-4deg); } to { transform: scale(1.1) rotate(3deg); } }
+#ui .tcard h2 { margin: 6px 0 0; font: 400 30px/1.25 var(--head); font-synthesis: none; letter-spacing: .04em; color: var(--ink); text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
+#ui .tc-art { margin: 2px 0 0; font: 500 14px/1.55 var(--sans); color: var(--ink-2); }
+
+/* 「罰」章：從上方壓下，落點噴出墨點與一圈印泥 */
+#ui .stamp-wrap { position: absolute; right: -4px; top: 12px; width: 84px; height: 84px; pointer-events: none; }
+#ui .stamp {
+  position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center;
+  font: 400 40px/1 var(--head); font-synthesis: none; color: rgba(200,46,30,.9);
+  border: 4px solid rgba(200,46,30,.85); box-shadow: inset 0 0 0 3px rgba(255,253,247,.9), inset 0 0 0 5.5px rgba(200,46,30,.55);
+  background: radial-gradient(circle at 28% 30%, rgba(200,46,30,.10), transparent 40%), radial-gradient(circle at 72% 70%, rgba(200,46,30,.08), transparent 36%);
+  mix-blend-mode: multiply; transform: rotate(-14deg);
+  animation: tkStamp .3s calc(var(--ts) - .21s) both;
+}
+@keyframes tkStamp {
+  0% { opacity: 0; transform: rotate(-26deg) scale(2.7); animation-timing-function: cubic-bezier(.55,0,.9,.45); }
+  70% { opacity: 1; transform: rotate(-14deg) scale(.9); animation-timing-function: cubic-bezier(.2,.8,.4,1); }
+  100% { opacity: 1; transform: rotate(-14deg) scale(1); }
+}
+#ui .ink { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+#ui .ink i {
+  position: absolute; left: calc(var(--s) / -2); top: calc(var(--s) / -2); width: var(--s); height: var(--s); border-radius: 50%;
+  background: rgba(200,46,30,.85); mix-blend-mode: multiply; opacity: 0;
+  animation: tkInk .45s calc(var(--ts) + var(--dl)) cubic-bezier(.1,.8,.3,1) forwards;
+}
+@keyframes tkInk { 0% { opacity: .95; transform: translate3d(0,0,0) scale(.2); } 55% { opacity: .8; } 100% { opacity: var(--o, .3); transform: translate3d(var(--x), var(--y), 0) scale(1); } }
+#ui .ink b { position: absolute; left: -46px; top: -46px; width: 92px; height: 92px; border-radius: 50%; border: 3px solid rgba(200,46,30,.55); opacity: 0; animation: tkInkRing .5s var(--ts) ease-out; }
+@keyframes tkInkRing { from { opacity: .85; transform: scale(.7); } to { opacity: 0; transform: scale(1.55); } }
+
+/* 罰鍰：跳動結束時輕彈一下並閃過一道光 */
+#ui .tc-fine {
+  position: relative; overflow: hidden; margin-top: 12px; padding: 10px 16px 11px; border-radius: 16px;
+  background: color-mix(in srgb, var(--rc) 7%, #FFF5E4); border: 1px solid color-mix(in srgb, var(--rc) 38%, transparent);
+}
 #ui .tc-fine small { display: block; font: 500 13px/1.5 var(--sans); color: var(--ink-2); }
-#ui .tc-fine b { display: block; font: 400 36px/1.2 var(--head); font-synthesis: none; color: #B5361F; font-variant-numeric: tabular-nums; }
-#ui .tc-extra { margin: 10px 0 0; font: 700 14px/1.6 var(--sans); color: #B5361F; }
-#ui .tc-sum { margin: 12px 0; font: 400 15px/1.8 var(--sans); color: var(--ink); }
-#ui .tc-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-#ui .tc-tags span { padding: 2px 12px; border-radius: 999px; font: 700 13px/1.6 var(--sans); color: #fff; background: #B5361F; }
-#ui .tc-meta { display: flex; justify-content: space-between; gap: 10px; padding-top: 9px; border-top: 1.5px dashed rgba(138,90,53,.32); font: 500 13px/1.5 var(--sans); color: var(--ink-2); }
-#ui .stamp { /* 紅色「罰」印章 */
-  position: absolute; right: 24px; top: 58px; width: 78px; height: 78px; border-radius: 50%;
-  display: grid; place-items: center; font: 400 38px/1 var(--head); font-synthesis: none; color: rgba(205,52,34,.88);
-  border: 4px solid rgba(205,52,34,.82); box-shadow: inset 0 0 0 3px rgba(255,253,247,.9), inset 0 0 0 5px rgba(205,52,34,.5);
-  mix-blend-mode: multiply; transform: rotate(-14deg); animation: stamp .32s 1.25s cubic-bezier(.3, 1.8, .5, 1) both;
+#ui .tc-amt { display: flex; align-items: baseline; gap: 8px; margin: 1px 0 2px; font: 400 38px/1.15 var(--head); font-synthesis: none; color: #B5361F; font-variant-numeric: tabular-nums; transform-origin: 0 60%; }
+#ui .tc-amt .cur { font-size: .58em; letter-spacing: .02em; }
+#ui .tc-fine.counted .tc-amt { animation: tkAmt .42s var(--spring); }
+@keyframes tkAmt { 35% { transform: scale(1.1); } }
+#ui .tc-fine::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; opacity: 0; pointer-events: none; background: linear-gradient(100deg, transparent, rgba(255,255,255,.85) 50%, transparent); transform: translateX(-120%) skewX(-18deg); }
+#ui .tc-fine.counted::after { animation: tkGlint .6s ease-out; }
+@keyframes tkGlint { 0% { opacity: 1; transform: translateX(-120%) skewX(-18deg); } 100% { opacity: 1; transform: translateX(320%) skewX(-18deg); } }
+
+#ui .tc-extra { margin: 10px 0 0; font: 700 14px/1.55 var(--sans); color: #B5361F; }
+#ui .tc-sum { margin: 8px 0 0; font: 400 15px/1.7 var(--sans); color: var(--ink); }
+#ui .tc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; padding-top: 8px; border-top: 1.5px dashed rgba(138,90,53,.3); font: 500 13px/1.5 var(--sans); color: var(--ink-2); }
+#ui .tc-tag { padding: 1px 10px; border-radius: 999px; font: 700 12.5px/1.6 var(--sans); color: #fff; background: #B5361F; }
+#ui .tc-when { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+/* 現實提醒：罰單下緣的存根聯，暖色、醒目但不說教 */
+#ui .tc-remind {
+  position: relative; flex: none; display: flex; align-items: flex-start; gap: 12px;
+  padding: 12px 20px 14px 18px; border-top: 2px dashed rgba(217,104,26,.45);
+  background: linear-gradient(180deg, #FFF0D4, #FFE5BD);
+  animation: tkRemind .5s var(--tr) var(--out) both;
 }
-@keyframes stamp { from { transform: rotate(-14deg) scale(2.2); opacity: 0; } to { transform: rotate(-14deg) scale(1); opacity: 1; } }
-#ui .tk-act { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; animation: pillIn .4s 1s var(--spring) both; }
+@keyframes tkRemind { from { opacity: 0; transform: translateY(10px); } }
+#ui .rm-ico {
+  flex: none; display: grid; place-items: center; width: 38px; height: 38px; margin-top: 1px; border-radius: 13px;
+  background: linear-gradient(180deg, #FFFDF7, #FFF3DE); box-shadow: 0 0 0 1px rgba(217,104,26,.28), 0 4px 10px rgba(217,104,26,.2), inset 0 1px 0 #fff;
+  animation: tkSwing .9s calc(var(--tr) + .12s) ease-in-out both;
+}
+#ui .rm-ico svg { width: 25px; height: 25px; }
+@keyframes tkSwing { 0% { transform: scale(.4) rotate(-20deg); opacity: 0; } 30% { transform: scale(1.12) rotate(10deg); opacity: 1; } 55% { transform: rotate(-6deg); } 78% { transform: rotate(3deg); } 100% { transform: none; } }
+#ui .rm-txt { min-width: 0; }
+#ui .rm-txt b { display: block; font: 400 16px/1.3 var(--head); font-synthesis: none; letter-spacing: .12em; color: #8F3E12; }
+#ui .rm-txt p { margin: 3px 0 0; font: 500 15px/1.6 var(--sans); color: var(--ink); }
+
+/* 閃卡流光：4★ 落桌時掃過一次；5★ 另有虹彩箔面，定格後每隔幾秒再掃一次 */
+#ui .tc-holo { position: absolute; inset: 0; z-index: 3; overflow: hidden; border-radius: inherit; pointer-events: none; }
+#ui .tc-holo i { position: absolute; top: -20%; bottom: -20%; left: 0; width: 52%; opacity: 0; transform: translate3d(-130%,0,0) skewX(-18deg); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--rc-hi) 32%, transparent) 28%, rgba(255,255,255,.55) 50%, color-mix(in srgb, var(--rc-hi) 32%, transparent) 72%, transparent); }
+#ui .r4 .tc-holo i, #ui .r5 .tc-holo i { animation: tkHolo .95s calc(var(--tl) + .04s) ease-in-out both; }
+#ui .r5 .tc-holo { background: linear-gradient(125deg, rgba(255,214,140,.12), rgba(170,215,255,.10) 32%, rgba(255,175,225,.09) 58%, rgba(255,214,140,.14)); }
+#ui .r5 .tc-holo i { background: linear-gradient(90deg, transparent, rgba(255,214,140,.3) 22%, rgba(255,255,255,.58) 44%, rgba(170,215,255,.32) 58%, rgba(255,175,225,.28) 72%, transparent); }
+#ui .ticket-modal.settled.r5 .tc-holo i { animation: tkHoloLoop 4.6s .5s ease-in-out infinite; }
+@keyframes tkHolo { 0% { opacity: 0; transform: translate3d(-130%,0,0) skewX(-18deg); } 15%, 85% { opacity: 1; } 100% { opacity: 0; transform: translate3d(260%,0,0) skewX(-18deg); } }
+@keyframes tkHoloLoop { 0% { opacity: 0; transform: translate3d(-130%,0,0) skewX(-18deg); } 4%, 20% { opacity: .85; } 25%, 100% { opacity: 0; transform: translate3d(260%,0,0) skewX(-18deg); } }
+
+#ui .tk-act { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; animation: pillIn .4s var(--ta) var(--spring) both; }
 #ui .tk-act .gbtn:not(.primary) { --b-bg: var(--glass-strong); }
 
 /* ---------------------------------------------------------------- menu sheet：圖鑑／成就／車庫 */
@@ -963,14 +1111,37 @@ body.fast #ui::before {
   #ui .phone-screen { border-radius: 20px; padding: 12px 8px; }
   #ui .phone-screen .ps-time { font-size: 22px; }
 
-  /* 罰單 */
-  #ui .ticket-modal { padding: 10px; }
-  #ui .tcard { padding: 16px 18px 14px; max-height: calc(100vh - 128px); max-height: calc(100dvh - 128px); }
-  #ui .tcard h2 { font-size: 25px; }
-  #ui .tc-fine b { font-size: 30px; }
-  #ui .tc-new { top: 38px; right: 96px; font-size: 15px; }
-  #ui .stamp { width: 66px; height: 66px; font-size: 32px; right: 16px; top: 50px; }
-  #ui .tc-sum { font-size: 15px; line-height: 1.75; }
+  /* 罰單：手機直向 375×667 不捲動也放得下（計數膠囊＋卡片＋按鈕） */
+  #ui .tk-stage { padding: max(10px, var(--sat)) max(10px, var(--sar)) max(10px, var(--sab)) max(10px, var(--sal)); }
+  #ui .tk { gap: 10px; }
+  #ui .tk-count { min-height: 34px; padding: 3px 14px; font-size: 13px; }
+  #ui .tcard { border-radius: 20px; max-height: calc(100vh - 124px); max-height: calc(100dvh - 124px); }
+  #ui .tc-wrap > .shock { border-radius: 20px; }
+  #ui .tc-body { padding: 10px 16px 10px; }
+  #ui .tc-top { padding-bottom: 6px; font-size: 11.5px; letter-spacing: .06em; }
+  #ui .tc-head { padding: 8px 70px 0 0; }
+  #ui .tc-rar { min-height: 24px; gap: 3px 8px; }
+  #ui .tc-stars { font-size: 20px; }
+  #ui .tc-new { font-size: 13px; padding: 1px 10px; }
+  #ui .tcard h2 { margin-top: 4px; font-size: 24px; line-height: 1.25; }
+  #ui .tc-art { font-size: 13px; }
+  #ui .stamp-wrap { width: 64px; height: 64px; top: 10px; right: -2px; }
+  #ui .stamp { font-size: 31px; border-width: 3.5px; box-shadow: inset 0 0 0 2.5px rgba(255,253,247,.9), inset 0 0 0 4.5px rgba(200,46,30,.55); }
+  #ui .ink { scale: .78; }
+  #ui .tc-fine { margin-top: 10px; padding: 7px 14px 8px; border-radius: 14px; }
+  #ui .tc-fine small { font-size: 12px; line-height: 1.45; }
+  #ui .tc-amt { font-size: 31px; }
+  #ui .tc-extra { margin-top: 8px; font-size: 13px; line-height: 1.5; }
+  #ui .tc-sum { margin-top: 6px; font-size: 14px; line-height: 1.62; }
+  #ui .tc-meta { margin-top: 8px; padding-top: 6px; font-size: 12.5px; }
+  #ui .tc-tag { font-size: 12px; padding: 0 9px; }
+  #ui .tc-remind { gap: 10px; padding: 10px 16px 12px 14px; }
+  #ui .rm-ico { width: 34px; height: 34px; border-radius: 11px; }
+  #ui .rm-ico svg { width: 22px; height: 22px; }
+  #ui .rm-txt b { font-size: 15px; }
+  #ui .rm-txt p { margin-top: 2px; font-size: 14px; line-height: 1.55; }
+  #ui .tk-act { flex-wrap: nowrap; gap: 8px; max-width: 100%; }
+  #ui .tk-act .gbtn { flex: 0 1 auto; min-width: 0; padding: 0 16px; font-size: 15px; letter-spacing: .04em; }
 
   /* 選單 */
   #ui .codex-modal { padding: max(8px, var(--sat)) max(8px, var(--sar)) max(8px, var(--sab)) max(8px, var(--sal)); }
@@ -1092,10 +1263,34 @@ body.is-touch #ui .phone-overlay.on { transform: translateY(-60%); }
   #ui .start .tag { margin: 8px 0 14px; font-size: 15px; }
   #ui .start-touch, #ui .start-keys { margin: 14px auto 10px; padding: 8px 14px; font-size: 14px; }
   #ui .start-keys { display: none; }
-  #ui .tk { display: grid; grid-template-columns: auto auto; grid-template-areas: "card count" "card act"; align-items: center; justify-items: center; gap: 12px 16px; }
-  #ui .tk-count { grid-area: count; align-self: end; }
-  #ui .tcard { grid-area: card; max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); width: min(420px, 58vw); }
-  #ui .tk-act { grid-area: act; align-self: start; flex-direction: column; }
+  /* 罰單（橫向）：卡片在左、內容分兩欄；計數膠囊與按鈕在右側垂直置中 */
+  #ui .tk-stage { padding: max(8px, var(--sat)) max(10px, var(--sar)) max(8px, var(--sab)) max(10px, var(--sal)); }
+  #ui .tk { display: grid; width: auto; grid-template-columns: auto auto; grid-template-rows: 1fr auto auto 1fr; grid-template-areas: "card ." "card count" "card act" "card ."; align-items: center; justify-items: center; gap: 10px 16px; }
+  #ui .tk-count { grid-area: count; flex-direction: column; gap: 4px; padding: 6px 14px; border-radius: 18px; text-align: center; }
+  #ui .tc-wrap { grid-area: card; width: min(560px, calc(100vw - 250px)); }
+  #ui .tcard { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+  #ui .tc-body { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); grid-template-areas: "top top" "head info" "fine info" "meta meta"; align-content: start; column-gap: 18px; padding: 8px 16px 8px; }
+  #ui .tc-top { grid-area: top; }
+  #ui .tc-head { grid-area: head; position: static; padding: 6px 0 0; }
+  #ui .tc-fine { grid-area: fine; align-self: start; margin-top: 8px; padding: 6px 12px 7px; }
+  #ui .tc-info { grid-area: info; padding-top: 6px; padding-bottom: 54px; }
+  #ui .tc-meta { grid-area: meta; margin-top: 8px; padding-top: 5px; }
+  #ui .tcard h2 { font-size: 21px; }
+  #ui .tc-art { font-size: 12.5px; }
+  #ui .stamp-wrap { width: 58px; height: 58px; top: auto; right: 22px; bottom: 34px; } /* 橫向：章蓋在右欄下方的留白處 */
+  #ui .stamp { font-size: 27px; }
+  #ui .ink { scale: .68; }
+  #ui .tc-amt { font-size: 27px; }
+  #ui .tc-extra { margin-top: 0; font-size: 12.5px; }
+  #ui .tc-sum { font-size: 13px; line-height: 1.58; }
+  #ui .tc-remind { align-items: center; padding: 8px 16px 9px 14px; }
+  #ui .rm-ico { width: 30px; height: 30px; border-radius: 10px; }
+  #ui .rm-ico svg { width: 20px; height: 20px; }
+  #ui .rm-txt { display: flex; align-items: baseline; gap: 4px 10px; }
+  #ui .rm-txt b { flex: none; font-size: 14px; }
+  #ui .rm-txt p { margin: 0; font-size: 13.5px; line-height: 1.5; }
+  #ui .tk-act { grid-area: act; flex-direction: column; flex-wrap: nowrap; }
+  #ui .tk-act .gbtn { padding: 0 16px; font-size: 15px; }
   /* 選單：標題、分段控制、關閉鈕同一列；頁尾縮小，內容區至少 220px */
   #ui .sh-head { flex-wrap: nowrap; gap: 12px; padding: 8px 10px 8px 18px; }
   #ui .sh-title h2 { font-size: 20px; }
@@ -1129,6 +1324,12 @@ body.is-touch #ui .phone-overlay.on { transform: translateY(-60%); }
 }
 @media (prefers-reduced-motion: reduce) {
   #ui *, #ui *::before, #ui *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .001ms !important; }
+  /* 罰單：不掃燈、不震動、不噴紙花，整張淡入（數字也不跳動，見 ui.showTickets） */
+  #ui .ticket-modal .tk-fx, #ui .ticket-modal .tc-fx .rays, #ui .ticket-modal .tc-fx .flash, #ui .ticket-modal .tc-fx .cf, #ui .ticket-modal .tc-fx .spk,
+  #ui .ticket-modal .tc-wrap > .shock, #ui .ticket-modal .ink, #ui .ticket-modal .tc-holo i, #ui .ticket-modal .tc-fine::after { display: none !important; }
+  #ui .ticket-modal .tk-stage { animation: none !important; }
+  #ui .ticket-modal .tk { animation: tkFade .32s ease-out both !important; }
+  #ui .ticket-modal .tc-new { transform: rotate(-4deg); }
   body.fast #ui::before { display: none; }
   #ui .radio-track span { animation: none !important; padding-left: 0; display: block; overflow: hidden; text-overflow: ellipsis; }
   #ui .wanted.chase .star.lit { animation: none !important; }

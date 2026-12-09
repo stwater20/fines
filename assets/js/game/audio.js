@@ -1,6 +1,6 @@
 // Tiny synthesized sound engine (no audio files needed)
 export class Sound {
-  constructor() { this.ctx = null; this.muted = false; this.sirenOn = false; }
+  constructor() { this.ctx = null; this.muted = false; this.sirenOn = false; Sound.current = this; } // ui.js 用 Sound.current 依罰單動畫的節點播放音效
 
   init() {
     if (this.ctx) { this.ctx.resume?.(); return; }
@@ -83,9 +83,9 @@ export class Sound {
     }
   }
 
-  blip(freqs, dur = 0.12, type = 'square', vol = 0.12) {
+  blip(freqs, dur = 0.12, type = 'square', vol = 0.12, delay = 0) {
     if (!this.ctx || this.muted) return;
-    const ctx = this.ctx; let t = ctx.currentTime;
+    const ctx = this.ctx; let t = ctx.currentTime + delay;
     for (const f of freqs) {
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.type = type; o.frequency.value = f;
@@ -95,7 +95,58 @@ export class Sound {
     }
   }
   alert() { this.blip([880, 660], 0.14, 'square', 0.08); }
-  reveal(r) { this.blip(r >= 5 ? [523, 659, 784, 1047, 1319] : r >= 4 ? [523, 659, 784, 988] : [523, 659, 784], 0.16, 'triangle', 0.16); }
+  // main.js 在開卡前會對每張罰單各呼叫一次 reveal()；罰單音效改由 ui.showTickets() 依動畫節點逐張播放
+  // （ticketIntro → ticketLand → ticketCash → ticketStamp），這裡保留介面但不發聲，避免多張罰單的音效同時疊在一起。
+  reveal() {}
+
+  /* ---------------- 罰單揭曉 */
+  /** 開場：被攔停＝警笛短鳴一聲；逕行舉發＝測速相機連拍兩下 */
+  ticketIntro(mailed) {
+    if (!this.ctx || this.muted) return;
+    if (mailed) { this.blip([2400, 1800], 0.04, 'square', 0.07); this.blip([2400, 1800], 0.04, 'square', 0.05, 0.16); return; }
+    const ctx = this.ctx, t = ctx.currentTime;
+    const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 2000;
+    o.frequency.setValueAtTime(540, t);
+    o.frequency.exponentialRampToValueAtTime(1320, t + 0.2);
+    o.frequency.exponentialRampToValueAtTime(720, t + 0.42);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.06, t + 0.04);
+    g.gain.setValueAtTime(0.06, t + 0.3);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.46);
+    o.connect(f).connect(g).connect(this.master); o.start(t); o.stop(t + 0.5);
+  }
+  /** 罰單落桌：低頻重擊＋紙張拍擊，稀有度越高收尾琶音越長越亮 */
+  ticketLand(r = 3) {
+    if (!this.ctx || this.muted) return;
+    this._thump(0.3, 150, 42, 0.22);
+    this._noise(0.08, 1500, 0.14);
+    const notes = r >= 5 ? [784, 988, 1175, 1568, 1976] : r >= 4 ? [659, 784, 988, 1319] : [659, 880];
+    this.blip(notes, r >= 5 ? 0.13 : 0.11, 'triangle', r >= 5 ? 0.12 : 0.09, 0.07);
+  }
+  /** 蓋章：悶一點的「咚」＋印泥拍在紙上的短噪音 */
+  ticketStamp() {
+    if (!this.ctx || this.muted) return;
+    this._thump(0.26, 115, 40, 0.16);
+    this._noise(0.05, 900, 0.12);
+  }
+  /** 金額跳到定值：兩聲清脆的「叮」 */
+  ticketCash() { this.blip([1568, 2093], 0.08, 'triangle', 0.06); }
+
+  _thump(vol, f0, f1, dur) {
+    const ctx = this.ctx, t = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+  }
+  _noise(dur, freq, vol) {
+    const ctx = this.ctx, n = Math.max(1, ctx.sampleRate * dur | 0), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3;
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8; g.gain.value = vol;
+    s.buffer = b; s.connect(f).connect(g).connect(this.master); s.start();
+  }
   tick() { this.blip([1200], 0.05, 'square', 0.05); }
   crash() {
     if (!this.ctx || this.muted) return;

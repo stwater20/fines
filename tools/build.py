@@ -16,7 +16,7 @@ import random
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from violations_data import VIOLATIONS, CATEGORIES, LAW_PCODE, SEARCH_ALIASES, rarity  # noqa: E402
+from violations_data import VIOLATIONS, CATEGORIES, LAW_PCODE, SEARCH_ALIASES, REAL_LIFE, rarity  # noqa: E402
 from guides_data import GUIDES  # noqa: E402
 BY_SLUG = {v['slug']: v for v in VIOLATIONS}
 
@@ -982,6 +982,7 @@ def build_js_data():
         "slug": v["slug"], "name": v["name"], "short": v["short"], "category": v["category"],
         "categoryName": CATEGORIES[v["category"]], "article": v["article"], "fine": v["fine"],
         "extra": v["extra"], "summary": v["summary"], "rarity": rarity(v),
+        "remind": REAL_LIFE[v["slug"]],
     } for v in VIOLATIONS]
     write("assets/js/violations-data.js",
           "// 由 tools/build.py 產生，請勿手動編輯\nexport const VIOLATIONS = "

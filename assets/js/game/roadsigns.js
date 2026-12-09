@@ -4,6 +4,11 @@ import * as THREE from 'three';
 import { Atlas, Geo, TW, rr, text, arrow, plum, provShield, speedMax, speedMin, box } from './kit.js';
 
 const BROWN = '#7a4422'; // 觀光地區 tourist destination brown
+/** equilateral triangle, apex up, top at y0, side s */
+function tri(g, cx, y0, s, col) {
+  const h = s * Math.sqrt(3) / 2;
+  g.fillStyle = col; g.beginPath(); g.moveTo(cx, y0); g.lineTo(cx + s / 2, y0 + h); g.lineTo(cx - s / 2, y0 + h); g.closePath(); g.fill();
+}
 function oct(g, cx, cy, r, col) {
   g.fillStyle = col; g.beginPath();
   for (let k = 0; k < 8; k++) { const a = Math.PI / 8 + k * Math.PI / 4; g.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); }
@@ -12,7 +17,7 @@ function oct(g, cx, cy, r, col) {
 
 export class RoadSigns {
   constructor() {
-    this.atlas = new Atlas(2048, 2048, { pad: 6 });
+    this.atlas = new Atlas(2048, 2560, { pad: 6 }); // 2560 rows: room for the regulation signs and road words added on top of the street plates
     this.geo = new Geo();
     this.cache = new Map();
     this.metal = this.atlas.swatch('#8e959e');
@@ -23,7 +28,7 @@ export class RoadSigns {
   }
 
   /* ---------------------------------------------------------------- painters */
-  /** blue street-name plate: Chinese name + pinyin */
+  /** 路名標誌「指25」 (§99, green): Chinese name + pinyin */
   plate(st) {
     return this.region('plate:' + st.zh, 288, 96, (g) => {
       g.fillStyle = TW.plate; rr(g, 1, 1, 286, 94, 12); g.fill();
@@ -44,7 +49,7 @@ export class RoadSigns {
       text(g, right.zh, 364, 39, 170, 40, '#fff'); text(g, right.en, 364, 74, 170, 18, '#fff', { weight: 700 });
     });
   }
-  /** blue overhead city guide sign with three columns: [{ ang, zh, en, dest }] */
+  /** 地名方向指示標誌「指22」 (§96, green) with three columns: [{ ang, zh, en, dest }] */
   guide(key, cols) {
     return this.region('guide:' + key, 576, 216, (g, w) => {
       g.fillStyle = TW.city; rr(g, 1, 1, w - 2, 214, 16); g.fill();
@@ -206,29 +211,38 @@ export class RoadSigns {
     return this.region('stop', 128, 128, (g) => { oct(g, 64, 64, 62, '#ffffff'); oct(g, 64, 64, 56, TW.red); text(g, '停', 64, 68, 90, 76, '#fff'); });
   }
   stopBack() { return this.region('stopback', 128, 128, (g) => oct(g, 64, 64, 62, '#8e959e')); }
+  /** 禁止進入「禁1」 (§73): red disc, white bar 43 × 10 cm on a 65 cm sign */
   noEntry() {
-    return this.region('noentry', 96, 96, (g) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(48, 48, 46, 0, Math.PI * 2); g.fill(); g.fillStyle = TW.red; g.beginPath(); g.arc(48, 48, 42, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.fillRect(16, 40, 64, 16); });
+    return this.region('noentry', 96, 96, (g) => { g.fillStyle = TW.red; g.beginPath(); g.arc(48, 48, 46, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.fillRect(48 - 30.4, 48 - 7.1, 60.8, 14.2); });
   }
-  oneWay() {
-    return this.region('oneway', 256, 128, (g, w, h) => {
-      g.fillStyle = TW.city; rr(g, 1, 1, w - 2, h - 2, 10); g.fill();
+  /** 單行道標誌「遵16」 (§63): 遵行標誌, blue with white arrow */
+  oneWay(left = false) {
+    return this.region('oneway' + (left ? 'L' : ''), 256, 128, (g, w, h) => {
+      if (left) { g.translate(w, 0); g.scale(-1, 1); } // mirror the arrow only; the text is drawn upright below
+      g.fillStyle = TW.reg; rr(g, 1, 1, w - 2, h - 2, 10); g.fill();
       g.strokeStyle = '#fff'; g.lineWidth = 3; rr(g, 6, 6, w - 12, h - 12, 7); g.stroke();
-      text(g, '單行道', w / 2, 40, 200, 38, '#fff');
+      g.save(); if (left) { g.translate(w, 0); g.scale(-1, 1); } text(g, '單行道', w / 2, 40, 200, 38, '#fff'); g.restore();
       g.fillStyle = '#fff'; g.beginPath(); g.moveTo(40, 86); g.lineTo(184, 86); g.lineTo(184, 70); g.lineTo(222, 94); g.lineTo(184, 118); g.lineTo(184, 102); g.lineTo(40, 102); g.closePath(); g.fill();
     });
   }
+  /** 測速取締標誌「警52」 (§55-2): warning triangle (§23 白底、紅邊、黑色圖案) with a flashing camera */
   camWarn() {
-    return this.region('cam', 256, 128, (g, w, h) => {
-      g.fillStyle = '#fff'; rr(g, 1, 1, w - 2, h - 2, 8); g.fill();
-      g.strokeStyle = TW.ink; g.lineWidth = 7; rr(g, 7, 7, w - 14, h - 14, 6); g.stroke();
-      text(g, '前有測速照相', w / 2, 42, 210, 34, TW.ink);
-      g.fillStyle = TW.ink; g.fillRect(96, 66, 64, 40); g.fillRect(112, 60, 22, 8);
-      g.fillStyle = '#fff'; g.beginPath(); g.arc(128, 86, 12, 0, Math.PI * 2); g.fill();
+    return this.region('cam', 128, 112, (g, w, h) => {
+      tri(g, w / 2, 4, 120, '#ffffff');
+      tri(g, w / 2, 6, 116, TW.red);
+      tri(g, w / 2, 25, 84, '#ffffff');
+      g.fillStyle = TW.ink;
+      rr(g, 44, 66, 40, 26, 3); g.fill(); g.fillRect(56, 60, 16, 7);
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 79, 7.5, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = TW.ink; g.lineWidth = 3; g.lineCap = 'round';
+      for (const a of [-0.9, -0.45, 0, 0.45, 0.9]) { const s = Math.sin(a), c = Math.cos(a); g.beginPath(); g.moveTo(64 + s * 11, 56 - c * 11); g.lineTo(64 + s * 19, 56 - c * 19); g.stroke(); }
     });
   }
-  /** painted road-surface words (白色標字) */
-  paint(t) {
-    return this.region('paint:' + t, 128, 128, (g) => { g.clearRect(0, 0, 128, 128); text(g, t, 64, 68, 120, t.length > 1 ? 58 : 110, '#ffffff'); });
+  triBack() { return this.region('triback', 128, 112, (g) => tri(g, 64, 4, 120, '#8e959e')); }
+  /** painted road-surface words (白色變體字; 速度限制標字 are yellow, §179) */
+  paint(t, col = '#ffffff') {
+    const n = [...t].length;
+    return this.region('paint:' + t + col, 128, 128, (g) => { g.clearRect(0, 0, 128, 128); text(g, t, 64, 68, 120, n > 2 ? 40 : n > 1 ? 58 : 110, col); });
   }
   /** generic text panel (used for small plates: 單行道 etc.) */
   label(key, w, h, bg, lines) {

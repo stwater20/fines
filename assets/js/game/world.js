@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toon, outline, canvasTex, FONT, OUTLINE } from './toon.js';
 import { box as kbox, hull, cyl, hipRoof, frame, instancedTiles } from './kit.js';
 import { RoadSigns } from './roadsigns.js';
+import { SignalFaces, BLANK, STAND, WALK_A, WALK_B } from './signals.js';
 import { makeBatches } from './batches.js';
 import { house, lotBuilding, arcadeRow, betel, lanternTower } from './city.js';
 import { buildOnsen } from './onsen.js';
@@ -20,6 +21,14 @@ export const CITY = 146;        // road extent
 export const RING_IN = 194, RING_LANE_OUT = 203, RING_OUT = 206, RING = 200;
 export const ONE_WAY_X = 70;    // vertical one-way road, northbound (-z) only
 export const CYCLE = 33;
+/*
+ * Intersection mouth, in metres from the junction centre along each approach (道路交通標誌標線號誌設置規則):
+ *   HOOK0–HOOK1  機慢車左轉待轉區 (§191): in the cross street, front edge outside the crossing road, ≥ 0.5 m before the crosswalk
+ *   CW0–CW1      枕木紋行人穿越道線 (§185): 3–5 m from the crossing road's edge, 40 cm bars
+ *   STOP         停止線 (§170): 40 cm wide, 2–3 m clear of the crosswalk
+ *   STOP–BOX1    機慢車停等區 (§174-2): 2.5–6 m deep, behind the stop line; cars wait behind BOX1
+ */
+export const HOOK0 = HALF + 0.3, HOOK1 = HALF + 2.9, CW0 = HALF + 3.4, CW1 = HALF + 6.4, STOP = CW1 + 2.2, BOX1 = STOP + 4;
 
 const ROAD_C = 0x5f5b66, SIDE_C = 0xeadfc8, GRASS_C = 0x9fd27c;
 
@@ -45,6 +54,12 @@ export function lightFor(ix, axis, t) {
   const p = ((t + ix.offset) % CYCLE + CYCLE) % CYCLE;
   if (axis === 'v') return p < 12 ? 'g' : p < 15 ? 'y' : 'r';
   return p < 16.5 ? 'r' : p < 28.5 ? 'g' : p < 31.5 ? 'y' : 'r';
+}
+/** seconds until the light shown by lightFor() changes colour (red: until it turns green) */
+export function lightLeft(ix, axis, t) {
+  const p = ((t + ix.offset) % CYCLE + CYCLE) % CYCLE;
+  if (axis === 'v') return p < 12 ? 12 - p : p < 15 ? 15 - p : CYCLE - p;
+  return p < 16.5 ? 16.5 - p : p < 28.5 ? 28.5 - p : p < 31.5 ? 31.5 - p : CYCLE - p + 16.5;
 }
 
 /* ------------------------------------------------------------------ queries */
@@ -179,7 +194,7 @@ export function buildWorld(scene) {
   /* markings */
   const white = [], yellow = [], red = [];
   const Y = 0.06;
-  const dashes = (arr, axis, c, from, to, w = 0.22, len = 3, gap = 3) => {
+  const dashes = (arr, axis, c, from, to, w = 0.14, len = 4, gap = 6) => { // 10 cm lines drawn 14 cm so they don't shimmer
     for (let s = from; s + len <= to; s += len + gap) {
       if (axis === 'v') plane(arr, c - w / 2, s, c + w / 2, s + len, Y);
       else plane(arr, s, c - w / 2, s + len, c + w / 2, Y);
@@ -191,16 +206,16 @@ export function buildWorld(scene) {
   };
   const segs = (extra) => {
     const out = [];
-    for (let k = 0; k < LINES.length - 1; k++) out.push([LINES[k] + HALF + 5, LINES[k + 1] - HALF - 5]);
+    for (let k = 0; k < LINES.length - 1; k++) out.push([LINES[k] + CW1 + 0.4, LINES[k + 1] - CW1 - 0.4]);
     return extra ? out.concat(extra) : out;
   };
   for (const c of LINES) {
     for (const axis of ['v', 'h']) {
       const spurSegs = c === 0 ? [[-RING_IN, -CITY - 0.5], [CITY + 0.5, RING_IN]] : null;
       for (const [a, b] of segs(spurSegs)) {
-        if (c === 0) { solid(yellow, axis, -0.3, a, b, 0.2); solid(yellow, axis, 0.3, a, b, 0.2); }
+        if (c === 0) { solid(yellow, axis, c - 0.14, a, b, 0.14); solid(yellow, axis, c + 0.14, a, b, 0.14); } // equal line and gap
         else if (axis === 'v' && c === ONE_WAY_X) dashes(white, axis, c, a, b);
-        else dashes(yellow, axis, c, a, b, 0.22, 4, 3);
+        else dashes(yellow, axis, c, a, b);
         solid(white, axis, c - HALF + 0.4, a, b, 0.15);
         solid(white, axis, c + HALF - 0.4, a, b, 0.15);
       }
@@ -217,18 +232,12 @@ export function buildWorld(scene) {
     const lane = (o) => s * (RING_IN + o);
     if (axis === 'h') {
       solid(white, 'h', lane(0.4), -RING_IN, RING_IN, 0.18);
-      dashes(white, 'h', lane(4.5), -RING_IN, RING_IN, 0.22, 4, 5);
-      solid(white, 'h', lane(9), -RING_IN, RING_IN, 0.25);
-      for (let x = -RING_IN; x < RING_IN; x += 4) {
-        const g = new THREE.PlaneGeometry(0.4, 3.2); g.rotateX(-Math.PI / 2); g.rotateY(0.7); g.translate(x, Y, s * (RING_LANE_OUT + 1.5)); white.push(g);
-      }
+      dashes(white, 'h', lane(4.5), -RING_IN, RING_IN);
+      solid(white, 'h', lane(9), -RING_IN, RING_IN, 0.2); // 路面邊線 between the lanes and the shoulder
     } else {
       solid(white, 'v', lane(0.4), -RING_IN, RING_IN, 0.18);
-      dashes(white, 'v', lane(4.5), -RING_IN, RING_IN, 0.22, 4, 5);
-      solid(white, 'v', lane(9), -RING_IN, RING_IN, 0.25);
-      for (let z = -RING_IN; z < RING_IN; z += 4) {
-        const g = new THREE.PlaneGeometry(3.2, 0.4); g.rotateX(-Math.PI / 2); g.rotateY(0.7); g.translate(s * (RING_LANE_OUT + 1.5), Y, z); white.push(g);
-      }
+      dashes(white, 'v', lane(4.5), -RING_IN, RING_IN);
+      solid(white, 'v', lane(9), -RING_IN, RING_IN, 0.2);
     }
     void base;
   });
@@ -237,46 +246,83 @@ export function buildWorld(scene) {
   const addCrosswalk = (ix, side) => {
     // side: 'n','s','e','w' — mouth of the intersection
     const { cx, cz } = ix;
-    const n0 = HALF + 0.6, n1 = HALF + 4.6;
+    const n0 = CW0, n1 = CW1;
     let rect, walkAxis;
     if (side === 'n') { rect = [cx - HALF, cx + HALF, cz - n1, cz - n0]; walkAxis = 'x'; }
     if (side === 's') { rect = [cx - HALF, cx + HALF, cz + n0, cz + n1]; walkAxis = 'x'; }
     if (side === 'w') { rect = [cx - n1, cx - n0, cz - HALF, cz + HALF]; walkAxis = 'z'; }
     if (side === 'e') { rect = [cx + n0, cx + n1, cz - HALF, cz + HALF]; walkAxis = 'z'; }
-    if (walkAxis === 'x') for (let x = rect[0] + 0.5; x < rect[1] - 0.3; x += 1.2) plane(white, x, rect[2], x + 0.6, rect[3], Y);
-    else for (let z = rect[2] + 0.5; z < rect[3] - 0.3; z += 1.2) plane(white, rect[0], z, rect[1], z + 0.6, Y);
+    const [a0, a1] = walkAxis === 'x' ? [rect[0], rect[1]] : [rect[2], rect[3]];
+    const n = Math.floor((a1 - a0 - 0.8 - 0.4) / 1.0) + 1, start = a0 + (a1 - a0 - (n - 1) * 1.0 - 0.4) / 2;
+    for (let k = 0; k < n; k++) {
+      const u = start + k * 1.0;
+      if (walkAxis === 'x') plane(white, u, rect[2], u + 0.4, rect[3], Y); else plane(white, rect[0], u, rect[1], u + 0.4, Y);
+    }
     // peds crossing a vertical road walk along x -> allowed when horizontal traffic is green
     crosswalks.push({ id: crosswalks.length, ix, side, rect, walkAxis, pedAxis: walkAxis === 'x' ? 'h' : 'v', signal: ix.type === 'signal' });
   };
+  const SIG = new SignalFaces();
+  world.pedHeads = [];
+  const PED_POLE = 0x6f7894, SIG_BOX = 0x24452f; // 號誌燈箱連同罩簷全箱漆深綠色 (§199)
+  /** 行人專用號誌 at both ends of a crosswalk, each facing the far kerb: 站立 red over 行走 green, countdown beside */
+  const pedSignals = (cw) => {
+    const [x0, x1, z0, z1] = cw.rect, ix = cw.ix;
+    const ends = [];
+    if (cw.walkAxis === 'x') {
+      const z = Math.abs(z0 - ix.cz) > Math.abs(z1 - ix.cz) ? z0 - 0.35 : z1 + 0.35; // outer edge of the bars
+      ends.push([x0 - 0.7, z, Math.PI / 2], [x1 + 0.7, z, -Math.PI / 2]);
+    } else {
+      const x = Math.abs(x0 - ix.cx) > Math.abs(x1 - ix.cx) ? x0 - 0.35 : x1 + 0.35;
+      ends.push([x, z0 - 0.7, 0], [x, z1 + 0.7, Math.PI]);
+    }
+    for (const [x, z, ry] of ends) {
+      cyl(B.solid, x, 0, z, 0.07, 0.07, 3.35, 6, PED_POLE);
+      colliders.circles.push({ x, z, r: 0.25, kind: 'pole' });
+      const T = frame(x, 2.95, z, ry);
+      const c = T(0, 0, 0.08);
+      kbox(B.solid, c[0], c[1], c[2], 0.96, 1.08, 0.26, SIG_BOX, ry);
+      hull(B.outline, c[0], c[1], c[2], 0.96, 1.08, 0.26, 0.04, ry);
+      const head = { ix, axis: cw.pedAxis };
+      head.red = SIG.lens(T(0.2, 0.25, 0.215), ry, 0.44);
+      head.green = SIG.lens(T(0.2, -0.25, 0.215), ry, 0.44);
+      head.d10 = SIG.digit(T(-0.33, 0, 0.215), ry, 0.19, 0.3);
+      head.d1 = SIG.digit(T(-0.13, 0, 0.215), ry, 0.19, 0.3);
+      world.pedHeads.push(head);
+    }
+  };
   const textDecals = [];
-  const decal = (text, x, z, dx, dz, size = 3) => textDecals.push({ text, x, z, dx, dz, size }); // text top points along (dx, dz)
+  const decal = (text, x, z, dx, dz, size = 3, col = '#ffffff', stretch = 1) => textDecals.push({ text, x, z, dx, dz, size, col, stretch }); // text top points along (dx, dz)
   const rectOutline = (arr, x0, z0, x1, z1, w = 0.16) => {
     plane(arr, x0, z0, x1, z0 + w, Y); plane(arr, x0, z1 - w, x1, z1, Y);
     plane(arr, x0, z0, x0 + w, z1, Y); plane(arr, x1 - w, z0, x1, z1, Y);
   };
+  const APPROACH = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+  const oneWayIx = (ix) => ix.cx === ONE_WAY_X;
+  const rectOf = (p, q) => [Math.min(p[0], q[0]), Math.max(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[1], q[1])];
   const stopLine = (ix, approach) => {
     // approach: travel direction of vehicles: 'N' (moving -z), 'S', 'E', 'W'
-    const { cx, cz } = ix, box2 = ix.type === 'signal', d = HALF + (box2 ? 9.2 : 5.2);
-    if (box2) {
-      const a0 = HALF + 4.9, a1 = HALF + 9.0;
-      let r, dir;
-      if (approach === 'N') { r = [cx, cx + HALF, cz + a0, cz + a1]; dir = [0, -1]; }
-      if (approach === 'S') { r = [cx - HALF, cx, cz - a1, cz - a0]; dir = [0, 1]; }
-      if (approach === 'E') { r = [cx - a1, cx - a0, cz, cz + HALF]; dir = [1, 0]; }
-      if (approach === 'W') { r = [cx + a0, cx + a1, cz - HALF, cz]; dir = [-1, 0]; }
-      rectOutline(white, r[0], r[2], r[1], r[3]);
-      world.scooterBoxes.push({ rect: r, ix, axis: dir[1] !== 0 ? 'v' : 'h' });
-      decal('機車', (r[0] + r[1]) / 2, (r[2] + r[3]) / 2, dir[0], dir[1], 2.6);
-      // hook-turn waiting box (待轉區) inside the intersection, ahead-right of this approach
-      const rx = -dir[1], rz = dir[0];
-      const hx = cx + dir[0] * (HALF - 1.6) + rx * (HALF - 1.8), hz = cz + dir[1] * (HALF - 1.6) + rz * (HALF - 1.8);
-      rectOutline(white, hx - 1.3, hz - 1.3, hx + 1.3, hz + 1.3, 0.12);
-      decal('待轉', hx, hz, rx, rz, 1.8);
-    }
-    if (approach === 'N') plane(white, cx, cz + d, cx + HALF, cz + d + 0.5, Y);
-    if (approach === 'S') plane(white, cx - HALF, cz - d - 0.5, cx, cz - d, Y);
-    if (approach === 'E') plane(white, cx - d - 0.5, cz, cx - d, cz + HALF, Y);
-    if (approach === 'W') plane(white, cx + d, cz - HALF, cx + d + 0.5, cz, Y);
+    const { cx, cz } = ix, [dx, dz] = APPROACH[approach], rx = -dz, rz = dx;
+    const P = (along, lat) => [cx - dx * along + rx * lat, cz - dz * along + rz * lat]; // upstream of the junction, lat to the right
+    const fill = (r) => plane(white, r[0], r[2], r[1], r[3], Y);
+    const full = oneWayIx(ix) && dz !== 0;   // the one-way street's stop line spans its whole width
+    const l0 = full ? -HALF : 0;
+    fill(rectOf(P(STOP, l0), P(STOP + 0.4, HALF)));                       // 停止線 40 cm
+    if (ix.type !== 'signal') return;
+    // 機慢車停等區 behind the stop line (its front edge shares the stop line; the outer side shares the edge line)
+    fill(rectOf(P(BOX1 - 0.2, l0 + 0.25), P(BOX1, HALF)));               // back line 20 cm
+    if (!full) fill(rectOf(P(STOP, 0.25), P(BOX1, 0.4)));                  // inner side 15 cm
+    world.scooterBoxes.push({ rect: rectOf(P(STOP, l0), P(BOX1, HALF)), ix, axis: dz !== 0 ? 'v' : 'h' });
+    const m = P((STOP + BOX1) / 2 + 0.2, (l0 + HALF) / 2);
+    decal('機車', m[0], m[1], dx, dz, 2.6);
+    // 機慢車左轉待轉區: right-front of this approach, in the cross street just before its crosswalk. Riders
+    // wait there facing left (the way they are turning), so the box sits in that direction's lanes.
+    const hx = -rx, hz = -rz;                                              // heading after the turn
+    if (oneWayIx(ix) && hz > 0) return;                                    // would face the wrong way down the one-way street
+    const H = (along, lat) => [cx + rx * along + dx * lat, cz + rz * along + dz * lat];
+    const hr = rectOf(H(HOOK0, 2.2), H(HOOK1, 5.4));
+    rectOutline(white, hr[0], hr[2], hr[1], hr[3], 0.15);
+    const hc = H((HOOK0 + HOOK1) / 2, 3.8);
+    decal('待轉區', hc[0], hc[1], hx, hz, 2.4);
   };
   for (const ix of intersections) {
     if (ix.type === 'signal') {
@@ -284,8 +330,9 @@ export function buildWorld(scene) {
         if ((s === 'n' && ix.cz === -140 && ix.cx !== 0) || (s === 's' && ix.cz === 140 && ix.cx !== 0)) continue;
         if ((s === 'w' && ix.cx === -140 && ix.cz !== 0) || (s === 'e' && ix.cx === 140 && ix.cz !== 0)) continue;
         addCrosswalk(ix, s);
+        pedSignals(crosswalks[crosswalks.length - 1]);
       }
-      for (const a of ['N', 'S', 'E', 'W']) stopLine(ix, a);
+      for (const a of ['N', 'S', 'E', 'W']) if (!(oneWayIx(ix) && a === 'S')) stopLine(ix, a);
     } else if (ix.type === 'stop') {
       if (ix.minor === 'h') {
         const fromWest = ix.cx > 0; // road ends at the outer vertical road; traffic arrives heading outward
@@ -294,7 +341,7 @@ export function buildWorld(scene) {
       } else {
         const fromNorth = ix.cz > 0;
         addCrosswalk(ix, fromNorth ? 'n' : 's');
-        stopLine(ix, fromNorth ? 'S' : 'N');
+        if (!(oneWayIx(ix) && fromNorth)) stopLine(ix, fromNorth ? 'S' : 'N'); // no southbound traffic on the one-way street
       }
     }
   }
@@ -306,12 +353,9 @@ export function buildWorld(scene) {
   ];
   for (const [axis, c, side, start] of curbSpots) {
     const from = start + 18, to = start + 52;
-    const off = side * (HALF - 0.25);
-    solid(red, axis, c + off, from, to, 0.35);
     redCurbs.push({ axis, c, side, from, to });
   }
   const yellowCurbs = [['h', 0, -1, -140], ['h', 0, -1, 0], ['v', 0, 1, -140], ['h', 140, -1, -70], ['v', 70, -1, -140], ['h', -70, 1, -140], ['v', 140, 1, 70]];
-  for (const [axis, c, side, start] of yellowCurbs) solid(yellow, axis, c + side * (HALF - 0.25), start + 18, start + 52, 0.3);
 
   const markMat = (col) => new THREE.MeshBasicMaterial({ color: col });
   if (white.length) scene.add(new THREE.Mesh(mergeGeometries(white), markMat(0xf7f4ea)));
@@ -491,12 +535,12 @@ export function buildWorld(scene) {
   }
 
   /* traffic signals (static parts merged, lamps instanced) & street-name plates */
-  const POLE_C = 0x6f7894, HOUSING_C = 0x2f3346;
+  const POLE_C = 0x6f7894, HOUSING_C = SIG_BOX;
   const lampCol = {
-    r: new THREE.Color(3.2, 0.35, 0.3), y: new THREE.Color(3.0, 2.1, 0.3), g: new THREE.Color(0.3, 2.8, 1.4), off: new THREE.Color(0x2b2e3d),
+    r: new THREE.Color(2.6, 0.16, 0.1), y: new THREE.Color(2.8, 1.7, 0.2), g: new THREE.Color(0.15, 2.3, 1.15), off: new THREE.Color(0x1f2a24),
   };
   const lampSpots = [];
-  const approaches = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+  const approaches = APPROACH;
   const placeSignal = (ix, ap) => {
     const [dx, dz] = approaches[ap];
     const rx = -dz, rz = dx; // right vector
@@ -510,16 +554,23 @@ export function buildWorld(scene) {
     kbox(B.solid, hx, 6.3, hz, 2.4, 0.9, 0.5, HOUSING_C, hry);
     hull(B.outline, hx, 6.3, hz, 2.4, 0.9, 0.5, 0.06, hry);
     const T = frame(hx, 6.3, hz, hry), lamps = {};
-    ['r', 'y', 'g'].forEach((k, n) => { lamps[k] = lampSpots.length; lampSpots.push({ p: T((n - 1) * 0.75, 0, 0.26), ry: hry }); });
-    ix.housings.push({ axis, lamps, state: null });
+    ['r', 'y', 'g'].forEach((k, n) => {
+      lamps[k] = lampSpots.length; lampSpots.push({ p: T((n - 1) * 0.75, 0, 0.26), ry: hry });
+      const v = T((n - 1) * 0.75, 0.37, 0.42); kbox(B.solid, v[0], v[1], v[2], 0.72, 0.05, 0.34, HOUSING_C, hry); // 罩簷
+    });
+    const cd = T(-1.6, 0, 0);
+    kbox(B.solid, cd[0], cd[1], cd[2], 0.8, 0.8, 0.46, HOUSING_C, hry); hull(B.outline, cd[0], cd[1], cd[2], 0.8, 0.8, 0.46, 0.05, hry);
+    const d10 = SIG.digit(T(-1.76, 0, 0.235), hry, 0.27, 0.43), d1 = SIG.digit(T(-1.44, 0, 0.235), hry, 0.27, 0.43);
+    ix.housings.push({ axis, lamps, state: null, d10, d1 });
     armPlate(S, ix, dx, dz, cornerX, cornerZ, rx, rz);
   };
   /** sign on a post; reg from the road-sign atlas. shape: 'circle' | 'oct' | 'rect' */
-  const signPost = (x, z, reg, faceAngle, h = 3.2, shape = 'circle') => {
+  const signPost = (x, z, reg, faceAngle, h = 2.35, shape = 'circle') => {
     cyl(B.solid, x, 0, z, 0.08, 0.08, h, 6, POLE_C);
     const fx = x + Math.sin(faceAngle) * 0.1, fz = z + Math.cos(faceAngle) * 0.1; // face mounted in front of the post
     if (shape === 'rect') S.rect(fx, h + 0.4, fz, 1.8, 0.9, faceAngle, reg, 0.05);
     else if (shape === 'oct') S.shape(fx, h + 0.4, fz, 1.6, 1.6, faceAngle, reg, S.stopBack());
+    else if (shape === 'tri') S.shape(fx, h + 0.4, fz, 1.6, 1.4, faceAngle, reg, S.triBack());
     else S.shape(fx, h + 0.4, fz, 1.5, 1.5, faceAngle, reg, S.discBack());
     colliders.circles.push({ x, z, r: 0.25, kind: 'pole' });
   };
@@ -530,15 +581,17 @@ export function buildWorld(scene) {
         // skip approaches that come from outside the road network
         const fromX = ix.cx - dx * 20, fromZ = ix.cz - dz * 20;
         const info = roadInfo(fromX, fromZ);
-        if (info.type !== 'road') continue;
+        if (info.type !== 'road' || (oneWayIx(ix) && ap === 'S')) continue;
         placeSignal(ix, ap);
       }
     } else if (ix.type === 'stop') {
       const ap = ix.minor === 'h' ? (ix.cx > 0 ? 'E' : 'W') : (ix.cz > 0 ? 'S' : 'N');
+      if (oneWayIx(ix) && ap === 'S') continue;
       const [dx, dz] = approaches[ap];
       const rx = -dz, rz = dx;
-      signPost(ix.cx - dx * (HALF + 3) + rx * (HALF + 1.5), ix.cz - dz * (HALF + 3) + rz * (HALF + 1.5), S.stop(), Math.atan2(-dx, -dz), 2.6, 'oct');
-      decal('停', ix.cx - dx * (HALF + 9) + rx * 3, ix.cz - dz * (HALF + 9) + rz * 3, dx, dz, 3.4); // painted 停
+      // 停車再開 level with the stop line (§58); the painted 停 just before it (§177)
+      signPost(ix.cx - dx * (STOP + 0.2) + rx * (HALF + 1.4), ix.cz - dz * (STOP + 0.2) + rz * (HALF + 1.4), S.stop(), Math.atan2(-dx, -dz), 2.3, 'oct');
+      decal('停', ix.cx - dx * (STOP + 3.4) + rx * 3, ix.cz - dz * (STOP + 3.4) + rz * 3, dx, dz, 3.4);
     }
   }
   const lampMesh = new THREE.InstancedMesh(new THREE.CircleGeometry(0.32, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }), lampSpots.length);
@@ -549,26 +602,33 @@ export function buildWorld(scene) {
   lampMesh.frustumCulled = false;
   scene.add(lampMesh);
 
-  // speed / one-way signs
-  // school zone entries
+  // 最高速限 at the school zone's entrances (30) and again where it ends (50), on the driver's right (§85)
   const s30 = S.speedMax(30), s50 = S.speedMax(50);
-  signPost(-8, 20, s30, Math.PI / 2); signPost(84, -20, s30, -Math.PI / 2); signPost(20, -84, s30, Math.PI); signPost(50, 14, s30, 0);
-  signPost(-8.5, -110, s50, Math.PI / 2); signPost(110, 8.5, s50, 0); signPost(-110, -8.5, s50, Math.PI);
-  // one-way at x=70: no entry for southbound at each intersection's north side, one-way arrows
+  const RY = { N: 0, S: Math.PI, E: -Math.PI / 2, W: Math.PI / 2 }; // panel faces traffic travelling N / S / E / W
+  for (const [x, z, d] of [[8.5, 15, 'N'], [78.5, 15, 'N'], [-8.5, -85, 'S'], [-15, 8.5, 'E'], [-15, -61.5, 'E'], [85, -8.5, 'W'], [85, -78.5, 'W']]) signPost(x, z, s30, RY[d]);
+  // 速度限制標字: yellow 30 in the lane just inside the zone (§179)
+  for (const [x, z, dx, dz] of [[3, -22, 0, -1], [73, -22, 0, -1], [-3, -48, 0, 1], [22, 3, 1, 0], [22, -67, 1, 0], [48, -3, -1, 0], [48, -73, -1, 0]]) decal('30', x, z, dx, dz, 3, '#ffc94a', 2.2);
+  for (const [x, z, d] of [[8.5, -92, 'N'], [78.5, -92, 'N'], [-8.5, 24, 'S'], [94, 8.5, 'E'], [94, -61.5, 'E'], [-22, -8.5, 'W'], [-22, -78.5, 'W']]) signPost(x, z, s50, RY[d]);
+  // 復興路 runs one-way northbound: 禁止進入 where the street would be entered southbound (§73), and a
+  // two-sided 單行道 plate parallel to the street on the corner, arrow pointing the legal way (§63, 遵16)
   for (const cz of LINES) {
-    if (cz > -140) signPost(ONE_WAY_X + HALF + 1.5, cz - HALF - 2, S.noEntry(), Math.PI, 2.8);
-    if (cz < 140) signPost(ONE_WAY_X - HALF - 1.5, cz + HALF + 12, S.oneWay(), Math.PI / 2, 3, 'rect');
+    if (cz < 140) signPost(ONE_WAY_X - HALF - 1.8, cz + CW1 + 2.2, S.noEntry(), Math.PI);
+    if (cz < 140) {
+      const x = ONE_WAY_X - HALF - 1.6, z = cz - HALF - 1.6; // NW corner: free, as no southbound signal stands there
+      cyl(B.solid, x, 0, z, 0.08, 0.08, 2.4, 6, POLE_C); colliders.circles.push({ x, z, r: 0.25, kind: 'pole' });
+      S.rect(x + 0.06, 2.5, z, 1.8, 0.9, Math.PI / 2, S.oneWay(), 0.05);
+      S.rect(x - 0.06, 2.5, z, 1.8, 0.9, -Math.PI / 2, S.oneWay(true), 0.05);
+    }
   }
 
   /* speed cameras (測速照相) */
-  for (const [x, z, sx, sz, face] of [[100, 8.5, 45, 8.5, -Math.PI / 2], [8.5, -105, 8.5, -45, Math.PI], [0, -208.5, 60, -208.5, Math.PI / 2], [-105, -61.5, -45, -61.5, Math.PI / 2]]) {
+  for (const [x, z, sx, sz, face] of [[100, 8.5, -22, 8.5, -Math.PI / 2], [8.5, -105, 8.5, 24, Math.PI], [-125, -208.5, 180, -208.5, Math.PI / 2], [-105, -78.5, 24, -78.5, Math.PI / 2]]) {
     cyl(B.solid, x, 0, z, 0.14, 0.16, 5.2, 8, POLE_C);
     kbox(B.solid, x, 5.2, z, 0.7, 0.6, 1.1, 0xf0f2f8, face); hull(B.outline, x, 5.2, z, 0.7, 0.6, 1.1, 0.05, face);
     kbox(B.solid, x - Math.sin(face) * 0.56, 5.2, z - Math.cos(face) * 0.56, 0.4, 0.4, 0.04, 0x222233, face);
     colliders.circles.push({ x, z, r: 0.35, kind: 'pole' });
-    cyl(B.solid, sx, 0, sz, 0.08, 0.08, 3, 6, POLE_C);
     const tx = x - sx, tz = z - sz, tl = Math.hypot(tx, tz); // drivers pass the warning, then the camera
-    S.rect(sx - tx / tl * 0.1, 3.3, sz - tz / tl * 0.1, 2, 1, Math.atan2(-tx / tl, -tz / tl), S.camWarn(), 0.05);
+    signPost(sx, sz, S.camWarn(), Math.atan2(-tx / tl, -tz / tl), 2.3, 'tri');
     world.cameras.push({ x, z });
   }
 
@@ -581,6 +641,35 @@ export function buildWorld(scene) {
       cyl(B.solid, x, 0.47, z, 0.2, 0.24, 0.14, 10, 0xffffff, { caps: false });
       kbox(B.solid, x, 0.04, z, 0.7, 0.08, 0.7, 0xff7a2f);
       colliders.circles.push({ x, z, r: 0.3, kind: 'cone' });
+    }
+  }
+
+  // 人行道機車停車格: rows of scooters parked nose-out in white bays on the wide sidewalks, the way Taiwanese
+  // streets look (§190: bays off the carriageway may use 5 cm lines). Bays skip the street trees and lamps.
+  const SCOOTER_COLS = [0xf4f4f0, 0x2b2f3a, 0xd8432f, 0x3c7bd0, 0xf2c23a, 0x8fbf6a, 0xe9a0b8, 0x9aa3ad, 0x5a3d8c];
+  for (const [axis, c, side, from, to] of [['v', ONE_WAY_X, -1, 0, 70], ['v', 140, -1, 0, 70], ['v', -140, 1, 0, 70], ['h', 0, -1, -140, -70]]) {
+    const lat = (o) => c + side * (HALF + o), y = 0.212, row = [];
+    for (let u = from + 19; u + 1 <= to - 19; u += 1) {
+      const t = ((u + 0.5 - from - 18) % 12 + 12) % 12;
+      if (t < 1.1 || t > 10.9) { if (row.length) row.push(null); continue; }   // street tree / lamp
+      row.push(u);
+    }
+    // group consecutive slots into bays, outline each bay and divide it into 1 m slots
+    const bays = []; let cur = null;
+    for (const u of row) { if (u === null) { cur = null; continue; } if (!cur) { cur = [u, u + 1]; bays.push(cur); } else cur[1] = u + 1; }
+    for (const [u0, u1] of bays) {
+      const a = lat(0.35), b = lat(2.15), lo = Math.min(a, b), hi = Math.max(a, b);
+      const line = (p0, p1, q0, q1) => axis === 'v' ? plane(white, q0, p0, q1, p1, y) : plane(white, p0, q0, p1, q1, y);
+      for (let u = u0; u <= u1 + 1e-6; u += 1) line(u - 0.03, u + 0.03, lo, hi);        // slot dividers
+      line(u0, u1, lo, lo + 0.06); line(u0, u1, hi - 0.06, hi);                          // front and back
+      for (let u = u0; u < u1; u += 1) {
+        if (R() < 0.3) continue;
+        const along = u + 0.5 + (R() - 0.5) * 0.12, l = lat(1.25);
+        const x = axis === 'v' ? l : along, z = axis === 'v' ? along : l;
+        const ry = (axis === 'v' ? -side * Math.PI / 2 : (side > 0 ? Math.PI : 0)) + (R() - 0.5) * 0.14; // nose towards the road
+        B.scooter(x, z, ry, SCOOTER_COLS[Math.floor(R() * SCOOTER_COLS.length)]);
+        colliders.circles.push({ x, z, r: 0.5, kind: 'pole' });
+      }
     }
   }
 
@@ -675,16 +764,18 @@ export function buildWorld(scene) {
 
   /* bake all batches */
   for (const d of textDecals) {
-    const s = d.size / 2, ux = d.dx, uz = d.dz, rx = -uz, rz = ux;
+    const s = d.size / 2, L = s * d.stretch, ux = d.dx, uz = d.dz, rx = -uz, rz = ux; // road words are drawn tall along the lane
     const Pq = (a, b) => [d.x + rx * a + ux * b, 0.075, d.z + rz * a + uz * b];
-    S.geo.quad(Pq(-s, -s), Pq(s, -s), Pq(s, s), Pq(-s, s), S.paint(d.text).uv, 0xffffff);
+    S.geo.quad(Pq(-s, -L), Pq(s, -L), Pq(s, L), Pq(-s, L), S.paint(d.text, d.col).uv, 0xffffff);
   }
   B.finish(scene);
+  SIG.build(scene);
   const roadSigns = S.build();
   if (roadSigns.mesh) scene.add(roadSigns.mesh);
   world.batches = B;
 
   /* signal update */
+  const CD_RED = [1.7, 0.22, 0.16], CD_GREEN = [0.3, 1.6, 0.75], PED_RED = [1.5, 0.12, 0.08], PED_GREEN = [0.22, 1.6, 0.75], PED_OFF = [0.07, 0.07, 0.08];
   world.updateSignals = (t) => {
     let dirty = false;
     for (const ix of intersections) {
@@ -697,6 +788,25 @@ export function buildWorld(scene) {
       }
     }
     if (dirty) lampMesh.instanceColor.needsUpdate = true;
+    // countdowns: red seconds left on the vehicle signal; on the pedestrian signal the walking figure
+    // strides, quickens in the last 10 s and flashes in the last 4 s while the green seconds run down
+    for (const ix of intersections) {
+      if (ix.type !== 'signal') continue;
+      for (const h of ix.housings) {
+        const n = h.state === 'r' ? Math.min(99, Math.ceil(lightLeft(ix, h.axis, t))) : -1;
+        SIG.set('digit', h.d10, n >= 10 ? (n / 10) | 0 : BLANK, CD_RED);
+        SIG.set('digit', h.d1, n >= 0 ? n % 10 : BLANK, CD_RED);
+      }
+    }
+    for (const h of world.pedHeads) {
+      const walk = lightFor(h.ix, h.axis, t) === 'g', left = walk ? lightLeft(h.ix, h.axis, t) : 0;
+      const lit = !walk || left > 4 || (t % 0.6) < 0.36, stride = ((t * (left < 10 ? 4 : 2)) | 0) % 2 ? WALK_A : WALK_B;
+      SIG.set('lens', h.red, STAND, walk ? PED_OFF : PED_RED);
+      SIG.set('lens', h.green, walk ? stride : WALK_A, walk && lit ? PED_GREEN : PED_OFF);
+      const n = walk ? Math.min(99, Math.ceil(left)) : -1;
+      SIG.set('digit', h.d10, n >= 10 ? (n / 10) | 0 : BLANK, CD_GREEN);
+      SIG.set('digit', h.d1, n >= 0 ? n % 10 : BLANK, CD_GREEN);
+    }
   };
   world.setNight = (k) => {
     world.lampHeadMat.color.setRGB(1.2 + k * 2.2, 1.1 + k * 1.8, 0.9 + k * 1.0);
