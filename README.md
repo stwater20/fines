@@ -142,6 +142,18 @@ fines/
 
 > 本專案為交通安全教育與娛樂用途，**不構成法律意見**。請遵守交通規則——在遊戲裡被開罰單很好笑，在現實裡不是。
 
+## SecTools.tw 其他作品
+
+罰單物語是 [SecTools.tw](https://sectools.tw/) 的作品之一。遊戲選單的「更多遊戲」分頁、城裡的壁面廣告看板和晴空廣播，也會介紹這些鄰居：
+
+| 類型 | 作品 |
+|---|---|
+| 3D 模擬與小遊戲 | [火車駕駛模擬](https://train.sectools.tw/)・[停好停滿 Park Formosa](https://car.sectools.tw/)・[資安航空](https://airplane.sectools.tw/)・[Roadster Rush 極速電能狂飆](https://tesla-roadster.sectools.tw/)・[戰艦大和](https://ship.sectools.tw/)・[進化狂奔](https://evo.sectools.tw/) |
+| 開車族的生活工具 | [計程車跳表估算](https://taxi.sectools.tw/)・[台灣油價預測](https://oil-price.sectools.tw/)・[颱風假機率計算器](https://typhoon.sectools.tw/)・[台灣連假倒數](https://taiwan-holiday-countdown.sectools.tw/)・[台北](https://tpe-trash-countdown.sectools.tw/)／[新北](https://ntpc-trash-countdown.sectools.tw/)垃圾車倒數 |
+| 資安工具 | [密碼外洩查詢與強度檢測](https://password.sectools.tw/)・[SecTools 資安工具箱](https://tools.sectools.tw/)・[台灣資安活動倒數](https://taiwan-security-deadlines.sectools.tw/) |
+
+全部作品見 <https://sectools.tw/tools>。站內與遊戲裡的推薦清單都由 `tools/sectools_data.py` 產生。
+
 ## 致謝
 
 - [three.js](https://threejs.org/)（MIT）

@@ -1,6 +1,7 @@
 // DOM HUD, ticket gacha reveal, codex, start screen, touch controls
 // 湯街提燈 × 暖光玻璃 Lantern Glass：暖色玻璃 HUD（白天亮玻璃＋墨色字、夜晚琥珀玻璃＋奶油色字）
 import { VIOLATIONS } from '../violations-data.js';
+import { SECTOOLS, SECTOOLS_CATS, SECTOOLS_ALL, ST } from '../sectools-data.js';
 import * as W from './world.js'; // 命名空間匯入：world.js 少了某個匯出也不會讓整個遊戲載入失敗
 import { ACHIEVEMENTS, SKINS, defaultStats, isUnlocked } from './progress.js';
 import { Sound } from './audio.js';
@@ -761,7 +762,7 @@ export class UI {
       <header class="sh-head">
         <div class="sh-title"><small>選單 · MENU</small><h2 id="menu-title"></h2></div>
         <div class="seg" role="tablist" aria-label="選單分頁"><i class="seg-thumb" aria-hidden="true"></i>
-          <button type="button" role="tab" data-tab="codex"></button><button type="button" role="tab" data-tab="ach"></button><button type="button" role="tab" data-tab="garage"></button>
+          <button type="button" role="tab" data-tab="codex"></button><button type="button" role="tab" data-tab="ach"></button><button type="button" role="tab" data-tab="garage"></button><button type="button" role="tab" data-tab="more"></button>
         </div>
         <button type="button" class="gbtn icon x" aria-label="關閉選單">${ICON.close}</button>
       </header>
@@ -815,8 +816,8 @@ export class UI {
     const s = this.save;
     const got = Object.keys(s.collected).length;
     const achGot = ACHIEVEMENTS.filter(a => s.ach[a.id]).length;
-    const labels = { codex: `罰單圖鑑 <b>${got}/${VIOLATIONS.length}</b>`, ach: `成就 <b>${achGot}/${ACHIEVEMENTS.length}</b>`, garage: '車庫' };
-    m.querySelector('#menu-title').textContent = { codex: '罰單圖鑑', ach: '成就', garage: '車庫' }[this.menuTab];
+    const labels = { codex: `罰單圖鑑 <b>${got}/${VIOLATIONS.length}</b>`, ach: `成就 <b>${achGot}/${ACHIEVEMENTS.length}</b>`, garage: '車庫', more: '更多遊戲' };
+    m.querySelector('#menu-title').textContent = { codex: '罰單圖鑑', ach: '成就', garage: '車庫', more: 'SecTools 其他作品' }[this.menuTab];
     m.querySelectorAll('.seg [data-tab]').forEach(b => { b.innerHTML = labels[b.dataset.tab]; b.setAttribute('aria-selected', String(b.dataset.tab === this.menuTab)); });
     let body = '';
     if (this.menuTab === 'codex') {
@@ -832,6 +833,9 @@ export class UI {
         const reward = a.reward ? SKINS.find(k => k.id === a.reward) : null;
         return `<div class="ac ${done ? 'done' : ''}"><span class="ai" aria-hidden="true">${done ? a.icon : '🔒'}</span><div><b>${a.name}</b><small>${a.desc}</small>${reward ? `<em>獎勵：${reward.name}</em>` : ''}</div></div>`;
       }).join('')}</div>`;
+    } else if (this.menuTab === 'more') {
+      // 晴空市的鄰居：SecTools.tw 的其他作品（另開分頁；選單開著時遊戲是暫停的）
+      body = `<p class="menu-sum">罰單物語由 <a href="https://sectools.tw/" target="_blank" rel="noopener">SecTools.tw</a> 製作。開完車還沒玩夠？下面這些也是我們做的，會在新分頁打開，遊戲先幫你暫停。</p>${SECTOOLS_CATS.map(c => `<h3 class="stc-h">${c.name}</h3><div class="stg">${SECTOOLS.filter(t => t.cat === c.id).map(t => `<a class="stc c-${t.cat}" href="${t.url}" target="_blank" rel="noopener" data-st="${t.id}"><span class="st-seal" aria-hidden="true">${t.seal}</span><span class="st-m"><b>${t.name}</b><small>${t.host}</small><em>${t.desc}</em></span></a>`).join('')}</div>`).join('')}<p class="st-all"><a class="gbtn sm" href="${SECTOOLS_ALL}" target="_blank" rel="noopener" data-st="all">看 SecTools.tw 全部作品 ↗</a></p>`;
     } else {
       body = `<p class="menu-sum">選擇你的座駕　·　達成成就解鎖更多造型</p><div class="ggrid2">${SKINS.map(k => {
         const ok = isUnlocked(s, k);
@@ -851,6 +855,9 @@ export class UI {
     this.root.classList.add('modal-open');
     this._segThumb(wasOpen && prevTab !== this.menuTab);
     this.onMenu?.(true, this.menuTab);
+    m.querySelectorAll('#menu-body [data-st]').forEach(a => a.addEventListener('click', () => { // 成就「晴空市的鄰居」
+      s.stats.stVisit = (s.stats.stVisit || 0) + 1; storeSave(s);
+    }));
     m.querySelectorAll('.gk:not(.locked)').forEach(card => {
       const id = card.dataset.skin;
       card.querySelector('.use')?.addEventListener('click', () => { this.onSkin?.(id, s.color); this.toggleMenu('garage', true); this._refocus(`.gk[data-skin="${id}"] .using, .gk[data-skin="${id}"] [data-color].on`); });
@@ -902,6 +909,7 @@ export class UI {
             : `<div class="start-keys">${keys.map(([k, l]) => `<span>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}<em>${l}</em></span>`).join('')}</div>`}
           <nav class="start-nav"><a class="gbtn sm" href="../">回首頁</a><a class="gbtn sm" href="../violations/">違規圖鑑</a><a class="gbtn sm gh" href="https://github.com/stwater20/fines" target="_blank" rel="noopener" aria-label="到 GitHub 為罰單物語按星星"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 .9l2.2 4.5 4.9.7-3.6 3.5.9 4.9L8 12.2l-4.4 2.3.9-4.9L.9 6.1l4.9-.7z"/></svg>GitHub 按星星</a></nav>
           <p class="start-credit">由 <a href="https://sectools.tw/" target="_blank" rel="noopener">SecTools.tw</a> 維護・開源於 GitHub</p>
+          <p class="start-more"><span>也玩玩</span>${['train', 'car', 'airplane', 'evo'].map(id => ST[id]).filter(Boolean).map(t => `<a href="${t.url}" target="_blank" rel="noopener">${t.sign || t.name}</a>`).join('')}</p>
         </div>`;
       s.classList.add('show');
       this.root.classList.add('pre');

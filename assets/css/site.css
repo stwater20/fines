@@ -1468,3 +1468,54 @@ html:has(> body.site) {
 .site .quick-answer p b { color: #8F3F10; margin-right: 6px; }
 .site.stats .s-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 860px) { .site.stats .s-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------------------------------------------------------------- SecTools 其他作品（首頁區塊、違規頁延伸、頁尾） */
+.site .st-lead { max-width: 40em; margin: -8px auto 26px; text-align: center; font-size: 16px; line-height: 1.85; color: var(--ink-2); text-wrap: balance; }
+.site .stgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 268px), 1fr)); gap: 14px; }
+.site .stgrid.one { grid-template-columns: minmax(0, 520px); }
+.site .stcard {
+  --sc: var(--vermilion);
+  position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: 14px;
+  padding: 18px 18px 18px 16px; border-radius: 20px; color: var(--ink); text-decoration: none;
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge); box-shadow: var(--glass-hi), var(--glass-shadow);
+  transition: transform .26s var(--ease), box-shadow .26s ease-out;
+}
+.site .stcard.c-life { --sc: #2F7F5E; }
+.site .stcard.c-sec { --sc: var(--indigo); }
+.site .stcard:hover { transform: translateY(-3px); box-shadow: var(--glass-hi), 0 18px 40px rgba(120, 70, 30, .18); }
+.site .stcard:active { transform: scale(.985); }
+.site .stcard:focus-visible { outline: none; box-shadow: var(--ring), var(--glass-shadow); }
+.site .st-seal {   /* 朱印：圓角方章，微微蓋歪 */
+  display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; flex: none;
+  font: 400 26px/1 var(--head); color: #fff; transform: rotate(-6deg);
+  background: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--sc) 70%, #fff), var(--sc) 62%);
+  box-shadow: inset 0 0 0 2.5px rgba(255, 255, 255, .55), inset 0 0 0 4px var(--sc), 0 4px 10px color-mix(in srgb, var(--sc) 30%, transparent);
+}
+.site .stcard:hover .st-seal { transform: rotate(-2deg) scale(1.04); transition: transform .26s var(--ease); }
+.site .st-main { display: grid; gap: 3px; min-width: 0; }
+.site .st-main b { font: 400 18px/1.4 var(--head); letter-spacing: .03em; word-break: keep-all; overflow-wrap: anywhere; }
+.site .st-main small { font: 600 12.5px/1.3 var(--sans); letter-spacing: .02em; color: color-mix(in srgb, var(--sc) 82%, var(--ink)); overflow-wrap: anywhere; }
+.site .st-desc { margin-top: 4px; font-size: 14.5px; line-height: 1.75; color: var(--ink-2); }
+.site .st-go { width: 18px; height: 18px; margin-top: 3px; color: var(--muted); transition: color .2s, transform .22s var(--ease); }
+.site .st-go .i { width: 18px; height: 18px; }
+.site .stcard:hover .st-go { color: var(--link); transform: translate(2px, -2px); }
+.site .st-aside h2 { margin-bottom: 14px; }
+.site .foot-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; max-width: 60em; margin: 22px auto 0; font-size: 14px; }
+.site .foot-more .fm-h { font-weight: 700; letter-spacing: .08em; color: var(--ink-2); }
+.site .foot-more a { color: var(--link-deep); text-decoration: none; border-bottom: 1px dashed rgba(180, 83, 26, .35); padding: 4px 0; }
+.site .foot-more a:hover { color: var(--link); border-bottom-style: solid; }
+.site .foot-more a:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 4px; }
+.site .foot-more .all { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
+.site .foot-more .all .i { width: 14px; height: 14px; }
+@media (max-width: 720px) {
+  .site .st-lead { margin-top: -4px; font-size: 15px; }
+  .site .stcard { padding: 15px 14px; gap: 12px; }
+  .site .st-seal { width: 42px; height: 42px; font-size: 23px; border-radius: 11px; }
+  .site .foot-more .fm-h { flex-basis: 100%; text-align: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site .stcard, .site .stcard:hover .st-seal, .site .st-go { transition: none; }
+  .site .stcard:hover { transform: none; }
+}

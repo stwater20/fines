@@ -9,6 +9,7 @@ export const ACHIEVEMENTS = [
   { id: 'first-ticket', icon: '🎫', name: '罰單初體驗', desc: '收到人生第一張罰單', check: (s) => s.tickets >= 1 },
   { id: 'collector-10', icon: '📒', name: '罰單收藏家', desc: '收集 10 種不同罰單', check: (s) => collectedCount(s) >= 10, reward: 'itasha' },
   { id: 'collector-all', icon: '👑', name: '罰單全圖鑑', desc: `收集全部 ${VIOLATIONS.length} 種罰單`, check: (s) => collectedCount(s) >= VIOLATIONS.length, reward: 'gold' },
+  { id: 'sectools', icon: '🧭', name: '晴空市的鄰居', desc: '在選單「更多遊戲」逛一個 SecTools.tw 作品', check: (s) => (s.stats.stVisit || 0) >= 1 },
   { id: 'clean-2', icon: '😇', name: '模範駕駛', desc: '連續守法行駛 2 公里', check: (s) => (s.best || 0) >= 2, reward: 'taxi' },
   { id: 'clean-10', icon: '🏅', name: '交通部長', desc: '連續守法行駛 10 公里', check: (s) => (s.best || 0) >= 10 },
   { id: 'signal-10', icon: '💡', name: '方向燈大師', desc: '打方向燈正確轉彎 10 次', check: (s) => s.stats.signalTurns >= 10 },
@@ -40,7 +41,7 @@ export const SKINS = [
 ];
 
 export function defaultStats() {
-  return { drive: 0, beltFirst: false, signalTurns: 0, yields: 0, reports: 0, reportedBy: 0, sanbaoSeen: 0, maxKmh: 0, camFlash: 0, mailed: 0, quickStop: 0, maxBatch: 0, ringSides: [], market: false, temple: false, garbage: 0, ambulanceYield: 0, nightDrive: 0 };
+  return { stVisit: 0, drive: 0, beltFirst: false, signalTurns: 0, yields: 0, reports: 0, reportedBy: 0, sanbaoSeen: 0, maxKmh: 0, camFlash: 0, mailed: 0, quickStop: 0, maxBatch: 0, ringSides: [], market: false, temple: false, garbage: 0, ambulanceYield: 0, nightDrive: 0 };
 }
 
 export function isUnlocked(save, skin) {

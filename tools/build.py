@@ -3,7 +3,7 @@
 
 用法：python3 tools/build.py
 產生：index.html、play/、violations/、各違規獨立頁、sitemap.xml、robots.txt、404.html、
-      assets/js/violations-data.js、assets/img/og.png、assets/img/favicon.svg
+      assets/js/violations-data.js、assets/js/sectools-data.js、assets/img/og.png、assets/img/favicon.svg
 
 視覺：「湯街提燈 × 暖光玻璃 Lantern Glass」。樣式在 assets/css/site.css；
 本檔負責結構、內嵌 SVG（提燈、印章、首頁黃昏湯街插畫）與 OG 圖。
@@ -18,6 +18,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from violations_data import VIOLATIONS, CATEGORIES, LAW_PCODE, SEARCH_ALIASES, REAL_LIFE, rarity  # noqa: E402
 from guides_data import GUIDES  # noqa: E402
+from sectools_data import SECTOOLS, SECTOOLS_ALL, SECTOOLS_BY_ID, SECTOOLS_CATS, SECTOOLS_FEATURED, SECTOOLS_FOOTER, SECTOOLS_FOR_VIOLATION  # noqa: E402
 BY_SLUG = {v['slug']: v for v in VIOLATIONS}
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -125,6 +126,7 @@ SPRITE = """<svg class="sprite" width="0" height="0" aria-hidden="true" focusabl
 <symbol id="i-chart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5h17"/><path d="M6 16.5v-4M10.5 16.5V8M15 16.5v-6M19.5 16.5V5"/></g></symbol>
 <symbol id="seal" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="13" fill="#D9432B"/><rect x="6.5" y="6.5" width="51" height="51" rx="9" fill="none" stroke="#FFF3E2" stroke-width="2"/><g fill="none" stroke="#FFF8EC" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="15" y="12" width="34" height="9.5" rx="1.5"/><path d="M26.3 12v9.5M37.7 12v9.5M20.5 26h6M14.5 31h18M17 36h12.5M17 41h12.5"/><rect x="17" y="45.5" width="12.5" height="7" rx="1"/><path d="M39.5 29v14M48 26v23.5q0 3-3 3h-2.5"/></g></symbol>
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.5 5.6v12.8c0 .8.9 1.3 1.6.9l10-6.4c.6-.4.6-1.3 0-1.7l-10-6.4c-.7-.5-1.6 0-1.6.8z" fill="currentColor"/></symbol>
+<symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.2 4.8 11 13M18 14v4.2A1.8 1.8 0 0 1 16.2 20H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H10" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13M12.5 6.5 18 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="i-city" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l5-2.5V21M10 21V4.5l6 3V21M16 21v-9l3.5 1.5V21"/><path d="M12.5 10h1M12.5 13.5h1M12.5 17h1M7 13h1M7 16.5h1"/></g></symbol>
 <symbol id="i-cam" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="13" height="10" rx="2.5"/><circle cx="9.5" cy="12" r="2.6"/><path d="M16 10.2l5-2.2v8l-5-2.2M5.5 4.5l1.5 2.5M10 4v3"/></g></symbol>
@@ -226,9 +228,17 @@ def footer(prefix):
     </a>
     {gh_star()}
   </div>
+  {foot_more()}
   <p class="foot-copy"><span>© {YEAR} <a href="{SECTOOLS_URL}" target="_blank" rel="noopener">SecTools.tw</a></span><span>{SITE_NAME} {SITE_EN}</span><span>Coded by <a href="{AUTHOR_URL}" target="_blank" rel="noopener">Sean S. Chen</a></span><span><a href="{GITHUB_URL}/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a></span></p>
 </footer>
 <script src="{prefix}assets/js/site.js" defer></script>"""
+
+
+def foot_more():
+    """頁尾的 SecTools 其他作品連結列。"""
+    links = "".join(f'<a href="{SECTOOLS_BY_ID[k]["url"]}" target="_blank" rel="noopener">{e(SECTOOLS_BY_ID[k].get("sign", SECTOOLS_BY_ID[k]["name"]))}</a>' for k in SECTOOLS_FOOTER)
+    return (f'<nav class="foot-more" aria-label="SecTools.tw 其他作品"><span class="fm-h">SecTools 其他作品</span>{links}'
+            f'<a class="all" href="{SECTOOLS_ALL}" target="_blank" rel="noopener">全部作品{use("i-arrow")}</a></nav>')
 
 
 def gh_star(cls=""):
@@ -670,6 +680,13 @@ def build_home():
   <div class="ggrid">{guide_cards('')}</div>
 </section>
 
+<section class="band more-st" aria-labelledby="st-h">
+  <div class="sec-head">{ORN}<h2 id="st-h">SecTools 其他作品</h2><p>MORE FROM SECTOOLS.TW</p></div>
+  <p class="st-lead">罰單物語由 <a href="{SECTOOLS_URL}" target="_blank" rel="noopener">SecTools.tw</a> 製作。開完車還沒玩夠？當一回火車司機、挑戰地獄車位，或是順手查查油價和颱風假。</p>
+  <div class="stgrid">{"".join(st_card(SECTOOLS_BY_ID[k]) for k in SECTOOLS_FEATURED)}</div>
+  <p class="center more"><a class="btn-ghost" href="{SECTOOLS_ALL}" target="_blank" rel="noopener"><span>看 SecTools.tw 全部作品</span>{use("i-ext")}</a></p>
+</section>
+
 <section class="band howto">
   {sec_head("操作方式", "CONTROLS")}
   <dl class="keys">
@@ -774,6 +791,9 @@ def build_violation(v, idx):
     if len(related) < 3:
         related += [x for x in VIOLATIONS if x not in related and x is not v][: 3 - len(related)]
     rel_html = "".join(card(x, prefix) for x in related[:3])
+    st_pick = SECTOOLS_FOR_VIOLATION.get(v["slug"])  # 只在情境真的對得上時推薦（例如酒駕→計程車）
+    st_aside = (f'    <aside class="block st-aside" aria-labelledby="st-h"><h2 id="st-h">{ORN}延伸小工具</h2>'
+                f'<div class="stgrid one">{st_card(SECTOOLS_BY_ID[st_pick[0]], st_pick[1])}</div></aside>\n' if st_pick else "")
     prev_v = VIOLATIONS[idx - 1]
     next_v = VIOLATIONS[(idx + 1) % len(VIOLATIONS)]
     gl = [g for g in GUIDES if any(v['slug'] in sec[2] for sec in g['sections'])]
@@ -821,7 +841,7 @@ def build_violation(v, idx):
       <h2>{ORN}如何避免被開罰</h2>
       <ul class="tips">{tips}</ul>
     </section>
-
+{st_aside}
     <section class="block">
       <h2>{ORN}常見問題</h2>
       <div class="faq">{faq_html}</div>
@@ -882,6 +902,14 @@ def build_play():
 </html>
 """
     write("play/index.html", head(title=title, desc=desc, path="/play/", prefix=prefix, jsonld=ld, extra_head=importmap) + body)
+
+
+def st_card(s, note=""):
+    """SecTools 作品卡：印章字＋名稱＋網址＋一句介紹，另開分頁。"""
+    return (f'<a class="stcard c-{s["cat"]}" href="{s["url"]}" target="_blank" rel="noopener">'
+            f'<span class="st-seal" aria-hidden="true">{s["seal"]}</span>'
+            f'<span class="st-main"><b>{e(s["name"])}</b><small>{s["host"]}</small><span class="st-desc">{e(note or s["desc"])}</span></span>'
+            f'<span class="st-go" aria-hidden="true">{use("i-ext")}</span></a>')
 
 
 def guide_cards(prefix, items=None):
@@ -988,6 +1016,12 @@ def build_js_data():
           "// 由 tools/build.py 產生，請勿手動編輯\nexport const VIOLATIONS = "
           + json.dumps(data, ensure_ascii=False, indent=1) + ";\n"
           + "export const BY_SLUG = Object.fromEntries(VIOLATIONS.map(v => [v.slug, v]));\n")
+    write("assets/js/sectools-data.js",
+          "// 由 tools/build.py 依 tools/sectools_data.py 產生，請勿手動編輯\n"
+          + f"export const SECTOOLS_ALL = {json.dumps(SECTOOLS_ALL)};\n"
+          + "export const SECTOOLS_CATS = " + json.dumps([{"id": c, "name": n} for c, n in SECTOOLS_CATS], ensure_ascii=False) + ";\n"
+          + "export const SECTOOLS = " + json.dumps(SECTOOLS, ensure_ascii=False, indent=1) + ";\n"
+          + "export const ST = Object.fromEntries(SECTOOLS.map(s => [s.id, s]));\n")
 
 
 def build_og():

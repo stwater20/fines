@@ -10,6 +10,7 @@ import { house, lotBuilding, arcadeRow, betel, lanternTower } from './city.js';
 import { buildOnsen } from './onsen.js';
 import { buildFreeway, buildCitySigns, armPlate } from './signage.js';
 import { DISTRICTS, FREEWAY, CONNECTOR, streetName, districtAt } from './streets.js';
+import { ST } from '../sectools-data.js';
 
 export { DISTRICTS };
 
@@ -400,6 +401,49 @@ export function buildWorld(scene) {
   /** merged toon box with outline */
   const mbox = (x, y, z, w, h, d, col, t = 0.1, ry = 0) => { kbox(B.solid, x, y, z, w, h, d, col, ry); if (t) hull(B.outline, x, y, z, w, h, d, t, ry); };
 
+  /* 壁面廣告看板：晴空市的鄰居 SecTools.tw 的作品。只放跟開車族合得來的，夜市（酒駕情境）對面的是計程車。 */
+  const WALL_ADS = {
+    '-70,70:01': ['oil-price', '加油前先看：下週油價漲還是跌'], '0,70:11': ['airplane', '開膩了車？從桃園起飛去成田'],
+    '0,0:10': ['car', '倒車入庫、夜市巷口，你停得進去嗎'], '70,0:10': ['train', '換你當火車司機，停準月台蓋紀念章'],
+    '-140,0:10': ['taxi', '喝酒不開車：叫車前先估車資'], '70,-140:11': ['password', '你的密碼外洩了嗎？在瀏覽器裡就能查'],
+    '0,-140:01': ['typhoon', '明天放颱風假嗎？算給你看'],
+  };
+  const AD_COL = { game: '#d9432b', life: '#2f7f5e', sec: '#2e4a6b' };
+  /** framed wall billboard on the facade that faces the street */
+  function wallBillboard(f, face, [id, line]) {
+    const s = ST[id]; if (!s || !f) return;
+    const col = AD_COL[s.cat] || '#d9432b';
+    const tex = canvasTex(1024, 320, (g, w, h) => {
+      g.fillStyle = '#fff6e4'; g.fillRect(0, 0, w, h);
+      g.fillStyle = col; g.fillRect(0, 0, w, 14); g.fillRect(0, h - 14, w, 14);
+      g.save(); g.translate(150, h / 2); g.rotate(-0.1); g.fillStyle = col;
+      g.beginPath(); g.roundRect(-104, -104, 208, 208, 30); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 6; g.beginPath(); g.roundRect(-90, -90, 180, 180, 22); g.stroke();
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 140px ${FONT}`; g.fillText(s.seal, 0, 8); g.restore();
+      const x0 = 300, mw = w - x0 - 40;
+      g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      const title = s.sign || s.name; let px = 104;
+      g.font = `900 ${px}px ${FONT}`; while (px > 40 && g.measureText(title).width > mw) g.font = `900 ${--px}px ${FONT}`;
+      g.fillStyle = '#3a2a1f'; g.fillText(title, x0, 140);
+      px = 40; g.font = `700 ${px}px ${FONT}`; while (px > 20 && g.measureText(line).width > mw) g.font = `700 ${--px}px ${FONT}`;
+      g.fillStyle = '#6b5444'; g.fillText(line, x0, 205);
+      g.font = `800 42px ${FONT}`; g.fillStyle = col; g.fillText(s.host, x0, 272);
+    });
+    const [fx, fz] = face, ry = Math.atan2(fx, fz);
+    // 壁面大型廣告：掛在面向馬路的外牆二、三樓，開車經過抬頭就看得到
+    const faceW = fx ? f.z1 - f.z0 : f.x1 - f.x0, W = Math.min(12, faceW - 2.4), H = W * 0.3125, y0 = 7.8;
+    const cx = fx ? (fx > 0 ? f.x1 : f.x0) + fx * 0.58 : (f.x0 + f.x1) / 2, cz = fz ? (fz > 0 ? f.z1 : f.z0) + fz * 0.58 : (f.z0 + f.z1) / 2;
+    const T = frame(cx, 0, cz, ry);
+    let q = T(0, y0 + H / 2, -0.14); mbox(q[0], q[1], q[2], W + 0.36, H + 0.36, 0.26, 0x3b3f46, 0.08, ry);   // frame + backing
+    for (const lx of [-W * 0.32, W * 0.32]) {
+      q = T(lx, y0 + H + 0.55, 0.45); kbox(B.solid, q[0], q[1], q[2], 0.1, 0.1, 1.1, 0x55595f, ry);        // lamp arm
+      q = T(lx, y0 + H + 0.5, 0.95); kbox(B.glow, q[0], q[1], q[2], 0.55, 0.16, 0.3, [2.2, 1.9, 1.4], ry);   // spot lamp
+    }
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: tex }));
+    q = T(0, y0 + H / 2, 0.005); panel.position.set(q[0], q[1], q[2]); panel.rotation.y = ry; scene.add(panel);
+    (world.ads ||= []).push({ id, x: cx, z: cz, y: y0 + H / 2, fx, fz });
+  }
+
   /* city blocks: special blocks, 騎樓 rows on 中正路, apartment lots, 湯花溫泉街, 提燈塔 */
   const special = { '0,-70': 'school', '-70,-70': 'park', '-70,0': 'market', '70,70': 'police', '-140,70': 'temple', '70,-70': 'tower' };
   const betelAt = { '70,-140': [85, -125], '-140,-70': [-125, -55], '70,0': [85, 15] };
@@ -428,7 +472,9 @@ export function buildWorld(scene) {
       const h = 8 + R() * 14 + centre * 26;
       const face = R() < 0.5 ? [ox ? 1 : -1, 0] : [0, oz ? 1 : -1];
       if (!ox && !oz && betelAt[key]) { const [bx, bz] = betelAt[key]; betel(B, R, colliders, bx, bz, Math.PI); continue; }
-      lotBuilding(B, R, colliders, cx, cz, w, d, h, face);
+      const f = lotBuilding(B, R, colliders, cx, cz, w, d, h, face);
+      const ad = WALL_ADS[`${key}:${ox}${oz}`];
+      if (ad) wallBillboard(f, face, ad);
     }
   }
   const onsen = buildOnsen(B, R, colliders, { z: -140, x0: -146, x1: -64, lots: [-140 + HALF + SW, -70 - HALF - SW], HALF, SW });

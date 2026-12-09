@@ -552,7 +552,7 @@ function frame(now) {
     ui.hint(sb ? '⚠ 三寶就在附近！按 <kbd>R</kbd> 用行車紀錄器檢舉' : '');
     sound.engine(player.speed, input.keys.up);
     state.radioT = (state.radioT ?? 25) - dt;
-    if (state.radioT < 0) { state.radioT = 50 + Math.random() * 30; ui.radio(radioLine(save(), { clean: state.clean, night: TOD[state.tod].night > 0.5 })); }
+    if (state.radioT < 0) { state.radioT = 50 + Math.random() * 30; ui.radio(radioLine(save(), { clean: state.clean, night: TOD[state.tod].night > 0.5, drunk: player.drunk > 0 })); }
     state.achT -= dt;
     if (state.achT < 0) { state.achT = 0.5; checkAchievements(); }
   } else if (!state.running && !state.garageCam) {

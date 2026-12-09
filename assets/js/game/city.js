@@ -163,6 +163,7 @@ export function lotBuilding(B, R, colliders, cx, cz, w, d, h, face) {
     addition: !tall && R() < 0.42,
   });
   colliders.boxes.push({ x0: f.x0, x1: f.x1, z0: f.z0, z1: f.z1, kind: 'building' });
+  return f;
 }
 
 /**

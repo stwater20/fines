@@ -17,5 +17,23 @@ export function radioLine(s, ctx = {}) {
   if (s.tickets > 10) lines.push(`熱門話題：交通隊表示「那台車又來了」，目前已成立專案小組。`);
   if (ctx.clean > 1) lines.push(`即時：本市出現連續守法 ${ctx.clean.toFixed(1)} 公里的模範駕駛，警察們都很閒。`);
   if (ctx.night) lines.push(`深夜電台：夜晚記得開大燈，你看得到別人，別人也看得到你……的違規。`);
+  // 廣告時間：晴空市的鄰居 SecTools.tw（約三成的機會插播；深夜換成宵夜，酒駕情境推計程車）
+  if (Math.random() < 0.3) {
+    const ads = [
+      `廣告時間：「停好停滿」挑戰台灣地獄車位，倒車入庫你敢來嗎？car.sectools.tw`,
+      `廣告時間：開膩了車？去當一回火車司機，花東線、阿里山都能開。train.sectools.tw`,
+      `廣告時間：「資安航空」從桃園起飛，降落成田、關西或那霸。airplane.sectools.tw`,
+      `廣告時間：加油前先看「台灣油價預測」，下週漲還是跌一目了然。oil-price.sectools.tw`,
+      `廣告時間：喝酒不開車。叫計程車前，先用「計程車跳表估算」算算車資。taxi.sectools.tw`,
+      `廣告時間：颱風要來了？「颱風假機率計算器」幫你估明天放不放假。typhoon.sectools.tw`,
+      `廣告時間：下一個連假還有幾天？請最少假、休最長假的攻略在這。taiwan-holiday-countdown.sectools.tw`,
+      `廣告時間：聽到〈少女的祈禱〉才衝下樓？台北、新北都有「垃圾車倒數」。tpe-trash-countdown.sectools.tw`,
+      `廣告時間：密碼也要守法。查查你的密碼有沒有外洩：password.sectools.tw`,
+      `本節目由 SecTools.tw 贊助播出。按 Tab 打開選單，「更多遊戲」裡還有好多作品。`,
+    ];
+    if (ctx.night) ads.push(`深夜廣告：凌晨四點肚子餓？「半夜四點牛肉麵」顧火、撈麵、擺料。beef-noodle-4am.sectools.tw`);
+    if (ctx.drunk) return ads[4];
+    return ads[Math.floor(Math.random() * ads.length)];
+  }
   return lines[Math.floor(Math.random() * lines.length)];
 }

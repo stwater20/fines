@@ -1335,3 +1335,44 @@ body.is-touch #ui .phone-overlay.on { transform: translateY(-60%); }
   #ui .wanted.chase .star.lit { animation: none !important; }
   #ui .prompt.k-police .pl, #ui .prompt.k-amb .pl { opacity: .8; }
 }
+
+/* ---------------------------------------------------------------- 選單「更多遊戲」：SecTools.tw 的其他作品 */
+#ui .menu-sum a { color: #9A4515; font-weight: 700; text-decoration: none; pointer-events: auto; }
+#ui .stc-h { margin: 18px 0 10px; font: 400 18px/1.3 var(--head); font-synthesis: none; letter-spacing: .06em; color: var(--ink); }
+#ui .stc-h:first-of-type { margin-top: 4px; }
+#ui .stg { display: grid; grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)); gap: 10px; }
+#ui .stc {
+  --sc: #D9432B;
+  display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 18px; text-decoration: none; color: var(--ink); pointer-events: auto;
+  background: rgba(255,255,255,.58); border: 1px solid rgba(255,255,255,.8); box-shadow: inset 0 1px 0 #fff, 0 3px 10px rgba(120,70,30,.1);
+  transition: transform .2s var(--spring), box-shadow .2s, background-color .2s;
+}
+#ui .stc.c-life { --sc: #2F7F5E; }
+#ui .stc.c-sec { --sc: #2E4A6B; }
+#ui .stc:active { transform: scale(.98); }
+#ui .stc:focus-visible { outline: none; box-shadow: 0 0 0 1px #fff, 0 0 0 4px rgba(242,140,40,.6); }
+@media (hover: hover) { #ui .stc:hover { transform: translateY(-2px); background: rgba(255,255,255,.82); box-shadow: inset 0 1px 0 #fff, 0 10px 24px rgba(120,70,30,.16); } }
+#ui .stc .st-seal {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 11px; transform: rotate(-6deg);
+  font: 400 24px/1 var(--head); font-synthesis: none; color: #fff;
+  background: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--sc) 70%, #fff), var(--sc) 62%);
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.55), inset 0 0 0 3.5px var(--sc), 0 3px 8px color-mix(in srgb, var(--sc) 30%, transparent);
+}
+#ui .st-m { display: grid; gap: 2px; min-width: 0; }
+#ui .st-m b { font: 400 16.5px/1.4 var(--head); font-synthesis: none; color: var(--ink); }
+#ui .st-m small { font: 600 12px/1.3 var(--sans); color: color-mix(in srgb, var(--sc) 82%, #3A2A1F); overflow-wrap: anywhere; }
+#ui .st-m em { margin-top: 3px; font: 500 13.5px/1.6 var(--sans); font-style: normal; color: var(--ink-2); }
+#ui .st-all { margin: 18px 0 2px; text-align: center; }
+#ui .st-all .gbtn { pointer-events: auto; text-decoration: none; }
+/* 開始畫面：「也玩玩」SecTools 的其他遊戲 */
+#ui .start-more { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 12px; margin: 6px 0 0; font-size: 12.5px; letter-spacing: .04em; color: rgba(74, 50, 34, .72); }
+#ui .start-more span { font-weight: 700; }
+#ui .start-more a { color: #8F3F10; font-weight: 600; text-decoration: none; border-bottom: 1px dashed rgba(143, 63, 16, .4); pointer-events: auto; }
+#ui .start-more a:hover { border-bottom-style: solid; }
+/* 四個分頁在窄螢幕直式：數量徽章收起，四顆按鈕平分一列 */
+@media (max-width: 520px) {
+  #ui .seg button { padding: 0 4px; font-size: 14.5px; letter-spacing: .02em; }
+  #ui .seg button b { display: none; }
+  #ui .stg { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { #ui .stc { transition: none; } #ui .stc:hover { transform: none; } }
