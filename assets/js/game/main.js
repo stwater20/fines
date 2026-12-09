@@ -4,7 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { buildWorld, roadInfo, zoneAt } from './world.js';
+import { buildWorld, roadInfo, zoneAt, G } from './world.js';
 import * as worldMod from './world.js'; // optional exports: roadNameAt, DISTRICTS
 import { makeCar, makeSkin, setIndicators, TAIL } from './vehicles.js';
 import { Traffic } from './traffic.js';
@@ -88,7 +88,7 @@ const state = { running: false, paused: false, menu: false, garageCam: false, ca
 
 /* ---------------- player ---------------- */
 const player = {
-  x: -100, z: 73, h: Math.PI / 2, vf: 0, vl: 0, steer: 0, steerIn: 0,
+  x: -1.5 * G, z: G + 3, h: Math.PI / 2, vf: 0, vl: 0, steer: 0, steerIn: 0,
   kmh: 0, speed: 0, vx: 0, vz: 0, r: 2.0,
   belt: false, phone: false, sigL: false, sigR: false, drunk: 0, duiReported: false, handbrake: false,
 };
@@ -586,7 +586,7 @@ function frame(now) {
     if (state.achT < 0) { state.achT = 0.5; checkAchievements(); }
   } else if (!state.running && !state.garageCam) {
     const a = world.time * 0.05;
-    camera.position.set(Math.cos(a) * 120, 55, Math.sin(a) * 120);
+    camera.position.set(Math.cos(a) * 1.7 * G, 55, Math.sin(a) * 1.7 * G);
     camera.lookAt(0, 0, 0);
   }
   if (state.running || state.garageCam) updateCamera(dt);

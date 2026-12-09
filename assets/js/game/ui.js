@@ -939,7 +939,7 @@ export class UI {
   _measureRadar() {
     const w = this.el.minimap.clientWidth || 184;
     this._mmU = MM / w; // backing px per CSS px
-    this._mmSpan = isCompact() ? 210 : 270; // meters across
+    this._mmSpan = isCompact() ? 250 : 320; // meters across (100 m blocks)
   }
 
   // 依 world.roadInfo / zoneAt 取樣預先繪製底圖：道路網怎麼改，小地圖都會跟著對

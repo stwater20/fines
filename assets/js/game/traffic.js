@@ -86,7 +86,7 @@ export class Traffic {
       }
     });
     // garbage truck playing 給愛麗絲
-    const gl = this.lanes.find(l => l.axis === 'h' && l.c === -70 && l.dir === 1);
+    const gl = this.lanes.find(l => l.axis === 'h' && l.c === -G && l.dir === 1);
     this.garbage = add(gl, 'garbage');
     this.garbage.stopEvery = 20;
     this.garbage.collecting = 0;
@@ -124,7 +124,7 @@ export class Traffic {
       const sb = car.sanbao;
       // next intersection ahead
       const sNext = lane.dir > 0 ? Math.ceil((car.s + 0.01) / G) * G : Math.floor((car.s - 0.01) / G) * G;
-      if (Math.abs(sNext) <= 140 && !(car.runRed || (sb && sb.type === 'redrun'))) {
+      if (Math.abs(sNext) <= 2 * G && !(car.runRed || (sb && sb.type === 'redrun'))) {
         const ix = lane.axis === 'v' ? getIx(lane.c, sNext) : getIx(sNext, lane.c);
         const stopAt = sNext - lane.dir * (scooter ? STOP + 1.3 : BOX1 + (car.kind === 'garbage' ? 3.0 : 2.6)); // scooters in the 停等區, cars behind it
         const dist = (stopAt - car.s) * lane.dir;

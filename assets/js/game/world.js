@@ -9,18 +9,20 @@ import { makeBatches } from './batches.js';
 import { house, lotBuilding, arcadeRow, betel, lanternTower } from './city.js';
 import { buildOnsen } from './onsen.js';
 import { buildFreeway, buildCitySigns, armPlate } from './signage.js';
-import { DISTRICTS, FREEWAY, CONNECTOR, streetName, districtAt } from './streets.js';
+import { DISTRICTS, FREEWAY, CONNECTOR, G, streetName, districtAt } from './streets.js';
 import { ST } from '../sectools-data.js';
 
 export { DISTRICTS };
 
-export const G = 70;
+export { G };                   // block size (streets.js)
 export const HALF = 6;          // road half width (one lane each way, 6m wide)
 export const SW = 4;            // sidewalk width
-export const LINES = [-140, -70, 0, 70, 140];
-export const CITY = 146;        // road extent
-export const RING_IN = 194, RING_LANE_OUT = 203, RING_OUT = 206, RING = 200;
-export const ONE_WAY_X = 70;    // vertical one-way road, northbound (-z) only
+export const LINES = [-2 * G, -G, 0, G, 2 * G];
+export const CITY = 2 * G + HALF;   // road extent
+export const RING_IN = CITY + 48, RING_LANE_OUT = RING_IN + 9, RING_OUT = RING_IN + 12, RING = RING_IN + 6;
+export const ONE_WAY_X = G;     // vertical one-way road, northbound (-z) only
+/** key of the block whose north-west corner is grid line (i·G, j·G) */
+const K = (i, j) => i * G + ',' + j * G;
 export const CYCLE = 33;
 /*
  * Intersection mouth, in metres from the junction centre along each approach (道路交通標誌標線號誌設置規則):
@@ -36,16 +38,16 @@ const ROAD_C = 0x5f5b66, SIDE_C = 0xeadfc8, GRASS_C = 0x9fd27c;
 function rand(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 const R = rand(20261208);
 
-export function nearestLine(v) { return Math.max(-140, Math.min(140, Math.round(v / G) * G)); }
+export function nearestLine(v) { return Math.max(-2 * G, Math.min(2 * G, Math.round(v / G) * G)); }
 
 /* ------------------------------------------------------------------ intersections */
 export const intersections = [];
 for (const cx of LINES) for (const cz of LINES) {
   const ax = Math.abs(cx), az = Math.abs(cz);
   let type = 'none', minor = null;
-  if ((ax <= 70 && az <= 70) || (cx === 0 && az === 140) || (cz === 0 && ax === 140)) type = 'signal';
-  else if (ax === 140 && az === 70) { type = 'stop'; minor = 'h'; }
-  else if (az === 140 && ax === 70) { type = 'stop'; minor = 'v'; }
+  if ((ax <= G && az <= G) || (cx === 0 && az === 2 * G) || (cz === 0 && ax === 2 * G)) type = 'signal';
+  else if (ax === 2 * G && az === G) { type = 'stop'; minor = 'h'; }
+  else if (az === 2 * G && ax === G) { type = 'stop'; minor = 'v'; }
   intersections.push({ cx, cz, type, minor, offset: ((cx + cz) / G * 7 + 100) % CYCLE, housings: [] });
 }
 const ixMap = new Map(intersections.map(i => [i.cx + ',' + i.cz, i]));
@@ -328,8 +330,8 @@ export function buildWorld(scene) {
   for (const ix of intersections) {
     if (ix.type === 'signal') {
       for (const s of ['n', 's', 'e', 'w']) {
-        if ((s === 'n' && ix.cz === -140 && ix.cx !== 0) || (s === 's' && ix.cz === 140 && ix.cx !== 0)) continue;
-        if ((s === 'w' && ix.cx === -140 && ix.cz !== 0) || (s === 'e' && ix.cx === 140 && ix.cz !== 0)) continue;
+        if ((s === 'n' && ix.cz === -2 * G && ix.cx !== 0) || (s === 's' && ix.cz === 2 * G && ix.cx !== 0)) continue;
+        if ((s === 'w' && ix.cx === -2 * G && ix.cz !== 0) || (s === 'e' && ix.cx === 2 * G && ix.cz !== 0)) continue;
         addCrosswalk(ix, s);
         pedSignals(crosswalks[crosswalks.length - 1]);
       }
@@ -347,16 +349,17 @@ export function buildWorld(scene) {
     }
   }
 
-  // red curbs: middle of selected block sides (rules.js checks these); yellow curbs are visual only
+  // red curbs: middle 34 m of selected block sides (rules.js checks these); yellow curbs are visual only
   const curbSpots = [
-    ['h', 70, 1, -70], ['h', -70, -1, 70], ['v', -70, 1, 70], ['v', 140, -1, -70], ['h', 0, 1, 70],
-    ['v', 0, -1, 70], ['h', -140, 1, -70], ['v', -140, 1, -70],
+    ['h', G, 1, -G], ['h', -G, -1, G], ['v', -G, 1, G], ['v', 2 * G, -1, -G], ['h', 0, 1, G],
+    ['v', 0, -1, G], ['h', -2 * G, 1, -G], ['v', -2 * G, 1, -G],
   ];
+  const curbSpan = (start) => [start + G / 2 - 17, start + G / 2 + 17];
   for (const [axis, c, side, start] of curbSpots) {
-    const from = start + 18, to = start + 52;
+    const [from, to] = curbSpan(start);
     redCurbs.push({ axis, c, side, from, to });
   }
-  const yellowCurbs = [['h', 0, -1, -140], ['h', 0, -1, 0], ['v', 0, 1, -140], ['h', 140, -1, -70], ['v', 70, -1, -140], ['h', -70, 1, -140], ['v', 140, 1, 70]];
+  const yellowCurbs = [['h', 0, -1, -2 * G], ['h', 0, -1, 0], ['v', 0, 1, -2 * G], ['h', 2 * G, -1, -G], ['v', G, -1, -2 * G], ['h', -G, 1, -2 * G], ['v', 2 * G, 1, G]];
 
   const markMat = (col) => new THREE.MeshBasicMaterial({ color: col });
   if (white.length) scene.add(new THREE.Mesh(mergeGeometries(white), markMat(0xf7f4ea)));
@@ -364,7 +367,7 @@ export function buildWorld(scene) {
   if (red.length) scene.add(new THREE.Mesh(mergeGeometries(red), markMat(0xe8424f)));
 
   // painted words: 慢 on the approaches to the school zone and the hot-spring street
-  for (const [x, z, dx, dz] of [[-26, -67, 1, 0], [-26, 3, 1, 0], [3, 24, 0, -1], [-3, -94, 0, 1], [94, -3, -1, 0], [96, -73, -1, 0], [67, 26, 0, -1], [73, 26, 0, -1], [-54, -143, -1, 0], [-137, -118, 0, -1]]) decal('慢', x, z, dx, dz, 3.4);
+  for (const [x, z, dx, dz] of [[-26, -G + 3, 1, 0], [-26, 3, 1, 0], [3, 24, 0, -1], [-3, -G - 24, 0, 1], [G + 24, -3, -1, 0], [G + 26, -G - 3, -1, 0], [G - 3, 26, 0, -1], [G + 3, 26, 0, -1], [-G + 16, -2 * G - 3, -1, 0], [-2 * G + 3, -2 * G + 22, 0, -1]]) decal('慢', x, z, dx, dz, 3.4);
   /* sidewalks / blocks */
   const sideMat = toon(SIDE_C);
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
@@ -385,7 +388,7 @@ export function buildWorld(scene) {
     else kbox(B.solid, (from + to) / 2, 0.11, off, len, 0.22, 0.35, col, 0, { ny: false });
   };
   for (const rc of redCurbs) curbTop(rc.axis, rc.c, rc.side, rc.from, rc.to, 0xe8424f);
-  for (const [axis, c, side, start] of yellowCurbs) curbTop(axis, c, side, start + 18, start + 52, 0xf2c23a);
+  for (const [axis, c, side, start] of yellowCurbs) curbTop(axis, c, side, ...curbSpan(start), 0xf2c23a);
 
   /* textures for the special blocks' name boards */
   const signTex = (text, bg, fg, vertical = true, cw = 512) => canvasTex(vertical ? 96 : cw, vertical ? 384 : 128, (g, w, h) => {
@@ -403,10 +406,10 @@ export function buildWorld(scene) {
 
   /* 壁面廣告看板：晴空市的鄰居 SecTools.tw 的作品。只放跟開車族合得來的，夜市（酒駕情境）對面的是計程車。 */
   const WALL_ADS = {
-    '-70,70:01': ['oil-price', '加油前先看：下週油價漲還是跌'], '0,70:11': ['airplane', '開膩了車？從桃園起飛去成田'],
-    '0,0:10': ['car', '倒車入庫、夜市巷口，你停得進去嗎'], '70,0:10': ['train', '換你當火車司機，停準月台蓋紀念章'],
-    '-140,0:10': ['taxi', '喝酒不開車：叫車前先估車資'], '70,-140:11': ['password', '你的密碼外洩了嗎？在瀏覽器裡就能查'],
-    '0,-140:01': ['typhoon', '明天放颱風假嗎？算給你看'],
+    [K(-1, 1) + ':02']: ['oil-price', '加油前先看：下週油價漲還是跌'], [K(0, 1) + ':22']: ['airplane', '開膩了車？從桃園起飛去成田'],
+    [K(0, 0) + ':20']: ['car', '倒車入庫、夜市巷口，你停得進去嗎'], [K(1, 0) + ':20']: ['train', '換你當火車司機，停準月台蓋紀念章'],
+    [K(-2, 0) + ':20']: ['taxi', '喝酒不開車：叫車前先估車資'], [K(1, -2) + ':22']: ['password', '你的密碼外洩了嗎？在瀏覽器裡就能查'],
+    [K(0, -2) + ':02']: ['typhoon', '明天放颱風假嗎？算給你看'],
   };
   const AD_COL = { game: '#d9432b', life: '#2f7f5e', sec: '#2e4a6b' };
   /** framed wall billboard on the facade that faces the street */
@@ -445,11 +448,14 @@ export function buildWorld(scene) {
   }
 
   /* city blocks: special blocks, 騎樓 rows on 中正路, apartment lots, 湯花溫泉街, 提燈塔 */
-  const special = { '0,-70': 'school', '-70,-70': 'park', '-70,0': 'market', '70,70': 'police', '-140,70': 'temple', '70,-70': 'tower' };
-  const betelAt = { '70,-140': [85, -125], '-140,-70': [-125, -55], '70,0': [85, 15] };
-  const ZZ = 70; // 中正路
-  const arcadeNorth = new Set(['-140,0', '0,0', '70,0']);   // rows north of 中正路, fronts face +z
-  const arcadeSouth = { '-70,70': null, '0,70': 'west' };     // rows south of 中正路, fronts face −z (value: store end)
+  const special = { [K(0, -1)]: 'school', [K(-1, -1)]: 'park', [K(-1, 0)]: 'market', [K(1, 1)]: 'police', [K(-2, 1)]: 'temple', [K(1, -1)]: 'tower' };
+  const betelAt = { [K(1, -2)]: [G + 15, -2 * G + 15], [K(-2, -1)]: [-2 * G + 15, -G + 15], [K(1, 0)]: [G + 15, 15] };
+  const ZZ = G; // 中正路
+  const arcadeNorth = new Set([K(-2, 0), K(0, 0), K(1, 0)]);   // rows north of 中正路, fronts face +z
+  const arcadeSouth = { [K(-1, 1)]: null, [K(0, 1)]: 'west' };     // rows south of 中正路, fronts face −z (value: store end)
+  const ONSEN_BLOCK = K(-2, -2);
+  // 3 × 3 lots per block: buildings face the streets, the middle lot is a small green courtyard
+  const LOT = [23, G / 2, G - 23];
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
     const a = LINES[i], b = LINES[j], key = a + ',' + b;
     const kind = special[key];
@@ -458,31 +464,36 @@ export function buildWorld(scene) {
     else if (kind === 'market') buildMarket(a, b);
     else if (kind === 'police') buildPolice(a, b);
     else if (kind === 'temple') buildTemple(a, b);
-    else if (kind === 'tower') world.landmarks.push({ id: 'tower', name: '提燈塔', en: 'Lantern Tower', ...lanternTower(B, colliders, world.trees, a + 35, b + 35) });
+    else if (kind === 'tower') world.landmarks.push({ id: 'tower', name: '提燈塔', en: 'Lantern Tower', ...lanternTower(B, colliders, world.trees, a + G / 2, b + G / 2, G - 18) });
     if (kind) continue;
     if (arcadeNorth.has(key)) arcadeRow(B, R, colliders, { x0: a + HALF + SW + 0.3, x1: a + G - HALF - SW - 0.3, zFront: ZZ - HALF - SW - 0.3, dir: 1 });
     if (key in arcadeSouth) arcadeRow(B, R, colliders, { x0: a + HALF + SW + 0.3, x1: a + G - HALF - SW - 0.3, zFront: ZZ + HALF + SW + 0.3, dir: -1, store: arcadeSouth[key] });
-    for (const ox of [0, 1]) for (const oz of [0, 1]) {
-      if (arcadeNorth.has(key) && oz === 1) continue;
+    for (const ox of [0, 1, 2]) for (const oz of [0, 1, 2]) {
+      if (ox === 1 && oz === 1) { // courtyard
+        for (const [dx, dz] of [[-7, -6], [6, -7], [-6, 7], [7, 6], [0, 0]]) world.trees.push([a + G / 2 + dx, b + G / 2 + dz, 0.9 + R() * 0.35]);
+        continue;
+      }
+      if (arcadeNorth.has(key) && oz === 2) continue;
       if (key in arcadeSouth && oz === 0) continue;
-      if (key === '-140,-140' && oz === 0) continue; // 湯花溫泉街 inns
-      const cx = a + (ox ? 47 : 23), cz = b + (oz ? 47 : 23);
+      if (key === ONSEN_BLOCK && oz === 0) continue; // 湯花溫泉街 inns
+      const cx = a + LOT[ox], cz = b + LOT[oz];
       const w = 14 + R() * 8, d = 14 + R() * 8;
-      const centre = 1 - Math.min(1, Math.hypot(cx, cz) / 200);
+      const centre = 1 - Math.min(1, Math.hypot(cx, cz) / (2.85 * G));
       const h = 8 + R() * 14 + centre * 26;
-      const face = R() < 0.5 ? [ox ? 1 : -1, 0] : [0, oz ? 1 : -1];
+      const fx = ox === 1 ? 0 : ox ? 1 : -1, fz = oz === 1 ? 0 : oz ? 1 : -1; // towards the nearest street(s)
+      const face = !fx ? [0, fz] : !fz ? [fx, 0] : R() < 0.5 ? [fx, 0] : [0, fz];
       if (!ox && !oz && betelAt[key]) { const [bx, bz] = betelAt[key]; betel(B, R, colliders, bx, bz, Math.PI); continue; }
       const f = lotBuilding(B, R, colliders, cx, cz, w, d, h, face);
       const ad = WALL_ADS[`${key}:${ox}${oz}`];
       if (ad) wallBillboard(f, face, ad);
     }
   }
-  const onsen = buildOnsen(B, R, colliders, { z: -140, x0: -146, x1: -64, lots: [-140 + HALF + SW, -70 - HALF - SW], HALF, SW });
-  world.landmarks.push({ id: 'onsen', name: '湯花溫泉街', en: 'Tanghua Hot Springs', x: -105, z: -140, gate: onsen.gate });
+  const onsen = buildOnsen(B, R, colliders, { z: -2 * G, x0: -2 * G - HALF, x1: -G + HALF, lots: [-2 * G + HALF + SW, -G - HALF - SW], HALF, SW });
+  world.landmarks.push({ id: 'onsen', name: '湯花溫泉街', en: 'Tanghua Hot Springs', x: -1.5 * G, z: -2 * G, gate: onsen.gate });
   void house;
 
   function buildSchool(a, b) {
-    const mx = a + 35, mz = b + 35;
+    const mx = a + G / 2, fz = b + G - 26; // building by the north road, track & field towards the south
     mbox(mx, 6.7, b + 22, 44, 13, 12, 0xfff2dc, 0.15);
     colliders.boxes.push({ x0: mx - 22, x1: mx + 22, z0: b + 16, z1: b + 28 });
     mbox(mx, 13.6, b + 22, 45, 1.2, 13, 0xd9534f, 0.1);
@@ -490,44 +501,47 @@ export function buildWorld(scene) {
     const name = new THREE.Mesh(new THREE.PlaneGeometry(14, 3.2), new THREE.MeshBasicMaterial({ map: signTex('晴空國小', '#1f5fae', '#fff', false) }));
     name.position.set(mx, 10, b + 28.2); scene.add(name);
     // track & field
-    const field = new THREE.Mesh(new THREE.PlaneGeometry(36, 18), toon(0x7cc46a)); field.rotation.x = -Math.PI / 2; field.position.set(mx, 0.22, b + 48); scene.add(field);
-    const track = new THREE.Mesh(new THREE.RingGeometry(10, 13.5, 40), toon(0xd8644f)); track.rotation.x = -Math.PI / 2; track.scale.set(1.9, 1, 1); track.position.set(mx, 0.21, b + 48); scene.add(track);
-    cyl(B.solid, a + 14, 0, b + 36, 0.12, 0.12, 12, 8, 0xdddddd);
+    const field = new THREE.Mesh(new THREE.PlaneGeometry(36, 18), toon(0x7cc46a)); field.rotation.x = -Math.PI / 2; field.position.set(mx, 0.22, fz); scene.add(field);
+    const track = new THREE.Mesh(new THREE.RingGeometry(10, 13.5, 40), toon(0xd8644f)); track.rotation.x = -Math.PI / 2; track.scale.set(1.9, 1, 1); track.position.set(mx, 0.21, fz); scene.add(track);
+    for (let z = b + 34; z <= b + G - 16; z += 11) for (const x of [a + 14, a + G - 14]) world.trees.push([x, z, 0.85 + R() * 0.3]); // 校園樹
+    cyl(B.solid, a + 14, 0, b + 30, 0.12, 0.12, 12, 8, 0xdddddd);
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(3, 2), new THREE.MeshToonMaterial({ color: 0xffffff, side: THREE.DoubleSide, gradientMap: toon(0xffffff).gradientMap }));
-    flag.position.set(a + 15.5, 11, b + 36); scene.add(flag); world.flag = flag;
+    flag.position.set(a + 15.5, 11, b + 30); scene.add(flag); world.flag = flag;
   }
   function buildPark(a, b) {
     const pond = new THREE.Mesh(new THREE.CircleGeometry(12, 40), new THREE.MeshToonMaterial({ color: 0x6cc6f0, gradientMap: toon(0xffffff).gradientMap }));
-    pond.rotation.x = -Math.PI / 2; pond.scale.set(1.3, 1, 1); pond.position.set(a + 30, 0.23, b + 38); scene.add(pond);
-    colliders.circles.push({ x: a + 30, z: b + 38, r: 12 });
+    const ox = a + G / 2 - 5, oz = b + G / 2 + 3;
+    pond.rotation.x = -Math.PI / 2; pond.scale.set(1.3, 1, 1); pond.position.set(ox, 0.23, oz); scene.add(pond);
+    colliders.circles.push({ x: ox, z: oz, r: 12 });
     // pavilion
-    const px = a + 52, pz = b + 18;
+    const px = a + G - 18, pz = b + 18;
     for (const [dx, dz] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) cyl(B.solid, px + dx, 0.2, pz + dz, 0.3, 0.3, 4, 10, 0xc8423d);
     const roof = new THREE.Mesh(new THREE.ConeGeometry(6.5, 3, 4), toon(0x3f8f6a)); roof.position.set(px, 5.6, pz); roof.rotation.y = Math.PI / 4; outline(roof, 1.05); roof.castShadow = true; scene.add(roof);
     kbox(B.solid, px, 7.3, pz, 0.8, 0.8, 0.8, 0xffcf4a);
     colliders.circles.push({ x: px, z: pz, r: 4.5 });
-    for (let k = 0, n = 0; k < 60 && n < 14; k++) { // keep trees out of the pond (ellipse 15.6 × 12) and the pavilion
-      const x = a + 12 + R() * 46, z = b + 12 + R() * 46, s = 1 + R() * 0.6;
-      if (((x - (a + 30)) / 18.5) ** 2 + ((z - (b + 38)) / 14.5) ** 2 < 1 || Math.hypot(x - px, z - pz) < 8) continue;
+    for (let k = 0, n = 0; k < 160 && n < 28; k++) { // keep trees out of the pond (ellipse 15.6 × 12) and the pavilion
+      const x = a + 12 + R() * (G - 24), z = b + 12 + R() * (G - 24), s = 1 + R() * 0.6;
+      if (((x - ox) / 18.5) ** 2 + ((z - oz) / 14.5) ** 2 < 1 || Math.hypot(x - px, z - pz) < 8) continue;
       world.trees.push([x, z, s]); n++;
     }
   }
   function buildMarket(a, b) {
     world.lanterns = [];
     const awn = [0xff6b6b, 0xffc145, 0x5ec7ff, 0x9b7bff, 0x6fd39a];
-    for (let row = 0; row < 3; row++) for (let k = 0; k < 6; k++) {
+    const NR = Math.floor((G - 36) / 15) + 1, NK = Math.floor((G - 28) / 8.4) + 1, NL = Math.floor((G - 20) / 3.8) + 1;
+    for (let row = 0; row < NR; row++) for (let k = 0; k < NK; k++) {
       const x = a + 14 + k * 8.4, z = b + 18 + row * 15;
       mbox(x, 1.4, z, 6, 2.4, 4, 0xfff2df, 0.08);
       hipRoof(B.solid, x, 2.75, z, 6.4, 4.6, 0.85, awn[(k + row) % awn.length], 0.3);
       colliders.boxes.push({ x0: x - 3, x1: x + 3, z0: z - 2, z1: z + 2 });
     }
     // lantern strings
-    for (let row = 0; row < 3; row++) for (let k = 0; k < 14; k++) {
-      const x = a + 10 + k * 3.8, z = b + 25.5 + row * 15, y = 5.8 - Math.sin((k / 13) * Math.PI) * 0.8;
+    for (let row = 0; row < NR; row++) for (let k = 0; k < NL; k++) {
+      const x = a + 10 + k * 3.8, z = b + 25.5 + row * 15, y = 5.8 - Math.sin((k / (NL - 1)) * Math.PI) * 0.8;
       B.lantern(x, y, z, 0.7, k % 2 ? 0xffb6a0 : 0xffffff, 0.7);
     }
     // drink stall at the road (z = 0 road, south side), entrance marker
-    const sx = a + 35, sz = b + 13;
+    const sx = a + G / 2, sz = b + 13;
     mbox(sx, 1.5, sz, 7, 2.6, 4, 0xffe9b8, 0.1);
     mbox(sx, 3.6, sz, 8, 0.5, 5, 0xff4f6d, 0.1);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.8), new THREE.MeshBasicMaterial({ map: signTex('夜市啤酒攤', '#ff4f6d', '#fff7d6', false) }));
@@ -538,12 +552,14 @@ export function buildWorld(scene) {
     world.drinkSpot = { x: sx, z: 3.2, ring };
     // gate board readable from both sides (two front-facing planes; a DoubleSide plane reads mirrored from behind)
     const gateMat = new THREE.MeshBasicMaterial({ map: signTex('星燈夜市', '#c8283c', '#ffe7a8', false, 683) });
-    for (const ry of [0, Math.PI]) { const gate = new THREE.Mesh(new THREE.PlaneGeometry(16, 3), gateMat); gate.position.set(a + 35, 7.5, b + 64 + (ry ? -0.03 : 0.03)); gate.rotation.y = ry; scene.add(gate); }
-    for (const dx of [-8.5, 8.5]) { mbox(a + 35 + dx, 4.6, b + 64, 0.8, 9, 0.8, 0xc8283c, 0.06); colliders.circles.push({ x: a + 35 + dx, z: b + 64, r: 0.6 }); }
+    const gz = b + G - 6;
+    for (const ry of [0, Math.PI]) { const gate = new THREE.Mesh(new THREE.PlaneGeometry(16, 3), gateMat); gate.position.set(sx, 7.5, gz + (ry ? -0.03 : 0.03)); gate.rotation.y = ry; scene.add(gate); }
+    for (const dx of [-8.5, 8.5]) { mbox(sx + dx, 4.6, gz, 0.8, 9, 0.8, 0xc8283c, 0.06); colliders.circles.push({ x: sx + dx, z: gz, r: 0.6 }); }
   }
   function buildTemple(a, b) {
-    const cx = a + 35, hz = b + 44;
-    const plaza = new THREE.Mesh(new THREE.PlaneGeometry(46, 48), toon(0xd9a184)); plaza.rotation.x = -Math.PI / 2; plaza.position.set(cx, 0.22, b + 35); scene.add(plaza);
+    const cx = a + G / 2, hz = b + G / 2 + 9;
+    const plaza = new THREE.Mesh(new THREE.PlaneGeometry(G - 24, G - 22), toon(0xd9a184)); plaza.rotation.x = -Math.PI / 2; plaza.position.set(cx, 0.22, b + G / 2); scene.add(plaza);
+    for (const dx of [-1, 1]) for (const z of [b + 20, b + G - 16]) world.trees.push([cx + dx * (G / 2 - 16), z, 1.05]);
     mbox(cx, 3.2, hz, 24, 6, 12, 0xc8423d, 0.14);
     colliders.boxes.push({ x0: cx - 12, x1: cx + 12, z0: hz - 6, z1: hz + 6 });
     mbox(cx, 0.3, hz, 26, 0.6, 14, 0xe9dccb, 0.08);
@@ -571,7 +587,8 @@ export function buildWorld(scene) {
     world.temple = { x: cx, z: hz };
   }
   function buildPolice(a, b) {
-    const x = a + 35, z = b + 30;
+    const x = a + G / 2, z = b + 30;
+    for (let dx = -G / 2 + 16; dx <= G / 2 - 16; dx += 11) world.trees.push([x + dx, b + G - 18, 0.9 + R() * 0.3]); // 派出所後方綠帶
     mbox(x, 5.2, z, 28, 10, 14, 0xf3f6ff, 0.15);
     colliders.boxes.push({ x0: x - 14, x1: x + 14, z0: z - 7, z1: z + 7 });
     kbox(B.solid, x, 7.5, z, 28.4, 1.2, 14.4, 0x2a5bd7);
@@ -651,15 +668,15 @@ export function buildWorld(scene) {
   // 最高速限 at the school zone's entrances (30) and again where it ends (50), on the driver's right (§85)
   const s30 = S.speedMax(30), s50 = S.speedMax(50);
   const RY = { N: 0, S: Math.PI, E: -Math.PI / 2, W: Math.PI / 2 }; // panel faces traffic travelling N / S / E / W
-  for (const [x, z, d] of [[8.5, 15, 'N'], [78.5, 15, 'N'], [-8.5, -85, 'S'], [-15, 8.5, 'E'], [-15, -61.5, 'E'], [85, -8.5, 'W'], [85, -78.5, 'W']]) signPost(x, z, s30, RY[d]);
+  for (const [x, z, d] of [[8.5, 15, 'N'], [G + 8.5, 15, 'N'], [-8.5, -G - 15, 'S'], [-15, 8.5, 'E'], [-15, -G + 8.5, 'E'], [G + 15, -8.5, 'W'], [G + 15, -G - 8.5, 'W']]) signPost(x, z, s30, RY[d]);
   // 速度限制標字: yellow 30 in the lane just inside the zone (§179)
-  for (const [x, z, dx, dz] of [[3, -22, 0, -1], [73, -22, 0, -1], [-3, -48, 0, 1], [22, 3, 1, 0], [22, -67, 1, 0], [48, -3, -1, 0], [48, -73, -1, 0]]) decal('30', x, z, dx, dz, 3, '#ffc94a', 2.2);
-  for (const [x, z, d] of [[8.5, -92, 'N'], [78.5, -92, 'N'], [-8.5, 24, 'S'], [94, 8.5, 'E'], [94, -61.5, 'E'], [-22, -8.5, 'W'], [-22, -78.5, 'W']]) signPost(x, z, s50, RY[d]);
+  for (const [x, z, dx, dz] of [[3, -22, 0, -1], [G + 3, -22, 0, -1], [-3, -G + 22, 0, 1], [22, 3, 1, 0], [22, -G + 3, 1, 0], [G - 22, -3, -1, 0], [G - 22, -G - 3, -1, 0]]) decal('30', x, z, dx, dz, 3, '#ffc94a', 2.2);
+  for (const [x, z, d] of [[8.5, -G - 22, 'N'], [G + 8.5, -G - 22, 'N'], [-8.5, 24, 'S'], [G + 24, 8.5, 'E'], [G + 24, -G + 8.5, 'E'], [-22, -8.5, 'W'], [-22, -G - 8.5, 'W']]) signPost(x, z, s50, RY[d]);
   // 復興路 runs one-way northbound: 禁止進入 where the street would be entered southbound (§73), and a
   // two-sided 單行道 plate parallel to the street on the corner, arrow pointing the legal way (§63, 遵16)
   for (const cz of LINES) {
-    if (cz < 140) signPost(ONE_WAY_X - HALF - 1.8, cz + CW1 + 2.2, S.noEntry(), Math.PI);
-    if (cz < 140) {
+    if (cz < 2 * G) signPost(ONE_WAY_X - HALF - 1.8, cz + CW1 + 2.2, S.noEntry(), Math.PI);
+    if (cz < 2 * G) {
       const x = ONE_WAY_X - HALF - 1.6, z = cz - HALF - 1.6; // NW corner: free, as no southbound signal stands there
       cyl(B.solid, x, 0, z, 0.08, 0.08, 2.4, 6, POLE_C); colliders.circles.push({ x, z, r: 0.25, kind: 'pole' });
       S.rect(x + 0.06, 2.5, z, 1.8, 0.9, Math.PI / 2, S.oneWay(), 0.05);
@@ -668,7 +685,8 @@ export function buildWorld(scene) {
   }
 
   /* speed cameras (測速照相) */
-  for (const [x, z, sx, sz, face] of [[100, 8.5, -22, 8.5, -Math.PI / 2], [8.5, -105, 8.5, 24, Math.PI], [-125, -208.5, 180, -208.5, Math.PI / 2], [-105, -78.5, 24, -78.5, Math.PI / 2]]) {
+  const KR = RING / 200; // freeway camera spots scale with the ring
+  for (const [x, z, sx, sz, face] of [[G + 30, 8.5, -22, 8.5, -Math.PI / 2], [8.5, -1.5 * G, 8.5, 24, Math.PI], [-125 * KR, -RING_OUT - 2.5, 180 * KR, -RING_OUT - 2.5, Math.PI / 2], [-1.5 * G, -G - 8.5, 24, -G - 8.5, Math.PI / 2]]) {
     cyl(B.solid, x, 0, z, 0.14, 0.16, 5.2, 8, POLE_C);
     kbox(B.solid, x, 5.2, z, 0.7, 0.6, 1.1, 0xf0f2f8, face); hull(B.outline, x, 5.2, z, 0.7, 0.6, 1.1, 0.05, face);
     kbox(B.solid, x - Math.sin(face) * 0.56, 5.2, z - Math.cos(face) * 0.56, 0.4, 0.4, 0.04, 0x222233, face);
@@ -679,7 +697,7 @@ export function buildWorld(scene) {
   }
 
   // traffic cones "reserving" parking in front of shops (路邊三角錐占位)
-  for (const [axis, c, side, from] of [['h', -70, 1, 95], ['v', 70, 1, -125], ['h', 140, -1, -40], ['v', -140, -1, 20], ['h', 70, -1, 100]]) {
+  for (const [axis, c, side, from] of [['h', -G, 1, G + 25], ['v', G, 1, -2 * G + 15], ['h', 2 * G, -1, -G + 30], ['v', -2 * G, -1, 20], ['h', G, -1, G + 30]]) {
     for (let k = 0; k < 3; k++) {
       const along = from + k * 2.4, off = c + side * (HALF - 0.45);
       const x = axis === 'v' ? off : along, z = axis === 'v' ? along : off;
@@ -693,7 +711,7 @@ export function buildWorld(scene) {
   // 人行道機車停車格: rows of scooters parked nose-out in white bays on the wide sidewalks, the way Taiwanese
   // streets look (§190: bays off the carriageway may use 5 cm lines). Bays skip the street trees and lamps.
   const SCOOTER_COLS = [0xf4f4f0, 0x2b2f3a, 0xd8432f, 0x3c7bd0, 0xf2c23a, 0x8fbf6a, 0xe9a0b8, 0x9aa3ad, 0x5a3d8c];
-  for (const [axis, c, side, from, to] of [['v', ONE_WAY_X, -1, 0, 70], ['v', 140, -1, 0, 70], ['v', -140, 1, 0, 70], ['h', 0, -1, -140, -70]]) {
+  for (const [axis, c, side, from, to] of [['v', ONE_WAY_X, -1, 0, G], ['v', 2 * G, -1, 0, G], ['v', -2 * G, 1, 0, G], ['h', 0, -1, -2 * G, -G]]) {
     const lat = (o) => c + side * (HALF + o), y = 0.212, row = [];
     for (let u = from + 19; u + 1 <= to - 19; u += 1) {
       const t = ((u + 0.5 - from - 18) % 12 + 12) % 12;
@@ -725,8 +743,8 @@ export function buildWorld(scene) {
 
   /* trees & lamps along sidewalks */
   const lamps = [];
-  const inOnsen = (x, z) => x > -147 && x < -63 && z > -153 && z < -127;
-  const arcadeTree = (x, z) => (Math.abs(z - 61.4) < 0.3 && ((x > -140 && x < -70) || (x > 0 && x < 140))) || (Math.abs(z - 78.6) < 0.3 && x > -70 && x < 70);
+  const inOnsen = (x, z) => x > -2 * G - 7 && x < -G + 7 && z > -2 * G - 13 && z < -2 * G + 13;
+  const arcadeTree = (x, z) => (Math.abs(z - (G - 8.6)) < 0.3 && ((x > -2 * G && x < -G) || (x > 0 && x < 2 * G))) || (Math.abs(z - (G + 8.6)) < 0.3 && x > -G && x < G);
   for (const c of LINES) for (const s of [-1, 1]) {
     for (let k = 0; k < 4; k++) {
       const a = LINES[k] + HALF + 12, b = LINES[k + 1] - HALF - 12;
@@ -744,14 +762,14 @@ export function buildWorld(scene) {
     }
   }
   // outskirts trees
-  for (let k = 0; k < 160; k++) {
-    const ang = R() * Math.PI * 2, rad = 160 + R() * 330;
+  for (let k = 0; k < 200; k++) {
+    const ang = R() * Math.PI * 2, rad = CITY + 14 + R() * 330;
     const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad;
     const m = Math.max(Math.abs(x), Math.abs(z));
     if (m < CITY + SW + 8) continue;                     // never inside / next to the street grid
     if (m > RING_IN - 6 && m < RING_OUT + 6) continue;
     if (Math.abs(x) < 10 || Math.abs(z) < 10) continue;
-    if (x > -152 && x < -58 && z > -193 && z < -144) continue; // hot-spring precinct
+    if (x > -2 * G - 12 && x < -G + 12 && z > -2 * G - 53 && z < -2 * G - 4) continue; // hot-spring precinct
     world.trees.push([x, z, 1.2 + R() * 1.2]);
   }
 

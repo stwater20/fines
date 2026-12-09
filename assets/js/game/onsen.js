@@ -66,8 +66,9 @@ function row(B, R, colliders, x0, x1, zFront, dir, base, names) {
 export function buildOnsen(B, R, colliders, { z, x0, x1, lots, HALF, SW }) {
   const south = z + HALF + SW + 0.4, north = z - HALF - SW - 0.4; // facade lines
   row(B, R, colliders, lots[0] + 0.4, lots[1] - 0.4, south, -1, 0.2, INNS);
-  row(B, R, colliders, x0 + 3, -112, north, 1, 0.3, INNS.slice(4).concat(INNS.slice(0, 2)));
-  row(B, R, colliders, -98, x1 - 2, north, 1, 0.3, INNS.slice(2).concat(INNS.slice(0, 2)));
+  const mid = (x0 + x1) / 2; // the foot bath sits mid-street between the two north rows
+  row(B, R, colliders, x0 + 3, mid - 7, north, 1, 0.3, INNS.slice(4).concat(INNS.slice(0, 2)));
+  row(B, R, colliders, mid + 7, x1 - 2, north, 1, 0.3, INNS.slice(2).concat(INNS.slice(0, 2)));
 
   // north precinct: stone paving, jade hot-spring creek, foot bath
   const pz0 = z - HALF - SW, pz1 = z - 48;
@@ -82,7 +83,7 @@ export function buildOnsen(B, R, colliders, { z, x0, x1, lots, HALF, SW }) {
   }
   B.steam(x0 + 2, cz - 2, x1 - 2, cz + 2, 0.2, 46, 0.8, 6.5, 1.25);
   // 足湯 foot-bath pavilion between the north inns
-  const fx = -105, fz = north - 5;
+  const fx = mid, fz = north - 5;
   box(B.solid, fx, 0.35, fz, 13, 0.5, 8, 0x8d8579, 0);
   box(B.solid, fx, 0.63, fz, 10, 0.08, 5, 0x9fd8c8, 0, { ny: false });
   for (const [dx, dz] of [[-6, -3.6], [6, -3.6], [-6, 3.6], [6, 3.6]]) { box(B.solid, fx + dx, 2.4, fz + dz, 0.4, 4.0, 0.4, WOOD, 0); }

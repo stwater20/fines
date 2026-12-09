@@ -228,11 +228,13 @@ export function betel(B, R, colliders, x, z, ry) {
 }
 
 /** 提燈塔 (Lantern Tower): a slim tower carrying a giant paper-lantern observation deck */
-export function lanternTower(B, colliders, trees, cx, cz) {
+export function lanternTower(B, colliders, trees, cx, cz, size = 52) {
   // plaza
-  box(B.solid, cx, 0.215, cz, 52, 0.03, 52, 0xe2d3b8, 0, { pz: false, nz: false, px: false, nx: false, ny: false });
+  box(B.solid, cx, 0.215, cz, size, 0.03, size, 0xe2d3b8, 0, { pz: false, nz: false, px: false, nx: false, ny: false });
   for (const [s, col] of [[40, 0xd8c39f], [30, 0xe8dcc6], [22, 0xc9a77f]]) box(B.solid, cx, 0.225 + (40 - s) * 0.0004, cz, s, 0.03, s, col, Math.PI / 4 * (s === 30 ? 1 : 0), { pz: false, nz: false, px: false, nx: false, ny: false });
-  for (const [dx, dz] of [[-19, -19], [19, -19], [-19, 19], [19, 19], [0, -21], [0, 21], [-21, 0], [21, 0]]) trees.push([cx + dx, cz + dz, 0.95]);
+  const t1 = size / 2 - 7, t2 = size / 2 - 5;
+  for (const [dx, dz] of [[-t1, -t1], [t1, -t1], [-t1, t1], [t1, t1], [0, -t2], [0, t2], [-t2, 0], [t2, 0]]) trees.push([cx + dx, cz + dz, 0.95]);
+  if (size > 60) for (const s of [-1, 1]) for (const q of [-1, 1]) trees.push([cx + s * t1, cz + q * t1 / 2, 0.85], [cx + s * t1 / 2, cz + q * t1, 0.85]); // a bigger plaza gets a fuller ring
   // podium
   box(B.solid, cx, Y0 + 3, cz, 18, 6, 18, 0xf0e4cf, 0, { py: { col: 0xbcae9a } });
   hull(B.outline, cx, Y0 + 3, cz, 18, 6, 18, 0.14);

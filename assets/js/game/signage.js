@@ -1,7 +1,7 @@
 // Roadside furniture: 國道1號 晴空環線 (gantries, exit signs, km posts, ETC, sound barriers, guardrails)
 // and city signage (street-name plates, 台1線 shields, blue guide signs with brown tourist tags).
 import { box, cyl } from './kit.js';
-import { EXITS, streetName } from './streets.js';
+import { EXITS, G, streetName } from './streets.js';
 
 const METAL = 0x8e959e, GREEN_POST = 0x5f7f6c;
 
@@ -85,8 +85,9 @@ export function buildFreeway(B, S, colliders, { RING_IN: RI, RING_OUT: RO, HALF,
     colliders.boxes.push({ x0: Math.min(a[0], b[0]) - 0.35, x1: Math.max(a[0], b[0]) + 0.35, z0: Math.min(a[1], b[1]) - 0.35, z1: Math.max(a[1], b[1]) + 0.35, kind: 'wall' });
   };
   // runs skip the roadside sign clusters after each junction (speed pair at s 32, confirmation at s 70)
-  barrier(SD.S, -176, -60, W + 2.6); barrier(SD.S, 80, 176, W + 2.6);
-  barrier(SD.E, -176, -60, W + 2.6); barrier(SD.E, 80, 176, W + 2.6);
+  const bEnd = RI - 18; // stop short of the corner curves
+  barrier(SD.S, -bEnd, -60, W + 2.6); barrier(SD.S, 80, bEnd, W + 2.6);
+  barrier(SD.E, -bEnd, -60, W + 2.6); barrier(SD.E, 80, bEnd, W + 2.6);
 
   const NO_BOTTOM = { ny: false };
   // W-beam guardrails (visual only): outer edge everywhere, inner edge except at the junctions
@@ -142,8 +143,8 @@ export function buildCitySigns(B, S, colliders, { intersections, HALF }) {
   // 台1線 shields along 中山路 (x = 0), both directions
   const front = (x, z, ry, d = 0.11) => [x + Math.sin(ry) * d, z + Math.cos(ry) * d]; // panel face clear of the post
   const shield = (x, z, ry) => { post(x, z, 2.6); const [fx, fz] = front(x, z, ry); S.shape(fx, 2.95, fz, 0.86, 1.0, ry, S.prov(1), S.provBack()); };
-  for (const z of [106, 36, -34, -92]) shield(HALF + 1.4, z, 0);
-  for (const z of [-106, -36, 34, 104]) shield(-HALF - 1.4, z, Math.PI);
+  for (const z of [G + 36, 36, -34, -G - 22]) shield(HALF + 1.4, z, 0);
+  for (const z of [-G - 36, -36, 34, G + 34]) shield(-HALF - 1.4, z, Math.PI);
   // blue cantilever guide signs on the four approaches to the freeway connectors
   const guide = (x, z, t, cols, key) => {
     const ry = Math.atan2(-t[0], -t[1]), r = [-t[1], t[0]];
@@ -154,19 +155,20 @@ export function buildCitySigns(B, S, colliders, { intersections, HALF }) {
     S.rect(px, 6.55, pz, 5.3, 2.0, ry, S.guide(key, cols), 0.14);
   };
   const FWY = { ang: 0, zh: '國道1號', en: 'Freeway No.1' };
-  guide(HALF + 1.6, -118, [0, -1], [{ ang: -Math.PI / 2, zh: '溫泉路', en: 'Wenquan Rd.', dest: '湯花溫泉' }, FWY, { ang: Math.PI / 2, zh: '溫泉路', en: 'Wenquan Rd.' }], 'n');
-  guide(-118, -HALF - 1.6, [-1, 0], [{ ang: -Math.PI / 2, zh: '和平路', en: 'Heping Rd.' }, FWY, { ang: Math.PI / 2, zh: '和平路', en: 'Heping Rd.', dest: '湯花溫泉' }], 'w');
-  guide(-HALF - 1.6, 118, [0, 1], [{ ang: -Math.PI / 2, zh: '仁愛路', en: "Ren'ai Rd." }, FWY, { ang: Math.PI / 2, zh: '仁愛路', en: "Ren'ai Rd.", dest: '晴空宮' }], 's');
-  guide(118, HALF + 1.6, [1, 0], [{ ang: -Math.PI / 2, zh: '信義路', en: 'Xinyi Rd.', dest: '提燈塔' }, FWY, { ang: Math.PI / 2, zh: '信義路', en: 'Xinyi Rd.' }], 'e');
-  // 30 km/h at the hot-spring street entrances (zone edges x = -64, z = -128), each announced 40 m
+  const gd = 2 * G - 22; // 22 m before the last junction on each approach
+  guide(HALF + 1.6, -gd, [0, -1], [{ ang: -Math.PI / 2, zh: '溫泉路', en: 'Wenquan Rd.', dest: '湯花溫泉' }, FWY, { ang: Math.PI / 2, zh: '溫泉路', en: 'Wenquan Rd.' }], 'n');
+  guide(-gd, -HALF - 1.6, [-1, 0], [{ ang: -Math.PI / 2, zh: '和平路', en: 'Heping Rd.' }, FWY, { ang: Math.PI / 2, zh: '和平路', en: 'Heping Rd.', dest: '湯花溫泉' }], 'w');
+  guide(-HALF - 1.6, gd, [0, 1], [{ ang: -Math.PI / 2, zh: '仁愛路', en: "Ren'ai Rd." }, FWY, { ang: Math.PI / 2, zh: '仁愛路', en: "Ren'ai Rd.", dest: '晴空宮' }], 's');
+  guide(gd, HALF + 1.6, [1, 0], [{ ang: -Math.PI / 2, zh: '信義路', en: 'Xinyi Rd.', dest: '提燈塔' }, FWY, { ang: Math.PI / 2, zh: '信義路', en: 'Xinyi Rd.' }], 'e');
+  // 30 km/h at the hot-spring street entrances (zone edges x = -G + 6, z = -2G + 12), each announced 40 m
   // earlier by a 30 sign with a 前方 40 公尺 plate so drivers coming off 50 km/h streets can slow down
   const sp = (x, z, ry, ahead) => {
     post(x, z, 2.6); const [fx, fz] = front(x, z, ry);
     S.shape(fx, 3.05, fz, 1.0, 1.0, ry, S.speedMax(30), S.discBack());
     if (ahead) S.rect(fx, 2.33, fz, 1.0, 0.36, ry, S.aheadPlate(ahead), 0.04);
   };
-  const zs = -140 - HALF - 1.6;
-  sp(-58, zs, Math.PI / 2); sp(-18, zs, Math.PI / 2, 40);                                    // 溫泉路 westbound
-  sp(-140 + HALF + 1.6, -126, 0); sp(-140 + HALF + 1.6, -86, 0, 40);                         // 和平路 northbound
-  sp(-70 + HALF + 1.6, -126, 0); sp(-70 + HALF + 1.6, -86, 0, 40);                           // 民權路 northbound
+  const zs = -2 * G - HALF - 1.6, zn = -2 * G + 14;
+  sp(-G + 12, zs, Math.PI / 2); sp(-G + 52, zs, Math.PI / 2, 40);                            // 溫泉路 westbound
+  sp(-2 * G + HALF + 1.6, zn, 0); sp(-2 * G + HALF + 1.6, zn + 40, 0, 40);                   // 和平路 northbound
+  sp(-G + HALF + 1.6, zn, 0); sp(-G + HALF + 1.6, zn + 40, 0, 40);                           // 民權路 northbound
 }
