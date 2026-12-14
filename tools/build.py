@@ -5,8 +5,8 @@
 產生：index.html、play/、violations/、各違規獨立頁、sitemap.xml、robots.txt、404.html、
       assets/js/violations-data.js、assets/js/sectools-data.js、assets/img/og.png、assets/img/favicon.svg
 
-視覺：「湯街提燈 × 暖光玻璃 Lantern Glass」。樣式在 assets/css/site.css；
-本檔負責結構、內嵌 SVG（提燈、印章、首頁黃昏湯街插畫）與 OG 圖。
+視覺：「號誌潮流 Signal Pop」：晴空藍、號誌黃、罰單紅與玻璃 UI。樣式在 assets/css/site.css；
+本檔負責結構、內嵌 SVG（紅綠燈、圓形標誌、印章、首頁城市天際線）與 OG 圖。
 """
 import datetime
 import html
@@ -27,7 +27,7 @@ SITE_NAME = "罰單物語"
 SITE_EN = "FINES"
 TODAY = datetime.date.today().isoformat()
 YEAR = datetime.date.today().year
-THEME_COLOR = "#FFF3E2"
+THEME_COLOR = "#F3F7FC"
 PUBLISHED = "2026-12-08"                     # 網站首次上線日（JSON-LD datePublished）
 GITHUB_REPO = "stwater20/fines"
 GITHUB_URL = f"https://github.com/{GITHUB_REPO}"
@@ -116,15 +116,14 @@ def use(symbol, cls="i", box="0 0 24 24"):
 
 
 # ---------------------------------------------------------------- shared SVG sprite
-# 提燈（ribbed paper lantern）、印章（罰）與小圖示。每個站內頁面在 <body> 開頭放一次。
+# 紅綠燈、圓形禁制標誌、印章（罰）與小圖示。每個站內頁面在 <body> 開頭放一次。
 SPRITE = """<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false"><defs>
-<radialGradient id="ltg" cx=".5" cy=".46" r=".62"><stop offset="0" stop-color="#FFE9B4"/><stop offset=".3" stop-color="#FFB547"/><stop offset=".7" stop-color="#F28C28"/><stop offset="1" stop-color="#D9432B"/></radialGradient>
-<radialGradient id="lte" cx=".5" cy=".5" r=".56"><stop offset=".62" stop-color="#8C1E0A" stop-opacity="0"/><stop offset="1" stop-color="#8C1E0A" stop-opacity=".34"/></radialGradient>
-<symbol id="lt" viewBox="0 0 60 100"><path d="M30 0v10" stroke="#5E3B22" stroke-width="1.8"/><rect x="18.5" y="9" width="23" height="8" rx="3" fill="#5E3B22"/><path d="M20 16C5 23 3.5 73 20 84h20c16.5-11 15-61 0-68z" fill="url(#ltg)"/><path d="M20 16C5 23 3.5 73 20 84h20c16.5-11 15-61 0-68z" fill="url(#lte)"/><g fill="none" stroke="#9C2F15" stroke-opacity=".3" stroke-width="1"><path d="M11 30q19 5 38 0M7 43q23 5 46 0M7 57q23 5 46 0M11 71q19 5 38 0"/><path d="M24.5 16c-6 13-6 55 0 68M35.5 16c6 13 6 55 0 68"/></g><path d="M15 27c-5 12-5 32 0 45" fill="none" stroke="#FFF3DA" stroke-opacity=".62" stroke-width="2.4" stroke-linecap="round"/><rect x="18.5" y="83" width="23" height="8" rx="3" fill="#5E3B22"/><path d="M30 91v8" stroke="#C7381F" stroke-width="2.6" stroke-linecap="round"/></symbol>
+<symbol id="lt" viewBox="0 0 60 100"><rect x="27.5" y="86" width="5" height="14" rx="1" fill="#5B6B86"/><rect x="8" y="2" width="44" height="86" rx="13" fill="#25324A"/><rect x="11" y="5" width="38" height="80" rx="10.5" fill="none" stroke="#3B4C6B" stroke-width="1.5"/><circle cx="30" cy="20" r="10" style="fill:var(--lr,#FF4A4A)"/><circle cx="30" cy="44" r="10" style="fill:var(--ly,#5A4A1E)"/><circle cx="30" cy="68" r="10" style="fill:var(--lg,#1D4A35)"/><path d="M22 14a10 10 0 0 1 9-4" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.4" stroke-linecap="round"/></symbol>
+<symbol id="rs" viewBox="0 0 60 100"><rect x="27" y="52" width="6" height="48" rx="1.5" fill="#8C9AB3"/><circle cx="30" cy="30" r="28" fill="#fff" stroke="#E8343A" stroke-width="7"/><path d="M13 20a20 20 0 0 1 12-9" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="2"/></symbol>
 <symbol id="i-github" viewBox="0 0 16 16"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
 <symbol id="i-shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 4.5 5.6v5.9c0 4.7 3.1 8.4 7.5 9.7 4.4-1.3 7.5-5 7.5-9.7V5.6z"/><path d="m8.6 12.1 2.4 2.4 4.6-4.7"/></g></symbol>
 <symbol id="i-chart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5h17"/><path d="M6 16.5v-4M10.5 16.5V8M15 16.5v-6M19.5 16.5V5"/></g></symbol>
-<symbol id="seal" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="13" fill="#D9432B"/><rect x="6.5" y="6.5" width="51" height="51" rx="9" fill="none" stroke="#FFF3E2" stroke-width="2"/><g fill="none" stroke="#FFF8EC" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="15" y="12" width="34" height="9.5" rx="1.5"/><path d="M26.3 12v9.5M37.7 12v9.5M20.5 26h6M14.5 31h18M17 36h12.5M17 41h12.5"/><rect x="17" y="45.5" width="12.5" height="7" rx="1"/><path d="M39.5 29v14M48 26v23.5q0 3-3 3h-2.5"/></g></symbol>
+<symbol id="seal" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="13" fill="#E8343A"/><rect x="6.5" y="6.5" width="51" height="51" rx="9" fill="none" stroke="#FFFFFF" stroke-width="2"/><g fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="15" y="12" width="34" height="9.5" rx="1.5"/><path d="M26.3 12v9.5M37.7 12v9.5M20.5 26h6M14.5 31h18M17 36h12.5M17 41h12.5"/><rect x="17" y="45.5" width="12.5" height="7" rx="1"/><path d="M39.5 29v14M48 26v23.5q0 3-3 3h-2.5"/></g></symbol>
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.5 5.6v12.8c0 .8.9 1.3 1.6.9l10-6.4c.6-.4.6-1.3 0-1.7l-10-6.4c-.7-.5-1.6 0-1.6.8z" fill="currentColor"/></symbol>
 <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.2 4.8 11 13M18 14v4.2A1.8 1.8 0 0 1 16.2 20H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H10" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13M12.5 6.5 18 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -134,13 +133,16 @@ SPRITE = """<svg class="sprite" width="0" height="0" aria-hidden="true" focusabl
 <symbol id="i-cards" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="3" width="13" height="16" rx="2.5"/><path d="M4 7.5V18a3 3 0 0 0 3 3h9.5"/><path d="M14 7.8l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z"/></g></symbol>
 </defs></svg>"""
 
-# 段落標題前的小提燈（裝飾）
+# 段落標題前的小紅綠燈（裝飾）
 ORN = '<span class="sec-orn" aria-hidden="true"><svg viewBox="0 0 60 100" focusable="false"><use href="#lt"/></svg></span>'
 
 
 def lantern(cls="lt-i", char=""):
-    txt = f'<text x="30" y="51" text-anchor="middle" dominant-baseline="central">{char}</text>' if char else ""
-    return f'<svg class="{cls}" viewBox="0 0 60 100" aria-hidden="true" focusable="false"><use href="#lt"/>{txt}</svg>'
+    """裝飾小物（沿用舊名）：有字 → 紅圈白底的圓形標誌立牌；沒字 → 會換燈號的紅綠燈。"""
+    if char:
+        return (f'<svg class="{cls} rs" viewBox="0 0 60 100" aria-hidden="true" focusable="false"><use href="#rs"/>'
+                f'<text x="30" y="31" text-anchor="middle" dominant-baseline="central">{char}</text></svg>')
+    return f'<svg class="{cls} sig" viewBox="0 0 60 100" aria-hidden="true" focusable="false"><use href="#lt"/></svg>'
 
 
 def head(*, title, desc, path, prefix, jsonld=None, extra_head="", robots="index,follow,max-image-preview:large,max-snippet:-1", og_type="website", theme=THEME_COLOR):
@@ -169,12 +171,12 @@ def head(*, title, desc, path, prefix, jsonld=None, extra_head="", robots="index
 <meta property="og:image" content="{BASE_URL}/assets/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="罰單物語：黃昏湯街提燈與交通罰單印章">
+<meta property="og:image:alt" content="罰單物語：晴空市街頭的遊戲畫面與交通罰單印章">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{e(title)}">
 <meta name="twitter:description" content="{e(desc)}">
 <meta name="twitter:image" content="{BASE_URL}/assets/img/og.png">
-<meta name="twitter:image:alt" content="罰單物語：黃昏湯街提燈與交通罰單印章">
+<meta name="twitter:image:alt" content="罰單物語：晴空市街頭的遊戲畫面與交通罰單印章">
 <meta name="author" content="SecTools.tw">
 {f'<meta name="google-site-verification" content="{e(GOOGLE_SITE_VERIFICATION)}">' + chr(10) if GOOGLE_SITE_VERIFICATION and path == "/" else ""}<link rel="author" href="{AUTHOR_URL}">
 <link rel="icon" href="{prefix}assets/img/favicon.svg" type="image/svg+xml">
@@ -268,296 +270,65 @@ def card(v, prefix):
 </a>"""
 
 
-# ---------------------------------------------------------------- home hero illustration
-# 黃金時刻的湯街：杏色天空、夕陽海面、霧中山稜、九份山城、木造店屋、提燈串與台灣道路標線。
-# 全部以程式產生的內嵌 SVG／CSS 繪製，無外部圖片、無人物。
+# ---------------------------------------------------------------- home hero
+# 晴空市白天：天空、遠方天際線（含號誌塔）、柏油路與斑馬線；右側是遊戲實際畫面，配上罰單、速限標誌等貼紙。
 
 def _n(v):
     s = f"{v:.1f}"
     return s[:-2] if s.endswith(".0") else s
 
 
-def _smooth(points, base):
-    """Catmull-Rom → 三次貝茲山稜線，往下封閉到 y=base。"""
-    d = f"M{_n(points[0][0])},{base}L{_n(points[0][0])},{_n(points[0][1])}"
-    for i in range(len(points) - 1):
-        p0 = points[max(i - 1, 0)]
-        p1, p2 = points[i], points[i + 1]
-        p3 = points[min(i + 2, len(points) - 1)]
-        c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
-        c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
-        d += f"C{_n(c1[0])},{_n(c1[1])} {_n(c2[0])},{_n(c2[1])} {_n(p2[0])},{_n(p2[1])}"
-    return d + f"L{_n(points[-1][0])},{base}Z"
+def skyline_svg():
+    """viewBox 1600×320 的城市天際線剪影（固定亂數，每次輸出相同）。"""
+    rnd = random.Random(7)
+    cols = ["#CFE0F5", "#C2D6F0", "#DAE7F8", "#B8CDEA"]
+    back, front = [], []
+    x = -20
+    while x < 1620:
+        w = rnd.randint(56, 130)
+        h = rnd.randint(90, 230)
+        col = rnd.choice(cols)
+        g = back if rnd.random() < 0.5 else front
+        g.append(f'<rect x="{x}" y="{320 - h}" width="{w}" height="{h}" fill="{col}"/>')
+        for wy in range(320 - h + 14, 300, 22):
+            for wx in range(x + 10, x + w - 12, 18):
+                if rnd.random() < 0.7:
+                    g.append(f'<rect x="{wx}" y="{wy}" width="8" height="10" rx="1" fill="#fff" fill-opacity=".55"/>')
+        if rnd.random() < 0.3:      # 頂樓水塔
+            g.append(f'<rect x="{x + w // 2 - 9}" y="{320 - h - 16}" width="18" height="16" rx="3" fill="{col}"/>')
+        x += w + rnd.randint(-8, 14)
+    tower = ('<g class="sky-tower"><rect x="1236" y="40" width="14" height="280" fill="#E9EFF8"/>'
+             '<rect x="1220" y="58" width="46" height="54" rx="8" fill="#2B3A55"/>'
+             '<rect x="1218" y="64" width="50" height="9" fill="#FF5A5F"/><rect x="1218" y="80" width="50" height="9" fill="#FFC21A"/>'
+             '<rect x="1218" y="96" width="50" height="9" fill="#21C07A"/><path d="M1243 4v36" stroke="#C9D5E6" stroke-width="3"/></g>')
+    return (f'<svg class="h-city" viewBox="0 0 1600 320" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">'
+            f'<g opacity=".75">{"".join(back)}</g>{tower}<g>{"".join(front)}</g></svg>')
 
 
-def _profile(points, x):
-    for (x1, y1), (x2, y2) in zip(points, points[1:]):
-        if x1 <= x <= x2:
-            return y1 + (y2 - y1) * (x - x1) / (x2 - x1)
-    return points[-1][1]
-
-
-def land_svg():
-    """viewBox 1600×700：海平線 y=372，道路從 y=400 延伸到畫面底部（一點透視）。"""
-    VX, HZ = 800, 372
-    ZF = 328 / 28                          # 道路遠端（y=400）的深度
-
-    def Y(z):
-        return HZ + 328 / z
-
-    def X(z, u):
-        return VX + u * 900 / z
-
-    def quad(u1, u2, z1, z2):
-        pts = [(X(z1, u1), Y(z1)), (X(z1, u2), Y(z1)), (X(z2, u2), Y(z2)), (X(z2, u1), Y(z2))]
-        return "M" + "L".join(f"{_n(a)},{_n(b)}" for a, b in pts) + "Z"
-
-    far_l = [(-30, 250), (70, 226), (170, 236), (270, 206), (360, 218), (450, 248), (540, 286), (620, 322), (690, 352), (744, 374)]
-    far_r = [(856, 374), (912, 356), (982, 324), (1050, 274), (1102, 226), (1148, 198), (1194, 222), (1244, 266), (1312, 282), (1400, 258), (1490, 240), (1630, 252)]
-    mid_l = [(-30, 300), (60, 290), (160, 304), (260, 326), (350, 350), (430, 372), (500, 392), (546, 404)]
-    mid_r = [(1054, 404), (1110, 388), (1180, 366), (1270, 344), (1360, 330), (1460, 316), (1560, 322), (1630, 318)]
-    near_l = [(232, 404), (296, 372), (380, 350), (470, 346), (560, 362), (640, 388), (694, 404)]
-    near_r = [(906, 404), (960, 386), (1040, 360), (1130, 350), (1220, 360), (1304, 384), (1368, 404)]
-
-    rnd = random.Random(11)
-    town = []
-    lights = []
-    for prof in (near_l, near_r):
-        x = prof[0][0] + 26
-        while x < prof[-1][0] - 34:
-            w = rnd.randint(12, 21)
-            top = _profile(prof, x + w / 2)
-            for row in range(3):
-                base = top + 8 + row * 14 + rnd.randint(0, 4)
-                if base > 400:
-                    break
-                h = rnd.randint(8, 13)
-                town.append(f'<rect x="{x}" y="{_n(base - h)}" width="{w}" height="{h}" fill="#F4D3B1"/>'
-                            f'<rect x="{x - 1}" y="{_n(base - h - 3)}" width="{w + 2}" height="3.2" fill="#9C6446"/>')
-                if rnd.random() < .6:
-                    town.append(f'<rect x="{_n(x + w / 2 - 2)}" y="{_n(base - h + 3)}" width="4" height="4" fill="#FFCF6E"/>')
-            x += w + rnd.randint(2, 6)
-        # 山城裡的提燈串（小光點）
-        for row in (16, 34):
-            xs = range(prof[1][0], prof[-2][0], 15)
-            for xx in xs:
-                yy = _profile(prof, xx) + row + 2.5 * ((xx // 15) % 2)
-                if yy < 398:
-                    lights.append(f'<circle cx="{xx}" cy="{_n(yy)}" r="5.5" fill="url(#lgDot)"/><circle cx="{xx}" cy="{_n(yy)}" r="1.9" fill="#FF8A3D"/>')
-
-    glitter = []
-    for i in range(26):
-        yy = 377 + i * 0.8 + rnd.random() * 1.5
-        spread = 18 + (yy - 376) * 5.5
-        cx = VX + rnd.uniform(-spread, spread)
-        w = rnd.uniform(6, 26) * (0.6 + (yy - 376) / 30)
-        glitter.append(f'<rect x="{_n(cx - w / 2)}" y="{_n(yy)}" width="{_n(w)}" height="1.3" rx=".6"/>')
-
-    # 道路與標線
-    road = [f'<path d="{quad(-1, 1, 1, ZF)}" fill="url(#lgRoad)"/>',
-            f'<path d="{quad(-0.5, 0.5, 1, ZF)}" fill="url(#lgShine)"/>']
-    mk = []      # 白色標線
-    ylw = []     # 黃線
-    # 行人穿越道（斑馬紋）
-    u = -0.97
-    while u < 0.97:
-        mk.append(f'<path d="{quad(u, min(u + 0.1, 0.97), 1.1, 1.42)}"/>')
-        u += 0.18
-    # 對向車道：停止線 + 機車停等區（台灣路口特色）
-    mk.append(f'<path d="{quad(-0.97, -0.05, 1.98, 2.04)}"/>')
-    box = [quad(-0.95, -0.07, 1.5, 1.53), quad(-0.95, -0.07, 1.9, 1.93), quad(-0.95, -0.925, 1.5, 1.93), quad(-0.095, -0.07, 1.5, 1.93)]
-    mk += [f'<path d="{b}"/>' for b in box]
-    # 停等區內的機車圖示（簡化）
-    mz, mu = 1.7, -0.51
-    mx_, my_ = X(mz, mu), Y(mz)
-    s = 900 / mz / 900
-    moto = (f'<g transform="translate({_n(mx_)} {_n(my_)}) scale({_n(s * 1.1)} {_n(s * 0.55)})" fill="none" stroke="#FFF8EE" stroke-width="7" stroke-linecap="round">'
-            '<circle cx="-46" cy="0" r="17"/><circle cx="46" cy="0" r="17"/><path d="M-46 0h30l18-26h24l20 26M-6-26l-10-18h-14M30-26l6-14"/></g>')
-    # 車道分隔虛線
-    for side in (-1, 1):
-        z = 2.2 if side < 0 else 1.62
-        while z < ZF - 0.4:
-            z2 = z + 0.5 + z * 0.06
-            mk.append(f'<path d="{quad(side * 0.5 - 0.018, side * 0.5 + 0.018, z, min(z2, ZF))}"/>')
-            z = z2 + 0.55 + z * 0.08
-    # 中央雙黃線
-    ylw.append(f'<path d="{quad(-0.05, -0.024, 1.5, ZF)}"/><path d="{quad(0.024, 0.05, 1.5, ZF)}"/>')
-    # 路緣：左紅線、右黃線
-    curbs = (f'<path d="{quad(-1.03, -0.99, 1, ZF)}" fill="#D9432B"/>'
-             f'<path d="{quad(0.99, 1.03, 1, ZF)}" fill="#F5C240"/>')
-    # （路面文字「慢」已移除：桌機上它剛好落在標題與導言旁，讀起來像句尾多出的字；手機上則在畫面外）
-    # 人行道接縫
-    joints = []
-    for side in (-1, 1):
-        joints.append(f'<path d="M{_n(X(1, side * 1.3))},{_n(Y(1))}L{_n(X(ZF, side * 1.3))},{_n(Y(ZF))}"/>')
-        z = 1.0
-        while z < ZF:
-            joints.append(f'<path d="M{_n(X(z, side * 1.04))},{_n(Y(z))}L{_n(X(z, side * 1.75))},{_n(Y(z))}"/>')
-            z += 0.32 * z
-
-    return f"""<svg class="land" viewBox="0 0 1600 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
-<defs>
-<radialGradient id="lgSun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFFDF4"/><stop offset=".55" stop-color="#FFF0C8"/><stop offset="1" stop-color="#FFE0A0"/></radialGradient>
-<linearGradient id="lgSea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFEBC8"/><stop offset="1" stop-color="#FFD7A2"/></linearGradient>
-<linearGradient id="lgFar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F0C0A2"/><stop offset="1" stop-color="#F9DDC2"/></linearGradient>
-<linearGradient id="lgMid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E6A783"/><stop offset="1" stop-color="#F1C6A2"/></linearGradient>
-<linearGradient id="lgNear" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DA9670"/><stop offset="1" stop-color="#E8B48D"/></linearGradient>
-<linearGradient id="lgMist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF6E8" stop-opacity="0"/><stop offset=".55" stop-color="#FFF6E8" stop-opacity=".9"/><stop offset="1" stop-color="#FFF6E8" stop-opacity="0"/></linearGradient>
-<linearGradient id="lgGround" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3DDBF"/><stop offset="1" stop-color="#DDB792"/></linearGradient>
-<linearGradient id="lgRoad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EBCDA9"/><stop offset=".45" stop-color="#D6AD87"/><stop offset="1" stop-color="#C0926F"/></linearGradient>
-<linearGradient id="lgShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF4DC" stop-opacity=".85"/><stop offset="1" stop-color="#FFE6B8" stop-opacity="0"/></linearGradient>
-<radialGradient id="lgDot" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFB547" stop-opacity=".75"/><stop offset="1" stop-color="#FFB547" stop-opacity="0"/></radialGradient>
-<linearGradient id="bWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A66E46"/><stop offset="1" stop-color="#8A5A35"/></linearGradient>
-<linearGradient id="bWallB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CC9877"/><stop offset="1" stop-color="#B9876A"/></linearGradient>
-<linearGradient id="bTile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7B4E30"/><stop offset="1" stop-color="#5A3820"/></linearGradient>
-<linearGradient id="bWin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFEDBF"/><stop offset="1" stop-color="#FFBF66"/></linearGradient>
-<linearGradient id="bShop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE3AE"/><stop offset="1" stop-color="#F2A55E"/></linearGradient>
-<linearGradient id="bNoren" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A5C84"/><stop offset="1" stop-color="#2A4463"/></linearGradient>
-<radialGradient id="bGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFB547" stop-opacity=".6"/><stop offset="1" stop-color="#FFB547" stop-opacity="0"/></radialGradient>
-</defs>
-<circle cx="800" cy="352" r="46" fill="url(#lgSun)"/>
-<rect x="0" y="372" width="1600" height="40" fill="url(#lgSea)"/>
-<g fill="#FFFDF6" opacity=".9">{''.join(glitter)}</g>
-<path d="{_smooth(far_l, 392)}" fill="url(#lgFar)"/><path d="{_smooth(far_r, 392)}" fill="url(#lgFar)"/>
-<rect x="0" y="236" width="1600" height="120" fill="url(#lgMist)" opacity=".55"/>
-<path d="{_smooth(mid_l, 412)}" fill="url(#lgMid)"/><path d="{_smooth(mid_r, 412)}" fill="url(#lgMid)"/>
-<path d="{_smooth(near_l, 412)}" fill="url(#lgNear)"/><path d="{_smooth(near_r, 412)}" fill="url(#lgNear)"/>
-<g>{''.join(town)}</g>
-<g>{''.join(lights)}</g>
-<rect x="0" y="352" width="1600" height="70" fill="url(#lgMist)"/>
-<rect x="0" y="400" width="1600" height="300" fill="url(#lgGround)"/>
-<g fill="none" stroke="#C89C74" stroke-opacity=".45" stroke-width="1.4">{''.join(joints)}</g>
-{''.join(road)}
-{curbs}
-<g fill="#FFF8EE" fill-opacity=".92">{''.join(mk)}</g>
-<g fill="#F5C240">{''.join(ylw)}</g>
-{moto}
-<rect x="0" y="396" width="1600" height="26" fill="url(#lgMist)" opacity=".8"/>
-</svg>"""
-
-
-def building_svg(side):
-    """逆光的木造店屋（屋簷起翹、格窗、暖簾、直式招牌、提燈），左右對稱。"""
-    right = side == "r"
-    W = 400
-
-    def eave(x0, x1, y, th, tip, fill):
-        return (f'<path fill="{fill}" d="M{x0} {y}H{x1 - 24}Q{x1 + 4} {y} {x1 + 14} {y - tip}l5 3'
-                f'Q{x1 + 8} {y + th} {x1 - 24} {y + th}H{x0}Z"/>')
-
-    def roof(x0, x1, y, rh, tile, rim=True):
-        out = f'<path fill="url(#{tile})" d="M{x0} {y - rh}H{x1 - 34}L{x1 - 6} {y}H{x0}Z"/>'
-        lines = "".join(f'M{x0} {yy}H{_n(x1 - 34 + 28 * (yy - (y - rh)) / rh)}' for yy in range(y - rh + 10, y, 11))
-        out += f'<path d="{lines}" stroke="#3F2614" stroke-opacity=".28" stroke-width="2"/>'
-        out += eave(x0, x1 - 30, y - rh - 7, 7, 15, "#4C2F1A")
-        if rim:
-            out += f'<path d="M{x0} {y - rh - 6.5}H{x1 - 52}" stroke="#FFCB86" stroke-width="2.2" stroke-opacity=".85"/>'
-        return out
-
-    def window(x, y, w, h):
-        out = f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#6B4129"/>'
-        out += f'<rect x="{x + 5}" y="{y + 5}" width="{w - 10}" height="{h - 10}" fill="url(#bWin)"/>'
-        d = "".join(f"M{xx} {y + 5}V{y + h - 5}" for xx in range(x + 5 + 13, x + w - 6, 13))
-        d += "".join(f"M{x + 5} {yy}H{x + w - 5}" for yy in range(y + 5 + 15, y + h - 6, 15))
-        return out + f'<path d="{d}" stroke="#7A4A2C" stroke-width="2.2" stroke-opacity=".8"/>'
-
-    def lt(cx, y, w):
-        h = w * 100 / 60
-        return (f'<circle cx="{cx}" cy="{_n(y + h * .5)}" r="{_n(w * 1.15)}" fill="url(#bGlow)"/>'
-                f'<use href="#lt" x="{_n(cx - w / 2)}" y="{y}" width="{w}" height="{_n(h)}"/>')
-
-    g = []
-    # ---- 後棟（較遠、較淡）
-    by = 296 if right else 318
-    g.append(roof(170, 392, by, 54, "bTile"))
-    g.append(eave(170, 392, by, 12, 18, "#6E4A33"))
-    g.append(f'<rect x="176" y="{by + 12}" width="210" height="{900 - by}" fill="url(#bWallB)"/>')
-    g.append(window(282, by + 54, 76, 92))
-    g.append(eave(176, 396, 604, 9, 12, "#8E6248"))
-    g.append(f'<rect x="290" y="614" width="90" height="286" fill="url(#bShop)" opacity=".92"/>')
-    g.append(f'<path d="M386 {by + 14}V{by + 214}" stroke="#5E3B22" stroke-width="1.6"/>')
-    g.append(lt(386, by + 16, 26) + lt(386, by + 80, 26) + lt(386, by + 144, 26))
-    # ---- 前棟
-    g.append(roof(-10, 262, 130, 70, "bTile"))
-    g.append(eave(-10, 262, 130, 14, 24, "#4C2F1A"))
-    g.append('<rect x="-10" y="144" width="258" height="304" fill="url(#bWall)"/>')
-    g.append('<path d="M-10 144h18v304h-18zM116 144h12v304h-12zM232 144h16v304h-16z" fill="#6E4429"/>')
-    g.append(window(22, 186, 84, 136) + window(138, 186, 84, 136))
-    bal = "".join(f"M{x} 364h5v46h-5z" for x in range(2, 236, 15))
-    g.append(f'<path d="M-10 356h258v8h-258zM-10 410h258v8h-258z{bal}" fill="#6A4128"/>')
-    g.append(roof(-10, 270, 482, 34, "bTile", rim=False))
-    g.append(eave(-10, 270, 482, 11, 16, "#4C2F1A"))
-    g.append('<rect x="-10" y="493" width="258" height="407" fill="#7C4D2F"/>')
-    g.append('<rect x="16" y="524" width="214" height="376" fill="url(#bShop)"/>')
-    g.append('<rect x="16" y="524" width="214" height="10" fill="#5E3B22" opacity=".35"/>')
-    g.append('<path d="M28 700h190v5H28z" fill="#8A5A35" opacity=".55"/>'
-             '<path d="M36 684h16v16H36zM62 676h12v24H62zM84 688h20v12H84zM160 680h14v20h-14zM184 686h22v14h-22z" fill="#B7794A" opacity=".55"/>')
-    g.append('<rect x="16" y="770" width="214" height="26" fill="#6A4128"/>'
-             '<path d="M40 770a14 8 0 0 1 28 0zM88 770a14 8 0 0 1 28 0zM136 770a14 8 0 0 1 28 0zM184 770a14 8 0 0 1 28 0z" fill="#F7E7CC"/>')
-    for i in range(3):
-        x = 16 + i * 72.7
-        g.append(f'<path d="M{_n(x)} 524h{_n(68.7)}v112q-34 6-68.7 0z" fill="url(#bNoren)"/>')
-    g.append('<path d="M-10 493h26v407h-26zM230 493h18v407h-18z" fill="#5E3B22"/>')
-    if not right:
-        g.append('<circle cx="123" cy="584" r="17" fill="none" stroke="#FFF6E6" stroke-width="2.6"/>'
-                 '<path d="M110 588q6.5-8 13 0t13 0" fill="none" stroke="#FFF6E6" stroke-width="2.6" stroke-linecap="round"/>')
-    else:
-        g.append('<circle cx="123" cy="584" r="18" fill="#FFF6E6" opacity=".95"/>')
-    g.append('<path d="M252 146v14M278 146v14" stroke="#4C2F1A" stroke-width="2"/>'
-             '<rect x="246" y="158" width="38" height="226" rx="4" fill="#C98E57" stroke="#5E3B22" stroke-width="3"/>'
-             '<rect x="252" y="164" width="26" height="214" rx="2" fill="none" stroke="#8A5A35" stroke-width="1.2" stroke-opacity=".7"/>')
-    g.append(lt(64, 146, 40) + lt(176, 146, 40) + lt(268, 494, 32))
-
-    sign = ("溫", "泉") if right else ("芋", "圓")
-    sx = W - 265 if right else 265
-    txt = (f'<g class="bld-txt" text-anchor="middle" font-size="27" fill="#3A2A1F">'
-           f'<text x="{sx}" y="242">{sign[0]}</text><text x="{sx}" y="322">{sign[1]}</text></g>')
-    if right:
-        txt += f'<text class="bld-txt" x="{W - 123}" y="594" text-anchor="middle" font-size="22" fill="#2E4A6B">湯</text>'
-    body = "".join(g)
-    if right:
-        body = f'<g transform="translate({W} 0) scale(-1 1)">{body}</g>'
-    pos = "xMaxYMax" if right else "xMinYMax"
-    return (f'<svg class="bld bld-{side}" viewBox="0 0 {W} 900" preserveAspectRatio="{pos} meet" aria-hidden="true" focusable="false">'
-            f'{body}{txt}</svg>')
+def hero_shot():
+    rl = BY_SLUG["red-light"]
+    return f"""<figure class="hero-shot">
+      <div class="shot-frame">
+        <div class="shot-bar" aria-hidden="true"><i class="r"></i><i class="y"></i><i class="g"></i><span>晴空市・中正路</span></div>
+        <img src="assets/img/hero-game.jpg" srcset="assets/img/hero-game-960.jpg 960w, assets/img/hero-game.jpg 1600w" sizes="(max-width: 900px) 92vw, 640px" width="1600" height="1000" alt="罰單物語遊戲畫面：粉紅小車開在晴空市中正路，左邊是星燈夜市牌樓，右邊是騎樓與直立招牌" fetchpriority="high" decoding="async">
+        <div class="shot-hud" aria-hidden="true"><b>47</b><small>km/h</small><span class="lim">50</span></div>
+      </div>
+      <div class="stk stk-ticket" aria-hidden="true">
+        <small>舉發違反道路交通管理事件通知單</small>
+        <b>{e(rl["name"])}</b>
+        <span>NT$ {money(rl["fine"][0])} – {money(rl["fine"][1])}</span>
+        <svg viewBox="0 0 64 64" focusable="false"><use href="#seal"/></svg>
+      </div>
+      <div class="stk stk-wanted" aria-hidden="true">通緝 <span>★★★</span><span class="off">★★</span></div>
+      <span class="stk stk-light" aria-hidden="true">{lantern("lt-svg")}</span>
+    </figure>"""
 
 
 def hero_scene():
-    # 提燈串（彎曲的繩子）：桌機與手機各一組座標。y 為容器高度的百分比。
-    def rope_y(x, e_, m):
-        t = (x + 2) / 104
-        return e_ + 4 * (m - e_) * t * (1 - t)
-    D_E, D_M = 26, 50       # desktop rope: edge / middle (%)
-    M_E, M_M = 30, 50       # mobile rope
-    spec = [  # (字, 桌機 x%, 手機 x%（None=手機隱藏）, 尺寸)
-        ("", 22.5, None, .68), ("", 30.2, 8.5, .8),
-        ("罰", 38.5, 26, 1), ("單", 46.2, 42, 1), ("物", 53.8, 58, 1), ("語", 61.5, 74, 1),
-        ("", 69.8, 91.5, .8), ("", 77.5, None, .68),
-    ]
-    lts = []
-    for i, (ch, xd, xm, k) in enumerate(spec):
-        yd = rope_y(xd, D_E, D_M)
-        xm_ = xm if xm is not None else xd
-        ym = rope_y(xm_, M_E, M_M)
-        cls = "lt" + ("" if xm is not None else " dsk")
-        dly = -((i * 1.37) % 4.2)
-        dur = 4.2 + (i % 3) * 0.7
-        lts.append(f'<span class="{cls}" style="--x:{xd}%;--y:{_n(yd)}%;--xm:{xm_}%;--ym:{_n(ym)}%;--k:{k};--d:{_n(dly)}s;--t:{_n(dur)}s">'
-                   f'{lantern("lt-svg", ch)}</span>')
-    ropes = (f'<svg class="rope" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
-             f'<path class="r-d" d="M-2 {D_E}Q50 {2 * D_M - D_E} 102 {D_E}" vector-effect="non-scaling-stroke"/>'
-             f'<path class="r-m" d="M-2 {M_E}Q50 {2 * M_M - M_E} 102 {M_E}" vector-effect="non-scaling-stroke"/></svg>')
-    steam = "".join(f'<i style="--l:{l}%;--b:{b}%;--s:{s}px;--d:{d}s;--t:{t}s"></i>'
-                    for l, b, s, d, t in ((9, 18, 120, 0, 7.5), (16, 12, 90, -3.1, 6.8), (24, 6, 110, -5.2, 8.2),
-                                          (76, 7, 110, -1.6, 7.9), (84, 13, 96, -4.4, 6.6), (91, 18, 120, -2.3, 7.2),
-                                          (47, 2, 140, -2.9, 9), (55, 0, 120, -6.1, 8.4)))
-    return f"""<div class="scene" aria-hidden="true">
-  <div class="sky"></div>
-  {land_svg()}
-  <div class="ropes">{ropes}{''.join(lts)}</div>
-  {building_svg('l')}
-  {building_svg('r')}
-  <div class="steam">{steam}</div>
+    return f"""<div class="h-bg" aria-hidden="true">
+  <div class="h-sky"></div>
+  {skyline_svg()}
+  <div class="h-road"><i class="h-zebra"></i></div>
 </div>"""
 
 
@@ -582,7 +353,7 @@ def build_home():
     top = sorted(VIOLATIONS, key=lambda v: -v["fine"][1])[:6]
     cards = "\n".join(card(v, prefix) for v in top)
     feats = [
-        ("i-city", "開放世界城市", "紅綠燈、斑馬線、學區、夜市、騎樓商圈、溫泉街、國道1號，一座會呼吸的台灣城市。"),
+        ("i-city", "開放世界城市", "紅綠燈、斑馬線、學區、夜市、騎樓商圈、紅磚老街、國道1號，一座會呼吸的台灣城市。"),
         ("i-cam", "違規即時偵測", f"{len(VIOLATIONS)} 種真實台灣交通違規，越線、闖燈、手持手機，一個都逃不掉。"),
         ("i-siren", "警車追緝", "鳴笛閃燈的警車會追上你。乖乖靠邊，或是……試試看逃跑的下場。"),
         ("i-cards", "罰單圖鑑", "每張罰單都是一張收藏卡，三星到五星，收集全部違規解鎖完整圖鑑。"),
@@ -617,6 +388,7 @@ def build_home():
 <main id="main">
 <section class="hero">
   {hero_scene()}
+  <div class="hero-grid">
   <div class="hero-inner">
     <p class="eyebrow hero-badge">3D 開放世界 × 台灣交通法規<span class="en"> · OPEN WORLD · TAIWAN TRAFFIC LAW</span></p>
     <h1 class="title"><span class="title-zh">{SITE_NAME}</span><span class="title-en">{SITE_EN}</span></h1>
@@ -625,6 +397,9 @@ def build_home():
       <a class="btn-primary" href="play/">{use("i-play")}<span>開始遊戲</span></a>
       <a class="btn-ghost" href="learn/"><span>交通學院</span></a>
     </div>
+    <ul class="hero-facts"><li>會追人的警察</li><li>三寶與檢舉魔人</li><li>手機也能玩</li></ul>
+  </div>
+  {hero_shot()}
   </div>
 </section>
 
@@ -698,7 +473,7 @@ def build_home():
 </body>
 </html>
 """
-    write("index.html", head(title=title, desc=desc, path="/", prefix=prefix, jsonld=ld, theme="#FFD9AA") + body)
+    write("index.html", head(title=title, desc=desc, path="/", prefix=prefix, jsonld=ld, theme="#CFE3FF") + body)
 
 
 def build_index():
@@ -1025,167 +800,64 @@ def build_js_data():
 
 
 def build_og():
-    """1200×630 分享圖：黃金時刻的天空、夕陽、山稜、提燈串與標題。"""
+    """1200×630 分享圖：遊戲實際畫面（tools/art/og-game.jpg）＋左側白色漸層上的標題、印章與號誌色條。"""
     try:
         from PIL import Image, ImageDraw, ImageFilter, ImageFont
     except ImportError:
         print("Pillow 不存在，略過 og.png")
         return
     W, H = 1200, 630
-    S = 2                                   # 2 倍繪製再縮小，邊緣較平滑
+    S = 2
     w, h = W * S, H * S
-
-    def lerp(c1, c2, t):
-        return tuple(int(c1[i] + (c2[i] - c1[i]) * t) for i in range(3))
-
-    # 天空：杏色 → 奶油色
-    sky = [(0, (255, 196, 140)), (0.42, (255, 222, 176)), (0.7, (255, 240, 214)), (1, (255, 232, 200))]
-    img = Image.new("RGB", (w, h))
-    d0 = ImageDraw.Draw(img)
-    for y in range(h):
-        t = y / h
-        for (t1, c1), (t2, c2) in zip(sky, sky[1:]):
-            if t1 <= t <= t2:
-                d0.line([(0, y), (w, y)], fill=lerp(c1, c2, (t - t1) / (t2 - t1)))
-                break
-    img = img.convert("RGBA")
-
-    def layer(rgb=(255, 244, 226)):
-        # 透明像素帶同色，模糊時才不會把黑色滲進光暈（PIL 不做預乘 alpha）
-        return Image.new("RGBA", (w, h), (*rgb, 0))
-
-    # 夕陽光暈
-    for box, rgba in (((560, 230, 1240, 760), (255, 250, 236, 235)), ((-200, -260, 520, 260), (255, 170, 120, 90))):
-        glow = layer(rgba[:3])
-        ImageDraw.Draw(glow).ellipse(tuple(v * S for v in box), fill=rgba)
-        img = Image.alpha_composite(img, glow.filter(ImageFilter.GaussianBlur(70 * S)))
-    d = ImageDraw.Draw(img)
-    # 太陽與海
-    sea_y = 452 * S
-    d.ellipse((850 * S, 392 * S, 950 * S, 492 * S), fill=(255, 246, 222))
-    sea = layer((255, 226, 180))             # 海面左右兩端羽化，不留硬邊
-    sm = Image.new("L", (w, 1))
+    bg = Image.open(os.path.join(ROOT, "tools/art/og-game.jpg")).convert("RGB").resize((w, h), Image.LANCZOS)
+    img = Image.new("RGBA", (w, h), (243, 247, 252, 255))
+    img.paste(bg, (230 * S, 0))              # 遊戲畫面往右移，車子不被左側標題區蓋住
+    # 左側白色漸層，讓標題壓得住
+    fade = Image.new("RGBA", (w, h), (243, 247, 252, 0))
+    fm = Image.new("L", (w, 1))
     for x in range(w):
-        t = min(1.0, max(0.0, (x / S - 380) / 240), max(0.0, (1240 - x / S) / 140))
-        sm.putpixel((x, 0), int(255 * t * t * (3 - 2 * t)))
-    sea.paste((255, 226, 180, 255), (0, sea_y, w, 500 * S), sm.resize((w, 500 * S - sea_y)))
-    img = Image.alpha_composite(img, sea)
+        t = x / S
+        a = 1.0 if t < 500 else max(0.0, 1 - (t - 500) / 240)
+        fm.putpixel((x, 0), int(240 * a))
+    fade.putalpha(fm.resize((w, h)))
+    img = Image.alpha_composite(img, fade)
     d = ImageDraw.Draw(img)
-    rnd = random.Random(5)
-    for i in range(40):
-        yy = sea_y + rnd.uniform(4, 44) * S
-        sp = (yy - sea_y) / S * 4 + 30
-        cx = 900 * S + rnd.uniform(-sp, sp) * S
-        ww = rnd.uniform(10, 40) * S
-        d.rounded_rectangle((cx - ww / 2, yy, cx + ww / 2, yy + 2.4 * S), radius=S, fill=(255, 253, 244))
-
-    def ridge(points, color, base):
-        pts = [(x * S, y * S) for x, y in points]
-        d.polygon([(pts[0][0], base * S)] + pts + [(pts[-1][0], base * S)], fill=color)
-
-    ridge([(-20, 300), (120, 270), (240, 290), (360, 262), (470, 300), (600, 360), (700, 420), (790, 446), (850, 453)], (243, 198, 165), 453)
-    ridge([(950, 453), (1000, 444), (1050, 410), (1120, 330), (1170, 300), (1220, 330), (1260, 380)], (243, 198, 165), 453)
-    ridge([(-20, 380), (120, 372), (260, 396), (420, 430), (560, 466), (660, 490), (740, 502)], (232, 168, 128), 520)
-    ridge([(1040, 502), (1090, 484), (1150, 448), (1220, 420)], (232, 168, 128), 520)
-    # 地面與道路（一點透視、台灣標線）
-    d.rectangle((0, 500 * S, w, h), fill=(236, 206, 170))
-    vx = 900 * S
-    d.polygon([(vx - 40 * S, 500 * S), (vx + 40 * S, 500 * S), (vx + 760 * S, h), (vx - 760 * S, h)], fill=(214, 172, 135))
-    for k in range(0, 9):
-        x1 = vx - 700 * S + k * 175 * S
-        d.polygon([(x1, 600 * S), (x1 + 90 * S, 600 * S), (x1 + 110 * S, 630 * S), (x1 - 10 * S, 630 * S)], fill=(255, 248, 236))
-    d.polygon([(vx - 4 * S, 500 * S), (vx + 4 * S, 500 * S), (vx + 26 * S, 590 * S), (vx - 26 * S, 590 * S)], fill=(245, 194, 64))
-    mist = layer((255, 246, 232))
-    ImageDraw.Draw(mist).rectangle((0, 430 * S, w, 520 * S), fill=(255, 246, 232, 150))
-    mist = mist.filter(ImageFilter.GaussianBlur(14 * S))
-    img = Image.alpha_composite(img, mist)
-    d = ImageDraw.Draw(img)
-
-    # 提燈串
-    def lantern_at(cx, top, lw, char=None, font=None):
-        lh = lw * 1.55
-        lg = layer((255, 184, 96))
-        ImageDraw.Draw(lg).ellipse((cx - lw * 1.3, top - lw * .2, cx + lw * 1.3, top + lh * 1.25), fill=(255, 184, 96, 150))
-        lg = lg.filter(ImageFilter.GaussianBlur(lw * .45))
-        nonlocal_img[0] = Image.alpha_composite(nonlocal_img[0], lg)
-        dd = ImageDraw.Draw(nonlocal_img[0])
-        dd.line([(cx, top - lw * .25), (cx, top + lw * .1)], fill=(94, 59, 34), width=max(2, int(lw * .05)))
-        body = (cx - lw / 2, top + lw * .18, cx + lw / 2, top + lh - lw * .12)
-        steps = 18
-        for i in range(steps):
-            t = i / (steps - 1)
-            col = lerp((217, 67, 43), (255, 231, 170), t ** 1.4)
-            inset_x = (body[2] - body[0]) * .5 * t * .92
-            inset_y = (body[3] - body[1]) * .5 * t * .88
-            dd.ellipse((body[0] + inset_x, body[1] + inset_y, body[2] - inset_x, body[3] - inset_y), fill=col)
-        for k in (-.28, 0, .28):
-            xk = cx + k * lw
-            dd.arc((xk - lw * .22, body[1], xk + lw * .22, body[3]), 90, 270, fill=(150, 50, 25), width=max(1, int(lw * .025)))
-        cap_w = lw * .42
-        dd.rounded_rectangle((cx - cap_w / 2, top + lw * .06, cx + cap_w / 2, top + lw * .24), radius=int(lw * .05), fill=(94, 59, 34))
-        dd.rounded_rectangle((cx - cap_w / 2, top + lh - lw * .2, cx + cap_w / 2, top + lh - lw * .02), radius=int(lw * .05), fill=(94, 59, 34))
-        dd.line([(cx, top + lh - lw * .02), (cx, top + lh + lw * .16)], fill=(199, 56, 31), width=max(2, int(lw * .06)))
-        if char and font:
-            dd.text((cx, (body[1] + body[3]) / 2), char, font=font, fill=(74, 36, 20), anchor="mm")
-
-    nonlocal_img = [img]
     font_path = "/System/Library/Fonts/STHeiti Medium.ttc"
     try:
-        f_big = ImageFont.truetype(font_path, 150 * S)
-        f_mid = ImageFont.truetype(font_path, 38 * S)
-        f_en = ImageFont.truetype(font_path, 26 * S)
-        f_lt = ImageFont.truetype(font_path, 34 * S)
+        f_big = ImageFont.truetype(font_path, 136 * S)
+        f_mid = ImageFont.truetype(font_path, 36 * S)
+        f_en = ImageFont.truetype(font_path, 24 * S)
+        f_seal = ImageFont.truetype(font_path, 54 * S)
     except OSError:
-        f_big = f_mid = f_en = f_lt = ImageFont.load_default()
-    rope = [(x, 40 + 120 * (x / W) * (1 - x / W)) for x in range(-20, W + 40, 10)]
-    ImageDraw.Draw(img).line([(x * S, y * S) for x, y in rope], fill=(106, 65, 40), width=3 * S)
-    for x, ch, lw in ((120, None, 54), (240, None, 64), (1080, None, 54), (960, None, 64),
-                      (600, None, 60), (720, None, 60), (840, None, 64), (360, None, 64), (480, None, 60)):
-        ytop = 40 + 120 * (x / W) * (1 - x / W)
-        lantern_at(x * S, ytop * S, lw * S, ch, f_lt)
-    img = nonlocal_img[0]
-    d = ImageDraw.Draw(img)
-
-    # 標題：深墨色 + 暖光
-    tx, ty = 84, 222
-    halo = layer((255, 246, 228))
-    hd = ImageDraw.Draw(halo)
-    hd.text((tx * S, ty * S), SITE_NAME, font=f_big, fill=(255, 246, 228, 255), stroke_width=18 * S, stroke_fill=(255, 238, 205, 255))
-    halo = halo.filter(ImageFilter.GaussianBlur(16 * S))
-    img = Image.alpha_composite(img, halo)
-    d = ImageDraw.Draw(img)
-    d.text((tx * S, ty * S), SITE_NAME, font=f_big, fill=(58, 42, 31))
-    ex = 90 * S                              # 英文副標：手動字距，避免空白寬度不一
+        f_big = f_mid = f_en = f_seal = ImageFont.load_default()
+    # 號誌三色條
+    for k, col in enumerate(((232, 52, 58), (255, 194, 26), (18, 161, 80))):
+        d.rounded_rectangle(((80 + k * 46) * S, 92 * S, (116 + k * 46) * S, 104 * S), radius=6 * S, fill=col)
+    ex = 82 * S
     for ch in "FINES · OPEN WORLD TRAFFIC":
         if ch == " ":
-            ex += 12 * S
+            ex += 11 * S
             continue
-        if ch == "·":                         # 黑體的間隔號是全形，改畫小圓點
-            d.ellipse((ex, 190 * S, ex + 5 * S, 195 * S), fill=(217, 67, 43))
+        if ch == "·":
+            d.ellipse((ex, 146 * S, ex + 5 * S, 151 * S), fill=(232, 52, 58))
             ex += 10 * S
             continue
-        d.text((ex, 182 * S), ch, font=f_en, fill=(138, 90, 53))
+        d.text((ex, 138 * S), ch, font=f_en, fill=(27, 95, 214))
         ex += d.textlength(ch, font=f_en) + 5 * S
-    pill = layer((255, 255, 255))
-    pd = ImageDraw.Draw(pill)
-    pd.rounded_rectangle((84 * S, 410 * S, 700 * S, 470 * S), radius=30 * S, fill=(255, 255, 255, 150), outline=(255, 255, 255, 230), width=2 * S)
-    img = Image.alpha_composite(img, pill)
-    d = ImageDraw.Draw(img)
-    d.text((110 * S, 440 * S), "違規就有警察出現的 3D 開放世界", font=f_mid, fill=(58, 42, 31), anchor="lm")
-    d.text((90 * S, 512 * S), f"＋ {len(VIOLATIONS)} 種台灣交通罰單圖鑑", font=f_mid, fill=(107, 84, 68), anchor="lm")
+    tx, ty = 76, 178
+    d.text((tx * S, ty * S), SITE_NAME, font=f_big, fill=(20, 33, 61))
+    tb = d.textbbox((tx * S, ty * S), SITE_NAME, font=f_big)
+    d.rounded_rectangle((tx * S, tb[3] + 14 * S, (tx + 150) * S, tb[3] + 26 * S), radius=6 * S, fill=(255, 194, 26))
+    d.text((82 * S, 418 * S), "違規就有警察出現的 3D 開放世界", font=f_mid, fill=(20, 33, 61), anchor="lm")
+    d.text((82 * S, 470 * S), f"＋ {len(VIOLATIONS)} 種台灣交通罰單圖鑑，免費即玩", font=f_mid, fill=(68, 82, 107), anchor="lm")
     # 印章
-    seal = layer((217, 67, 43))
+    seal = Image.new("RGBA", (w, h), (232, 52, 58, 0))
     sd = ImageDraw.Draw(seal)
-    tb = d.textbbox((tx * S, ty * S), SITE_NAME, font=f_big)   # 量出標題外框，印章放在「語」右側、垂直置中
-    ss = 96 * S
-    sx, sy = tb[2] + 30 * S, (tb[1] + tb[3]) / 2 - ss / 2 + 6 * S
-    sd.rounded_rectangle((sx, sy, sx + ss, sy + ss), radius=20 * S, fill=(217, 67, 43, 235))
-    sd.rounded_rectangle((sx + 8 * S, sy + 8 * S, sx + ss - 8 * S, sy + ss - 8 * S), radius=14 * S, outline=(255, 243, 226, 255), width=3 * S)
-    try:
-        f_seal = ImageFont.truetype(font_path, 58 * S)
-        sd.text((sx + ss / 2, sy + ss / 2 + 2 * S), "罰", font=f_seal, fill=(255, 248, 236, 255), anchor="mm")
-    except OSError:
-        pass
+    ss = 92 * S
+    sx, sy = tb[2] + 26 * S, (tb[1] + tb[3]) / 2 - ss / 2
+    sd.rounded_rectangle((sx, sy, sx + ss, sy + ss), radius=20 * S, fill=(232, 52, 58, 240))
+    sd.rounded_rectangle((sx + 8 * S, sy + 8 * S, sx + ss - 8 * S, sy + ss - 8 * S), radius=14 * S, outline=(255, 255, 255, 255), width=3 * S)
+    sd.text((sx + ss / 2, sy + ss / 2 + 2 * S), "罰", font=f_seal, fill=(255, 255, 255, 255), anchor="mm")
     seal = seal.rotate(-10, resample=Image.BICUBIC, center=(sx + ss / 2, sy + ss / 2))
     img = Image.alpha_composite(img, seal)
     os.makedirs(os.path.join(ROOT, "assets/img"), exist_ok=True)
@@ -1194,7 +866,7 @@ def build_og():
 
 def build_favicon():
     # 朱紅印章「罰」：以幾何筆畫繪製（不依賴使用者字型）
-    write("assets/img/favicon.svg", """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="13" fill="#D9432B"/><rect x="6.5" y="6.5" width="51" height="51" rx="9" fill="none" stroke="#FFF3E2" stroke-width="2"/><g fill="none" stroke="#FFF8EC" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><rect x="15" y="12" width="34" height="9.5" rx="1.5"/><path d="M26.3 12v9.5M37.7 12v9.5M20.5 26h6M14.5 31h18M17 36h12.5M17 41h12.5"/><rect x="17" y="45.5" width="12.5" height="7" rx="1"/><path d="M39.5 29v14M48 26v23.5q0 3-3 3h-2.5"/></g></svg>
+    write("assets/img/favicon.svg", """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="13" fill="#E8343A"/><rect x="6.5" y="6.5" width="51" height="51" rx="9" fill="none" stroke="#FFFFFF" stroke-width="2"/><g fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><rect x="15" y="12" width="34" height="9.5" rx="1.5"/><path d="M26.3 12v9.5M37.7 12v9.5M20.5 26h6M14.5 31h18M17 36h12.5M17 41h12.5"/><rect x="17" y="45.5" width="12.5" height="7" rx="1"/><path d="M39.5 29v14M48 26v23.5q0 3-3 3h-2.5"/></g></svg>
 """)
 
 
@@ -1221,10 +893,10 @@ def build_icons():
 
         def R(x, y, w, h):
             return [P(x, y), P(x + w, y + h)]
-        d.rounded_rectangle(R(2, 2, 60, 60), radius=13 * u, fill="#D9432B")
-        d.rounded_rectangle(R(6.5, 6.5, 51, 51), radius=9 * u, outline="#FFF3E2", width=max(1, round(2 * u)))
+        d.rounded_rectangle(R(2, 2, 60, 60), radius=13 * u, fill="#E8343A")
+        d.rounded_rectangle(R(6.5, 6.5, 51, 51), radius=9 * u, outline="#FFFFFF", width=max(1, round(2 * u)))
         w = max(1, round(3.4 * u))
-        col = "#FFF8EC"
+        col = "#FFFFFF"
         d.rounded_rectangle(R(15, 12, 34, 9.5), radius=1.5 * u, outline=col, width=w)
         d.rounded_rectangle(R(17, 45.5, 12.5, 7), radius=1 * u, outline=col, width=w)
         segs = [((26.3, 12), (26.3, 21.5)), ((37.7, 12), (37.7, 21.5)), ((20.5, 26), (26.5, 26)), ((14.5, 31), (32.5, 31)),
@@ -1244,14 +916,14 @@ def build_icons():
     out = os.path.join(ROOT, "assets/img")
     os.makedirs(out, exist_ok=True)
     seal(48).save(os.path.join(out, "favicon-48.png"), optimize=True)
-    seal(180, pad=0.08, bg=(255, 243, 226, 255)).convert("RGB").save(os.path.join(out, "apple-touch-icon.png"), optimize=True)
+    seal(180, pad=0.08, bg=(243, 247, 252, 255)).convert("RGB").save(os.path.join(out, "apple-touch-icon.png"), optimize=True)
     seal(192).save(os.path.join(out, "icon-192.png"), optimize=True)
-    seal(512, pad=0.1, bg=(255, 243, 226, 255)).save(os.path.join(out, "icon-512-maskable.png"), optimize=True)
+    seal(512, pad=0.1, bg=(243, 247, 252, 255)).save(os.path.join(out, "icon-512-maskable.png"), optimize=True)
     manifest = {
         "name": f"{SITE_NAME} {SITE_EN}", "short_name": SITE_NAME, "lang": "zh-Hant-TW",
         "description": "3D 開放世界交通違規遊戲 × 台灣罰單圖鑑與交通知識",
         "start_url": "/", "scope": "/", "display": "standalone",
-        "background_color": "#FFF8EC", "theme_color": "#FFD9AA",
+        "background_color": "#F3F7FC", "theme_color": "#F3F7FC",
         "icons": [
             {"src": "/assets/img/icon-192.png", "sizes": "192x192", "type": "image/png"},
             {"src": "/assets/img/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},

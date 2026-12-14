@@ -156,6 +156,22 @@ export class Sound {
     s.buffer = b; s.connect(f).connect(g).connect(this.master); s.start();
   }
   tick() { this.blip([1200], 0.05, 'triangle', 0.05); }
+  /** knocked-over prop: plastic thock for cones, metal clang for poles / lamps, leafy crunch for trees */
+  knock(kind, speed) {
+    if (!this.ctx || this.muted) return;
+    const v = Math.min(1, speed / 20);
+    if (kind === 'cone') { this._noise(0.12, 900, 0.18 + v * 0.1); this.blip([220, 160], 0.08, 'triangle', 0.06); return; }
+    if (kind === 'tree') { this._noise(0.45, 1800, 0.22 + v * 0.15); this._noise(0.25, 300, 0.2); return; }
+    if (kind === 'scooter') { this._noise(0.3, 700, 0.25); this.blip([330, 250], 0.12, 'square', 0.04); return; }
+    this._noise(0.25, 500, 0.22 + v * 0.1);
+    const ctx = this.ctx, t = ctx.currentTime;
+    for (const [f, a] of [[523, 0.07], [1187, 0.04], [1760, 0.025]]) { // ringing metal
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = f * (0.9 + Math.random() * 0.2);
+      g.gain.setValueAtTime(a * (0.6 + v), t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+      o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.95);
+    }
+  }
   crash() {
     if (!this.ctx || this.muted) return;
     const ctx = this.ctx, n = ctx.sampleRate * 0.3, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);

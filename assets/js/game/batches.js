@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Geo, TiledGeo, instancedTiles, Atlas, box, cyl, rr, text, vtext, fit, SIGN_FONT } from './kit.js';
 import { toon, OUTLINE } from './toon.js';
 
-// Inn boards, noren and the tower plaque use the same loaded 黑體 (Noto Sans TC 900) as the road signs:
+// Old-street plaques, wooden boards and the tower plaque use the same loaded 黑體 (Noto Sans TC 900) as the road signs:
 // a serif stack fell back to synthetic-bold PMingLiU on Windows and to a random serif on Android.
 const BOARD = SIGN_FONT;
 
@@ -85,18 +85,29 @@ function wood(g, w, h, dark = false) {
   for (let y = 6; y < h; y += 9) { g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + 3, w * 0.7, y - 3, w, y + 1); g.stroke(); }
 }
 
-/** ♨ drawn with paths: open bowl + three rising wavy steam lines, centred (cx, cy), size r */
-function onsenMark(g, cx, cy, r, col) {
-  g.save(); g.strokeStyle = col; g.lineCap = 'round'; g.lineWidth = r * 0.2;
-  g.beginPath(); g.arc(cx, cy + r * 0.05, r * 0.82, Math.PI * 0.1, Math.PI * 0.9); g.stroke();
-  for (const dx of [-0.42, 0, 0.42]) {
-    const x = cx + dx * r, y0 = cy + r * 0.32, y1 = cy - r * 0.95;
-    g.beginPath(); g.moveTo(x, y0);
-    g.bezierCurveTo(x - r * 0.28, y0 - r * 0.42, x + r * 0.28, y1 + r * 0.55, x, y1);
-    g.stroke();
+/** running-bond brickwork */
+function bricks(g, w, h, face, mortar) {
+  g.fillStyle = face; g.fillRect(0, 0, w, h);
+  g.fillStyle = mortar;
+  for (let y = 0, r = 0; y < h; y += 8, r++) {
+    g.fillRect(0, y, w, 1.5);
+    for (let x = (r % 2) * 9; x < w; x += 18) g.fillRect(x, y, 1.5, 8);
   }
-  g.restore();
+  g.fillStyle = 'rgba(255,255,255,.06)'; for (let k = 0; k < 40; k++) g.fillRect((k * 37) % w, (k * 23) % h, 16, 6);
 }
+function archPath(g, x0, x1, y0, y1) {
+  const r = (x1 - x0) / 2;
+  g.beginPath(); g.moveTo(x0, y1); g.lineTo(x0, y0 + r); g.arc(x0 + r, y0 + r, r, Math.PI, 0); g.lineTo(x1, y1); g.closePath();
+}
+function archWindow(g, w, h) {
+  g.fillStyle = '#f6eedd'; archPath(g, 32, 96, 14, 116); g.fill();         // white trim
+  g.fillStyle = '#2f6b6a'; archPath(g, 38, 90, 20, 110); g.fill();         // teal shutters
+  g.fillStyle = '#7fa6b8'; archPath(g, 46, 82, 28, 102); g.fill();         // glass
+  g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(50, 46, 10, 20);
+  g.fillStyle = '#f6eedd'; g.fillRect(62.5, 28, 3, 74); g.fillRect(46, 60, 36, 3);
+  g.fillRect(28, 112, 72, 7); g.fillRect(58, 8, 12, 12);                    // sill, keystone
+}
+function archGlass(g, w, h, col) { g.fillStyle = col; archPath(g, 46, 82, 28, 102); g.fill(); g.fillStyle = '#000'; g.fillRect(62.5, 28, 3, 74); g.fillRect(46, 60, 36, 3); }
 
 /* ------------------------------------------------------------------ painters: details (+ glow twin) */
 const DETAILS = {
@@ -160,36 +171,36 @@ const DETAILS = {
     g.fillStyle = 'rgba(120,60,20,.16)'; g.fillRect(0, h - 14, w, 14);
     g.fillStyle = '#e9e1cf'; g.fillRect(44, 40, 40, 32); g.fillStyle = '#9fb3c0'; g.fillRect(48, 44, 32, 24);
   }],
-  noren: [128, 96, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = '#2e4a6b'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#ffffff'; g.font = `900 46px ${BOARD}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('湯', w / 2, h * 0.52);
-    g.lineWidth = 3; g.strokeStyle = '#ffffff';
-    for (const dx of [-11, 0, 11]) { g.beginPath(); g.moveTo(w / 2 + dx, 22); g.bezierCurveTo(w / 2 + dx - 5, 16, w / 2 + dx + 5, 10, w / 2 + dx, 4); g.stroke(); }
-    g.clearRect(w / 3 - 1, 40, 3, h); g.clearRect(2 * w / 3 - 1, 40, 3, h);
-    g.fillStyle = '#1f3550'; g.fillRect(0, 0, w, 6);
+  // 晴空老街: red-brick bay with a tall arched window (white trim, teal shutters)
+  brickWin: [128, 128, (g, w, h) => { bricks(g, w, h, '#b8553a', '#9a4129'); archWindow(g, w, h); },
+    (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); archGlass(g, w, h, '#ffbf6a'); }],
+  plasterWin: [128, 128, (g, w, h) => {
+    g.fillStyle = '#efe2c8'; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(160,120,80,.12)'; for (let y = 0; y < h; y += 16) g.fillRect(0, y, w, 1);
+    archWindow(g, w, h);
+  }, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); archGlass(g, w, h, '#ffbf6a'); }],
+  // arcade (亭仔腳) band between two columns: brick with an arched opening, white archivolt
+  arch: [256, 64, (g, w, h) => {
+    bricks(g, w, h, '#b8553a', '#9a4129');
+    g.fillStyle = '#f6eedd'; g.fillRect(0, 0, w, 7);
+    g.save(); g.globalCompositeOperation = 'destination-out';
+    g.beginPath(); g.ellipse(w / 2, h + 2, w / 2 - 4, h - 14, 0, Math.PI, 0); g.fill(); g.restore();
+    g.strokeStyle = '#f6eedd'; g.lineWidth = 6;
+    g.beginPath(); g.ellipse(w / 2, h + 2, w / 2 - 4, h - 14, 0, Math.PI, 0); g.stroke();
+    g.fillStyle = '#f6eedd'; g.fillRect(w / 2 - 7, 7, 14, 12);
   }],
-  norenRed: [128, 96, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = '#b5361f'; g.fillRect(0, 0, w, h);
-    onsenMark(g, w / 2, h * 0.5, 24, '#fff3e0');
-    g.clearRect(w / 3 - 1, 40, 3, h); g.clearRect(2 * w / 3 - 1, 40, 3, h);
-    g.fillStyle = '#7a2414'; g.fillRect(0, 0, w, 6);
-  }],
-  innWall: [128, 128, (g, w, h) => {
-    g.fillStyle = '#f4ead8'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#5e3b22'; g.fillRect(0, 0, 8, h); g.fillRect(w - 8, 0, 8, h); g.fillRect(0, h - 10, w, 10); g.fillRect(0, 0, w, 6);
-    g.fillStyle = '#5e3b22'; g.fillRect(22, 26, 84, 66);
-    g.fillStyle = '#f6dfb0'; g.fillRect(26, 30, 76, 58);
-    g.fillStyle = '#6b4428'; for (let x = 26; x < 102; x += 15) g.fillRect(x + 13, 30, 2, 58); for (let y = 30; y < 88; y += 14) g.fillRect(26, y + 12, 76, 2);
-  }, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffb45a'; g.fillRect(26, 30, 76, 58); g.fillStyle = '#000'; for (let x = 26; x < 102; x += 15) g.fillRect(x + 13, 30, 2, 58); }],
-  innDoor: [128, 128, (g, w, h) => {
+  // wooden shop front: 門板 boards, an open middle with goods on display, red 春聯 strips
+  oldDoor: [128, 128, (g, w, h) => {
     wood(g, w, h, true);
-    for (const x0 of [10, 68]) {
-      g.fillStyle = '#f3dcaa'; g.fillRect(x0, 14, 50, h - 30);
-      g.fillStyle = '#4a2e1a'; for (let x = x0; x < x0 + 50; x += 12) g.fillRect(x + 10, 14, 2, h - 30); for (let y = 14; y < h - 16; y += 16) g.fillRect(x0, y + 14, 50, 2);
+    g.fillStyle = 'rgba(0,0,0,.25)'; for (let x = 8; x < w; x += 12) g.fillRect(x, 0, 2, h);
+    g.fillStyle = '#f3e4c4'; g.fillRect(34, 18, 60, h - 26);
+    for (let r = 0; r < 3; r++) {
+      g.fillStyle = '#b08a5a'; g.fillRect(36, 44 + r * 26, 56, 3);
+      for (let k = 0; k < 6; k++) { g.fillStyle = ['#c8202f', '#f2b33d', '#6e9a45', '#8a5a35', '#e8d2a8'][(k + r * 2) % 5]; g.fillRect(38 + k * 9, 30 + r * 26, 7, 13); }
     }
-  }, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffa548'; g.fillRect(10, 14, 50, h - 30); g.fillRect(68, 14, 50, h - 30); }],
+    for (const x of [12, 104]) { g.fillStyle = '#c8202f'; g.fillRect(x, 16, 12, 84); g.fillStyle = '#f2c23a'; for (let y = 24; y < 96; y += 14) g.fillRect(x + 4, y, 4, 6); }
+    g.fillStyle = '#c8202f'; g.fillRect(30, 4, 68, 10);
+  }, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a5a30'; g.fillRect(34, 18, 60, h - 26); }],
   barrier: [128, 128, (g, w, h) => {
     g.fillStyle = '#c9d6c8'; g.fillRect(0, 0, w, h);
     for (let x = 0; x < w; x += 16) { g.fillStyle = '#b3c3b1'; g.fillRect(x, 0, 4, h); g.fillStyle = '#dfe8de'; g.fillRect(x + 4, 0, 2, h); }
@@ -246,7 +257,7 @@ export function makeBatches(R) {
     outline: new Geo(),      // inverted hulls
     sign: new Geo(),         // unlit signboard atlas, glows at night
     glow: new Geo(),         // unlit vertex colours (lamps, neon, lantern cores)
-    paper: new Geo(),        // toon + warm emissive that lights up at night (giant paper lanterns)
+    paper: new Geo(),        // toon + warm emissive that lights up at night (unused since the signal tower)
     lanterns: [], scooters: [], emitters: [],
   };
 
@@ -260,6 +271,12 @@ export function makeBatches(R) {
   B.hSign = (name, bg, fg) => region('h:' + name, 384, 96, (g, w, h) => paintH(g, w, h, name, bg, fg));
   B.vSign = (name, bg, fg) => region('v:' + name, 96, 240, (g, w, h) => paintV(g, w, h, name, bg, fg));
   B.region = region;
+  B.plaque = (name) => region('plaque:' + name, 384, 96, (g, w, h) => {
+    g.fillStyle = '#f6ecd6'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#8a1d12'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16);
+    g.lineWidth = 2; g.strokeRect(16, 16, w - 32, h - 32);
+    text(g, name, w / 2, h / 2 + 3, w - 60, 58, '#8a1d12', { family: BOARD });
+  });
   B.woodSign = (name, vertical = true) => region('wood:' + name, vertical ? 96 : 512, vertical ? 384 : 128, (g, w, h) => {
     wood(g, w, h, true);
     g.strokeStyle = '#c9a25a'; g.lineWidth = 3; g.strokeRect(6, 6, w - 12, h - 12);
@@ -299,10 +316,11 @@ export function makeBatches(R) {
     vtext(g, '檳榔', w / 2, 24, h - 24, 110, '#fff6a8');
   });
   B.towerSign = region('tower', 512, 112, (g, w, h) => {
-    g.fillStyle = '#3a2418'; g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#ffb547'; g.lineWidth = 3; g.strokeRect(7, 7, w - 14, h - 14);
-    text(g, '提燈塔', 150, h / 2 + 2, 220, 66, '#ffd28a', { family: BOARD });
-    text(g, 'LANTERN TOWER', 370, h / 2 + 2, 220, 26, '#ffd28a', { weight: 700 });
+    g.fillStyle = '#1e5bd8'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.strokeRect(7, 7, w - 14, h - 14);
+    for (const [k, col] of [[0, '#e8343a'], [1, '#ffc400'], [2, '#12a150']]) { g.fillStyle = col; g.beginPath(); g.arc(34 + k * 0, 26 + k * 30, 12, 0, Math.PI * 2); g.fill(); }
+    text(g, '號誌塔', 190, h / 2 + 2, 230, 66, '#ffffff', { family: BOARD });
+    text(g, 'SIGNAL TOWER', 400, h / 2 + 2, 190, 26, '#ffffff', { weight: 700 });
   });
 
   /* detail atlas + emissive twin (same packing order → same uv rects) */
@@ -321,8 +339,33 @@ export function makeBatches(R) {
       : mode === 'both' ? { pz: f, nz: f, px: e, nx: e, py: e, ny: e } : { pz: f, nz: e, px: e, nx: e, py: e, ny: e };
     box(B.sign, x, y, z, w, h, d, 0xffffff, ry, faces);
   };
+  /**
+   * Knockable prop: everything fn() draws into the batches (and the road-sign geo in B.extraGeos) is
+   * recorded as vertex ranges, and one collider circle is registered for it. knock.js tips those
+   * vertices over when the car hits the prop, and restores them later.
+   */
+  B.extraGeos = [];
+  B.props = [];
+  const allGeos = () => {
+    const out = [];
+    for (const g of [B.solid, B.solidNS, B.facade, B.detail, B.outline, B.sign, B.glow, B.paper, ...B.extraGeos]) {
+      if (g.tiles) out.push(...g.tiles.values()); else out.push(g);
+    }
+    return out;
+  };
+  B.prop = (kind, x, z, r, fn) => {
+    const snap = new Map(allGeos().map(g => [g, g.v]));
+    fn();
+    const parts = [];
+    for (const g of allGeos()) { const v0 = snap.get(g) ?? 0; if (g.v > v0) parts.push({ geo: g, v0, v1: g.v }); }
+    const prop = { kind, x, z, r, parts, inst: [] };
+    prop.collider = { x, z, r, kind, prop };
+    B.colliders.circles.push(prop.collider);
+    B.props.push(prop);
+    return prop;
+  };
   B.lantern = (x, y, z, s = 1, col = 0xffffff, sway = 1) => B.lanterns.push({ x, y, z, s, col, sway, ph: R() * 6.28 });
-  B.scooter = (x, z, ry, col) => B.scooters.push({ x, z, ry, col });
+  B.scooter = (x, z, ry, col) => { const it = { x, z, ry, col }; B.scooters.push(it); return it; };
   /** steam emitter: rect (x0,z0)-(x1,z1) at height y, n particles, rise speed, top height */
   B.steam = (x0, z0, x1, z1, y, n = 8, rise = 1.4, top = 7, size = 1) => B.emitters.push({ x0, z0, x1, z1, y, n, rise, top, size });
 
@@ -375,7 +418,8 @@ export function makeBatches(R) {
     }
     if (B.scooters.length) {
       const Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
-      instancedTiles(scene, scooterGeo(), mats.solid, B.scooters, (s, M) => M.compose(P.set(s.x, 0.2, s.z), Q.setFromAxisAngle(Y, s.ry), S), { color: (s) => c.set(s.col) });
+      const tiles = instancedTiles(scene, scooterGeo(), mats.solid, B.scooters, (s, M) => M.compose(P.set(s.x, 0.2, s.z), Q.setFromAxisAngle(Y, s.ry), S), { color: (s) => c.set(s.col) });
+      for (const { mesh, items } of tiles) items.forEach((it, n) => { if (it.prop) it.prop.inst.push({ im: mesh, n }); });
     }
     // steam (points with per-particle alpha / size)
     const parts = [];

@@ -1,5 +1,5 @@
 // 晴空市 streetscape: Taiwanese apartment blocks and 騎樓 shophouse rows (鐵窗, 水塔, 頂樓加蓋,
-// 直立招牌), a corner convenience store, betel-nut stands and the 提燈塔 lantern tower landmark.
+// 直立招牌), a corner convenience store, betel-nut stands and the 號誌塔 signal tower landmark.
 // Everything is pushed into the shared merged batches (see batches.js).
 import { box, hull, cyl, hipRoof, frame } from './kit.js';
 
@@ -227,16 +227,16 @@ export function betel(B, R, colliders, x, z, ry) {
   colliders.circles.push({ x: px[0], z: px[2], r: 0.25, kind: 'pole' });
 }
 
-/** 提燈塔 (Lantern Tower): a slim tower carrying a giant paper-lantern observation deck */
-export function lanternTower(B, colliders, trees, cx, cz, size = 52) {
+/** 號誌塔 (Signal Tower): a slim white tower whose observation deck is ringed like a giant traffic light */
+export function signalTower(B, colliders, trees, cx, cz, size = 52) {
   // plaza
-  box(B.solid, cx, 0.215, cz, size, 0.03, size, 0xe2d3b8, 0, { pz: false, nz: false, px: false, nx: false, ny: false });
-  for (const [s, col] of [[40, 0xd8c39f], [30, 0xe8dcc6], [22, 0xc9a77f]]) box(B.solid, cx, 0.225 + (40 - s) * 0.0004, cz, s, 0.03, s, col, Math.PI / 4 * (s === 30 ? 1 : 0), { pz: false, nz: false, px: false, nx: false, ny: false });
+  box(B.solid, cx, 0.215, cz, size, 0.03, size, 0xdfe4ea, 0, { pz: false, nz: false, px: false, nx: false, ny: false });
+  for (const [s, col] of [[40, 0xc9d2dc], [30, 0xe9edf2], [22, 0xb7c3cf]]) box(B.solid, cx, 0.225 + (40 - s) * 0.0004, cz, s, 0.03, s, col, Math.PI / 4 * (s === 30 ? 1 : 0), { pz: false, nz: false, px: false, nx: false, ny: false });
   const t1 = size / 2 - 7, t2 = size / 2 - 5;
   for (const [dx, dz] of [[-t1, -t1], [t1, -t1], [-t1, t1], [t1, t1], [0, -t2], [0, t2], [-t2, 0], [t2, 0]]) trees.push([cx + dx, cz + dz, 0.95]);
   if (size > 60) for (const s of [-1, 1]) for (const q of [-1, 1]) trees.push([cx + s * t1, cz + q * t1 / 2, 0.85], [cx + s * t1 / 2, cz + q * t1, 0.85]); // a bigger plaza gets a fuller ring
   // podium
-  box(B.solid, cx, Y0 + 3, cz, 18, 6, 18, 0xf0e4cf, 0, { py: { col: 0xbcae9a } });
+  box(B.solid, cx, Y0 + 3, cz, 18, 6, 18, 0xf2f4f7, 0, { py: { col: 0xb7c3cf } });
   hull(B.outline, cx, Y0 + 3, cz, 18, 6, 18, 0.14);
   for (const s of [-1, 1]) {
     box(B.detail, cx, Y0 + 2.3, cz + s * 9.03, 14, 3.6, 0.05, 0xffffff, 0, { pz: { uv: B.d.shopGlass }, nz: { uv: B.d.shopGlass }, px: false, nx: false, py: false, ny: false });
@@ -245,38 +245,24 @@ export function lanternTower(B, colliders, trees, cx, cz, size = 52) {
   colliders.boxes.push({ x0: cx - 9, x1: cx + 9, z0: cz - 9, z1: cz + 9, kind: 'building' });
   B.signBox(cx, 7.0, cz + 9.2, 9, 1.9, 0.3, 0, B.towerSign);
   B.signBox(cx, 7.0, cz - 9.2, 9, 1.9, 0.3, Math.PI, B.towerSign);
-  // base + shaft
-  const W = 0xf6eee0;
-  cyl(B.solidNS, cx, 6.2, cz, 4.4, 7.4, 12, 8, 0xefe3cc);
+  // base + shaft, with thin blue rings every 10 m
+  const W = 0xf6f8fb;
+  cyl(B.solidNS, cx, 6.2, cz, 4.4, 7.4, 12, 8, 0xe6ebf1);
   cyl(B.solidNS, cx, 18.2, cz, 2.6, 3.7, 54, 12, W);
   for (let y = 26; y <= 66; y += 10) {
     const r = 3.7 - (y - 18.2) / 54 * 1.1 + 0.18;
-    cyl(B.glow, cx, y, cz, r, r, 0.45, 12, [1.0, 0.66, 0.32], { caps: false });
+    cyl(B.solidNS, cx, y, cz, r, r, 0.45, 12, 0x1e5bd8, { caps: false });
   }
-  // lantern deck (lathe)
-  const seg = 18, rings = 9, yb = 73, H = 18, Rm = 11.5;
-  const rad = (t) => 4.4 + (Rm - 4.4) * Math.pow(Math.sin(Math.PI * t), 0.75);
-  const P = (a, r, y) => [cx + Math.sin(a) * r, y, cz + Math.cos(a) * r];
-  for (let i = 0; i < rings; i++) {
-    const t0 = i / rings, t1 = (i + 1) / rings, y0 = yb + t0 * H, y1 = yb + t1 * H, col = i % 2 ? 0xffb066 : 0xf59a4a;
-    for (let k = 0; k < seg; k++) {
-      const a0 = k / seg * Math.PI * 2, a1 = (k + 1) / seg * Math.PI * 2;
-      B.paper.quad(P(a0, rad(t0), y0), P(a1, rad(t0), y0), P(a1, rad(t1), y1), P(a0, rad(t1), y1), undefined, col);
-    }
-  }
-  for (let k = 0; k < 12; k++) { // ribs
-    const a = k / 12 * Math.PI * 2, da = 0.022;
-    for (let i = 0; i < rings; i++) {
-      const t0 = i / rings, t1 = (i + 1) / rings, y0 = yb + t0 * H, y1 = yb + t1 * H, r0 = rad(t0) + 0.08, r1 = rad(t1) + 0.08;
-      B.solidNS.quad(P(a - da, r0, y0), P(a + da, r0, y0), P(a + da, r1, y1), P(a - da, r1, y1), undefined, 0x5e3b22);
-    }
-  }
-  cyl(B.solidNS, cx, yb - 1.4, cz, 5.2, 4.0, 1.6, 16, 0x3a2418, { caps: 'both' });
-  cyl(B.solidNS, cx, yb + H - 0.2, cz, 4.2, 5.2, 1.6, 16, 0x3a2418, { caps: 'both' });
-  for (let k = 0; k < 6; k++) { // red tassels hanging from the deck's bottom rim (outside the shaft)
-    const a = k / 6 * Math.PI * 2 + Math.PI / 6, tx = cx + Math.sin(a) * 3.85, tz = cz + Math.cos(a) * 3.85;
-    cyl(B.solidNS, tx, yb - 2.3, tz, 0.16, 0.16, 0.9, 6, 0xb5361f);
-    cyl(B.solidNS, tx, yb - 4.6, tz, 0.2, 0.34, 2.3, 6, 0xd9432b);
+  // the deck: a dark housing ringed by green / amber / red lamp bands, each under a visor (罩簷)
+  const yb = 73, H = 18, Rd = 9.5, HOUSING = 0x26303f;
+  cyl(B.solidNS, cx, yb - 2.2, cz, Rd, 3.2, 2.2, 16, HOUSING, { caps: 'both' });
+  cyl(B.solidNS, cx, yb, cz, Rd, Rd, H, 16, HOUSING, { caps: false });
+  cyl(B.solidNS, cx, yb + H, cz, 2.4, Rd, 2.0, 16, HOUSING);
+  // under the bloom threshold by day (glow material ×0.9), blooming at night (×2.6)
+  const bands = [[yb + 1.6, [0.08, 1.15, 0.55]], [yb + 7.4, [1.4, 0.92, 0.1]], [yb + 13.2, [1.3, 0.1, 0.07]]];
+  for (const [y, col] of bands) {
+    cyl(B.glow, cx, y, cz, Rd + 0.08, Rd + 0.08, 3.3, 16, col, { caps: false });
+    cyl(B.solidNS, cx, y + 3.4, cz, Rd + 1.1, Rd + 0.1, 0.5, 16, HOUSING, { caps: 'both' });  // visor
   }
   // upper shaft + spire + aviation light
   cyl(B.solidNS, cx, yb + H + 1.4, cz, 1.1, 1.8, 20, 10, W);

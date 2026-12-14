@@ -9,13 +9,13 @@
 
 [**▶ 線上試玩**](https://fines.sectools.tw/play/) ・ [網站首頁](https://fines.sectools.tw/) ・ [違規圖鑑](https://fines.sectools.tw/violations/) ・ [交通學院](https://fines.sectools.tw/learn/) ・ [交通數據](https://fines.sectools.tw/stats/)
 
-[![Live](https://img.shields.io/badge/live-fines.sectools.tw-F28C28?style=flat-square)](https://fines.sectools.tw/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-2B63A6?style=flat-square)](LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/stwater20/fines?style=flat-square&color=E8962E)](https://github.com/stwater20/fines/stargazers)
-[![Three.js](https://img.shields.io/badge/three.js-r160-3A2A1F?style=flat-square)](https://threejs.org/)
-[![No build step](https://img.shields.io/badge/build-none%20%E2%80%94%20static-6E9A45?style=flat-square)](#本機開發)
+[![Live](https://img.shields.io/badge/live-fines.sectools.tw-FFC21A?style=flat-square)](https://fines.sectools.tw/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-1B5FD6?style=flat-square)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/stwater20/fines?style=flat-square&color=E8343A)](https://github.com/stwater20/fines/stargazers)
+[![Three.js](https://img.shields.io/badge/three.js-r160-14213D?style=flat-square)](https://threejs.org/)
+[![No build step](https://img.shields.io/badge/build-none%20%E2%80%94%20static-12A150?style=flat-square)](#本機開發)
 
-<img src="docs/screenshots/home.jpg" alt="罰單物語首頁：黃昏金光的湯街提燈插畫" width="100%">
+<img src="docs/screenshots/home.jpg" alt="罰單物語首頁：晴空市的天際線、斑馬線與實際遊戲畫面" width="100%">
 
 </div>
 
@@ -33,7 +33,7 @@
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/game.jpg" alt="遊戲畫面：暖光玻璃 HUD、雷達小地圖、通緝星等與街名"></td>
+<td width="50%"><img src="docs/screenshots/game.jpg" alt="遊戲畫面：玻璃 HUD、雷達小地圖、通緝星等與街名"></td>
 <td width="50%"><img src="docs/screenshots/ticket.jpg" alt="罰單卡：違規當下彈出的扭蛋風格罰單"></td>
 </tr>
 <tr>
@@ -44,9 +44,10 @@
 
 ## 遊戲特色
 
-- **一座台灣城市**：紅綠燈、斑馬線、學區、夜市、騎樓商圈、湯花溫泉街，以及繞城的國道1號晴空環線（綠底指示牌、ETC 門架、隔音牆、100/60 速限）。
+- **一座台灣城市**：紅綠燈、斑馬線、學區、夜市、騎樓商圈、紅磚老街（亭仔腳、牌樓、燈籠串），以及繞城的國道1號晴空環線（綠底指示牌、ETC 門架、隔音牆、100/60 速限）。
 - **照法規畫的號誌標線**：依《道路交通標誌標線號誌設置規則》繪製：綠底路名牌、枕木紋行人穿越道、停止線、機車停等區、兩段左轉待轉區、紅綠燈倒數、會走路的小綠人、警 52 測速取締三角牌。教育用途，所以盡量不畫錯。
 - **22 種真實違規即時判定**：闖紅燈、紅燈右轉、超速、逆向、跨越雙黃線、未禮讓行人、手持手機、未繫安全帶、酒駕……規則與網站圖鑑共用同一份資料。
+- **撞了會倒**：三角錐、路牌、路燈、行道樹、路邊機車都撞得倒（太慢撞不倒），車子不會卡住；過一陣子沒人看時會自己扶正。
 - **警車追緝**：五顆通緝星、雷達小地圖、街名顯示。乖乖靠邊，或是試試看逃跑的下場。
 - **罰單卡收藏**：每張罰單都是三到五星的收藏卡，集滿解鎖完整圖鑑；另有成就與車庫塗裝。
 - **台灣街頭日常**：機車海、三寶、檢舉魔人、救護車、會放〈少女的祈禱〉的垃圾車、晴空廣播跑馬燈。
@@ -123,14 +124,15 @@ fines/
 | `traffic.js` | NPC 車流、機車海、國道車流、三寶、行人 |
 | `chaos.js` | 檢舉魔人、救護車等街頭事件 |
 | `streets.js` | 街名與分區（純資料） |
-| `city.js` / `onsen.js` | 騎樓店屋、招牌、湯花溫泉街 |
+| `city.js` / `oldstreet.js` | 騎樓店屋、招牌、號誌塔、紅磚老街 |
+| `knock.js` | 可撞倒的路邊物件（傾倒、彈飛、碎片、自動復原） |
 | `signage.js` / `roadsigns.js` | 國道設施與台灣路牌 |
 | `batches.js` / `kit.js` | 合併幾何、貼圖圖集（效能） |
 | `ui.js` | HUD、罰單卡、圖鑑、開始畫面、觸控按鈕 |
 | `vehicles.js` / `toon.js` | 車輛模型與卡通材質 |
 | `progress.js` / `radio.js` / `audio.js` | 成就與塗裝、廣播跑馬燈、合成音效 |
 
-設計系統「湯街提燈 × 暖光玻璃」：暖紙色底、提燈橘點綴、Apple 風格的暖光玻璃按鈕；標題 jf 粉圓（Huninn），內文思源黑體（Noto Sans TC）。所有變數在 `assets/css/site.css` 的 `:root`，網站與遊戲共用。
+設計系統「號誌潮流 Signal Pop」：晴空藍白底、深藍字、號誌黃主按鈕、罰單紅與通行綠點綴、斑馬線與紅綠燈裝飾、Apple 風格的玻璃按鈕；標題 jf 粉圓（Huninn），內文思源黑體（Noto Sans TC）。所有變數在 `assets/css/site.css` 的 `:root`，網站與遊戲共用。
 
 ## 資料來源與正確性
 

@@ -28,6 +28,8 @@ export const ACHIEVEMENTS = [
   { id: 'temple', icon: '⛩️', name: '求張平安符', desc: '開車經過晴空宮', check: (s) => s.stats.temple },
   { id: 'garbage', icon: '🎵', name: '少女的祈禱', desc: '跟著垃圾車聽完一段音樂', check: (s) => s.stats.garbage >= 6, reward: 'garbage' },
   { id: 'ambulance', icon: '🚑', name: '生命通道', desc: '成功避讓救護車', check: (s) => s.stats.ambulanceYield >= 1 },
+  { id: 'knock-20', icon: '🎳', name: '路邊保齡球', desc: '撞倒 20 個三角錐、路燈或路樹（現實中請勿模仿）', check: (s) => (s.stats.knocked || 0) >= 20 },
+  { id: 'oldst', icon: '🧱', name: '老街散步', desc: '開進晴空老街，記得慢行 30', check: (s) => s.stats.oldst },
   { id: 'night', icon: '🌙', name: '夜行者', desc: '在夜晚開 1 公里', check: (s) => s.stats.nightDrive >= 1000 },
 ];
 
@@ -41,7 +43,7 @@ export const SKINS = [
 ];
 
 export function defaultStats() {
-  return { stVisit: 0, drive: 0, beltFirst: false, signalTurns: 0, yields: 0, reports: 0, reportedBy: 0, sanbaoSeen: 0, maxKmh: 0, camFlash: 0, mailed: 0, quickStop: 0, maxBatch: 0, ringSides: [], market: false, temple: false, garbage: 0, ambulanceYield: 0, nightDrive: 0 };
+  return { stVisit: 0, drive: 0, beltFirst: false, signalTurns: 0, yields: 0, reports: 0, reportedBy: 0, sanbaoSeen: 0, maxKmh: 0, camFlash: 0, mailed: 0, quickStop: 0, maxBatch: 0, ringSides: [], market: false, temple: false, garbage: 0, ambulanceYield: 0, nightDrive: 0, knocked: 0, oldst: false };
 }
 
 export function isUnlocked(save, skin) {

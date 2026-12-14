@@ -14,7 +14,7 @@ export const V_STREETS = {
 };
 /** horizontal roads (z = c). { w, e } halves split at x = 0. */
 export const H_STREETS = {
-  [-2 * G]: { zh: '溫泉路', en: 'Wenquan Rd.' },        // 湯花溫泉街 runs along its west end
+  [-2 * G]: { zh: '延平路', en: 'Yanping Rd.' },        // 晴空老街 runs along its west end
   [-G]: { zh: '民生路', en: 'Minsheng Rd.' },
   0: { w: { zh: '忠孝西路', en: 'Zhongxiao W. Rd.' }, e: { zh: '忠孝東路', en: 'Zhongxiao E. Rd.' } },
   [G]: { zh: '中正路', en: 'Zhongzheng Rd.' },         // 騎樓 shopping street
@@ -41,10 +41,10 @@ export function streetName(axis, c, along) {
  * side: N (z = −RING, westbound), W (x = −RING, southbound), S (z = +RING, eastbound), E (x = +RING, northbound).
  */
 export const EXITS = [
-  { side: 'N', no: 2, road: 'zhongshanN', zh: '晴空市區', en: 'Qingkong City', via: '中山北路', dest: '湯花溫泉' },
+  { side: 'N', no: 2, road: 'zhongshanN', zh: '晴空市區', en: 'Qingkong City', via: '中山北路', dest: '晴空老街' },
   { side: 'W', no: 6, road: 'zhongxiaoW', zh: '晴空市區', en: 'Qingkong City', via: '忠孝西路', dest: '星燈夜市' },
   { side: 'S', no: 10, road: 'zhongshanS', zh: '晴空市區', en: 'Qingkong City', via: '中山南路', dest: '晴空宮' },
-  { side: 'E', no: 14, road: 'zhongxiaoE', zh: '晴空市區', en: 'Qingkong City', via: '忠孝東路', dest: '提燈塔' },
+  { side: 'E', no: 14, road: 'zhongxiaoE', zh: '晴空市區', en: 'Qingkong City', via: '忠孝東路', dest: '號誌塔' },
 ];
 
 /**
@@ -54,9 +54,9 @@ export const EXITS = [
  * the grid. Boundaries run mid-block or at a road's end, never along a road, so crossing a district
  * edge raises one zone banner instead of flickering between two (the old 中正路 band did).
  *   school / market: same rectangles as the original zoneAt (gameplay + 夜市巡禮 achievement).
- *   onsen: 溫泉路 from its west end to 民權路 (inside the grid; the creek precinct beyond the outer
+ *   oldst: 延平路 from its west end to 民權路 (inside the grid; the creek precinct beyond the outer
  *          sidewalk stays 'suburb' like before); 30 km/h, posted with 前方 40 公尺 advance signs.
- *   tower: the 提燈塔 plaza block interior only (no road passes through it).
+ *   tower: the 號誌塔 plaza block interior only (no road passes through it).
  *   arcade: 中正商圈, the whole south of the city from mid-block (z = G/2) to the outer sidewalk: the
  *           騎樓 rows on 中正路, 晴空宮 and the police station. 中正路 itself is entirely inside it.
  */
@@ -64,8 +64,8 @@ export const DISTRICTS = [
   { id: 'arcade', prio: 5, name: '中正商圈', en: 'ZHONGZHENG DISTRICT', label: '中正商圈', limit: 50, x0: -2 * G - 10, z0: G / 2, x1: 2 * G + 10, z1: 2 * G + 10, color: '#E8962E' },
   { id: 'school', prio: 1, name: '學校區域', en: 'SCHOOL ZONE', label: '晴空國小', limit: 30, x0: -8, z0: -G - 8, x1: G + 8, z1: 8, color: '#3E8ED0' },
   { id: 'market', prio: 2, name: '星燈夜市', en: 'NIGHT MARKET', label: '星燈夜市', limit: 50, x0: -G, z0: 0, x1: 0, z1: G, color: '#D9432B' },
-  { id: 'onsen', prio: 3, name: '湯花溫泉街', en: 'TANGHUA HOT SPRINGS', label: '湯花溫泉', limit: 30, x0: -2 * G - 6, z0: -2 * G - 10, x1: -G + 6, z1: -2 * G + 12, color: '#F28C28' },
-  { id: 'tower', prio: 4, name: '提燈塔', en: 'LANTERN TOWER', label: '提燈塔', limit: 50, x0: G + 6, z0: -G + 6, x1: 2 * G - 6, z1: -6, color: '#9B6BD6' },
+  { id: 'oldst', prio: 3, name: '晴空老街', en: 'QINGKONG OLD STREET', label: '晴空老街', limit: 30, x0: -2 * G - 6, z0: -2 * G - 10, x1: -G + 6, z1: -2 * G + 12, color: '#F28C28' },
+  { id: 'tower', prio: 4, name: '號誌塔', en: 'SIGNAL TOWER', label: '號誌塔', limit: 50, x0: G + 6, z0: -G + 6, x1: 2 * G - 6, z1: -6, color: '#9B6BD6' },
 ];
 const BY_PRIO = DISTRICTS.slice().sort((a, b) => a.prio - b.prio);
 

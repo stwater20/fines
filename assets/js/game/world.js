@@ -6,8 +6,9 @@ import { box as kbox, hull, cyl, hipRoof, frame, instancedTiles } from './kit.js
 import { RoadSigns } from './roadsigns.js';
 import { SignalFaces, BLANK, STAND, WALK_A, WALK_B } from './signals.js';
 import { makeBatches } from './batches.js';
-import { house, lotBuilding, arcadeRow, betel, lanternTower } from './city.js';
-import { buildOnsen } from './onsen.js';
+import { house, lotBuilding, arcadeRow, betel, signalTower } from './city.js';
+import { buildOldStreet } from './oldstreet.js';
+import { Knock } from './knock.js';
 import { buildFreeway, buildCitySigns, armPlate } from './signage.js';
 import { DISTRICTS, FREEWAY, CONNECTOR, G, streetName, districtAt } from './streets.js';
 import { ST } from '../sectools-data.js';
@@ -135,6 +136,8 @@ export function buildWorld(scene) {
   const redCurbs = [];
   const world = { colliders, crosswalks, redCurbs, intersections, trees: [], scooterBoxes: [], cameras: [], nightMats: [], nightLights: [], landmarks: [] };
   const B = makeBatches(R), S = new RoadSigns(); // merged scenery batches + road-sign atlas
+  B.colliders = colliders;   // B.prop() registers knockable props' colliders here
+  B.extraGeos.push(S.geo);   // sign faces on knockable posts live in the road-sign geo
 
   // sky + fog
   const skyMat = new THREE.ShaderMaterial({
@@ -447,13 +450,13 @@ export function buildWorld(scene) {
     (world.ads ||= []).push({ id, x: cx, z: cz, y: y0 + H / 2, fx, fz });
   }
 
-  /* city blocks: special blocks, 騎樓 rows on 中正路, apartment lots, 湯花溫泉街, 提燈塔 */
+  /* city blocks: special blocks, 騎樓 rows on 中正路, apartment lots, 晴空老街, 號誌塔 */
   const special = { [K(0, -1)]: 'school', [K(-1, -1)]: 'park', [K(-1, 0)]: 'market', [K(1, 1)]: 'police', [K(-2, 1)]: 'temple', [K(1, -1)]: 'tower' };
   const betelAt = { [K(1, -2)]: [G + 15, -2 * G + 15], [K(-2, -1)]: [-2 * G + 15, -G + 15], [K(1, 0)]: [G + 15, 15] };
   const ZZ = G; // 中正路
   const arcadeNorth = new Set([K(-2, 0), K(0, 0), K(1, 0)]);   // rows north of 中正路, fronts face +z
   const arcadeSouth = { [K(-1, 1)]: null, [K(0, 1)]: 'west' };     // rows south of 中正路, fronts face −z (value: store end)
-  const ONSEN_BLOCK = K(-2, -2);
+  const OLD_BLOCK = K(-2, -2);
   // 3 × 3 lots per block: buildings face the streets, the middle lot is a small green courtyard
   const LOT = [23, G / 2, G - 23];
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
@@ -464,7 +467,7 @@ export function buildWorld(scene) {
     else if (kind === 'market') buildMarket(a, b);
     else if (kind === 'police') buildPolice(a, b);
     else if (kind === 'temple') buildTemple(a, b);
-    else if (kind === 'tower') world.landmarks.push({ id: 'tower', name: '提燈塔', en: 'Lantern Tower', ...lanternTower(B, colliders, world.trees, a + G / 2, b + G / 2, G - 18) });
+    else if (kind === 'tower') world.landmarks.push({ id: 'tower', name: '號誌塔', en: 'Signal Tower', ...signalTower(B, colliders, world.trees, a + G / 2, b + G / 2, G - 18) });
     if (kind) continue;
     if (arcadeNorth.has(key)) arcadeRow(B, R, colliders, { x0: a + HALF + SW + 0.3, x1: a + G - HALF - SW - 0.3, zFront: ZZ - HALF - SW - 0.3, dir: 1 });
     if (key in arcadeSouth) arcadeRow(B, R, colliders, { x0: a + HALF + SW + 0.3, x1: a + G - HALF - SW - 0.3, zFront: ZZ + HALF + SW + 0.3, dir: -1, store: arcadeSouth[key] });
@@ -475,7 +478,7 @@ export function buildWorld(scene) {
       }
       if (arcadeNorth.has(key) && oz === 2) continue;
       if (key in arcadeSouth && oz === 0) continue;
-      if (key === ONSEN_BLOCK && oz === 0) continue; // 湯花溫泉街 inns
+      if (key === OLD_BLOCK && oz === 0) continue; // 晴空老街 shophouses
       const cx = a + LOT[ox], cz = b + LOT[oz];
       const w = 14 + R() * 8, d = 14 + R() * 8;
       const centre = 1 - Math.min(1, Math.hypot(cx, cz) / (2.85 * G));
@@ -488,8 +491,9 @@ export function buildWorld(scene) {
       if (ad) wallBillboard(f, face, ad);
     }
   }
-  const onsen = buildOnsen(B, R, colliders, { z: -2 * G, x0: -2 * G - HALF, x1: -G + HALF, lots: [-2 * G + HALF + SW, -G - HALF - SW], HALF, SW });
-  world.landmarks.push({ id: 'onsen', name: '湯花溫泉街', en: 'Tanghua Hot Springs', x: -1.5 * G, z: -2 * G, gate: onsen.gate });
+  const old = buildOldStreet(B, R, colliders, { z: -2 * G, x0: -2 * G - HALF, x1: -G + HALF, lots: [-2 * G + HALF + SW, -G - HALF - SW], HALF, SW });
+  for (const [bx, bz] of old.banyans) world.trees.push([bx, bz, 2.3]);
+  world.landmarks.push({ id: 'oldst', name: '晴空老街', en: 'Qingkong Old Street', x: -1.5 * G, z: -2 * G, gate: old.gate });
   void house;
 
   function buildSchool(a, b) {
@@ -628,15 +632,14 @@ export function buildWorld(scene) {
     armPlate(S, ix, dx, dz, cornerX, cornerZ, rx, rz);
   };
   /** sign on a post; reg from the road-sign atlas. shape: 'circle' | 'oct' | 'rect' */
-  const signPost = (x, z, reg, faceAngle, h = 2.35, shape = 'circle') => {
+  const signPost = (x, z, reg, faceAngle, h = 2.35, shape = 'circle') => B.prop('pole', x, z, 0.25, () => {
     cyl(B.solid, x, 0, z, 0.08, 0.08, h, 6, POLE_C);
     const fx = x + Math.sin(faceAngle) * 0.1, fz = z + Math.cos(faceAngle) * 0.1; // face mounted in front of the post
     if (shape === 'rect') S.rect(fx, h + 0.4, fz, 1.8, 0.9, faceAngle, reg, 0.05);
     else if (shape === 'oct') S.shape(fx, h + 0.4, fz, 1.6, 1.6, faceAngle, reg, S.stopBack());
     else if (shape === 'tri') S.shape(fx, h + 0.4, fz, 1.6, 1.4, faceAngle, reg, S.triBack());
     else S.shape(fx, h + 0.4, fz, 1.5, 1.5, faceAngle, reg, S.discBack());
-    colliders.circles.push({ x, z, r: 0.25, kind: 'pole' });
-  };
+  });
   for (const ix of intersections) {
     if (ix.type === 'signal') {
       for (const ap of ['N', 'S', 'E', 'W']) {
@@ -678,9 +681,11 @@ export function buildWorld(scene) {
     if (cz < 2 * G) signPost(ONE_WAY_X - HALF - 1.8, cz + CW1 + 2.2, S.noEntry(), Math.PI);
     if (cz < 2 * G) {
       const x = ONE_WAY_X - HALF - 1.6, z = cz - HALF - 1.6; // NW corner: free, as no southbound signal stands there
-      cyl(B.solid, x, 0, z, 0.08, 0.08, 2.4, 6, POLE_C); colliders.circles.push({ x, z, r: 0.25, kind: 'pole' });
-      S.rect(x + 0.06, 2.5, z, 1.8, 0.9, Math.PI / 2, S.oneWay(), 0.05);
-      S.rect(x - 0.06, 2.5, z, 1.8, 0.9, -Math.PI / 2, S.oneWay(true), 0.05);
+      B.prop('pole', x, z, 0.25, () => {
+        cyl(B.solid, x, 0, z, 0.08, 0.08, 2.4, 6, POLE_C);
+        S.rect(x + 0.06, 2.5, z, 1.8, 0.9, Math.PI / 2, S.oneWay(), 0.05);
+        S.rect(x - 0.06, 2.5, z, 1.8, 0.9, -Math.PI / 2, S.oneWay(true), 0.05);
+      });
     }
   }
 
@@ -701,10 +706,11 @@ export function buildWorld(scene) {
     for (let k = 0; k < 3; k++) {
       const along = from + k * 2.4, off = c + side * (HALF - 0.45);
       const x = axis === 'v' ? off : along, z = axis === 'v' ? along : off;
-      cyl(B.solid, x, 0.05, z, 0, 0.32, 0.8, 10, 0xff7a2f, { caps: false });
-      cyl(B.solid, x, 0.47, z, 0.2, 0.24, 0.14, 10, 0xffffff, { caps: false });
-      kbox(B.solid, x, 0.04, z, 0.7, 0.08, 0.7, 0xff7a2f);
-      colliders.circles.push({ x, z, r: 0.3, kind: 'cone' });
+      B.prop('cone', x, z, 0.3, () => {
+        cyl(B.solid, x, 0.05, z, 0, 0.32, 0.8, 10, 0xff7a2f, { caps: false });
+        cyl(B.solid, x, 0.47, z, 0.2, 0.24, 0.14, 10, 0xffffff, { caps: false });
+        kbox(B.solid, x, 0.04, z, 0.7, 0.08, 0.7, 0xff7a2f);
+      });
     }
   }
 
@@ -731,8 +737,8 @@ export function buildWorld(scene) {
         const along = u + 0.5 + (R() - 0.5) * 0.12, l = lat(1.25);
         const x = axis === 'v' ? l : along, z = axis === 'v' ? along : l;
         const ry = (axis === 'v' ? -side * Math.PI / 2 : (side > 0 ? Math.PI : 0)) + (R() - 0.5) * 0.14; // nose towards the road
-        B.scooter(x, z, ry, SCOOTER_COLS[Math.floor(R() * SCOOTER_COLS.length)]);
-        colliders.circles.push({ x, z, r: 0.5, kind: 'pole' });
+        const it = B.scooter(x, z, ry, SCOOTER_COLS[Math.floor(R() * SCOOTER_COLS.length)]);
+        it.prop = B.prop('scooter', x, z, 0.5, () => {});
       }
     }
   }
@@ -743,7 +749,7 @@ export function buildWorld(scene) {
 
   /* trees & lamps along sidewalks */
   const lamps = [];
-  const inOnsen = (x, z) => x > -2 * G - 7 && x < -G + 7 && z > -2 * G - 13 && z < -2 * G + 13;
+  const inOld = (x, z) => x > -2 * G - 7 && x < -G + 7 && z > -2 * G - 13 && z < -2 * G + 13;
   const arcadeTree = (x, z) => (Math.abs(z - (G - 8.6)) < 0.3 && ((x > -2 * G && x < -G) || (x > 0 && x < 2 * G))) || (Math.abs(z - (G + 8.6)) < 0.3 && x > -G && x < G);
   for (const c of LINES) for (const s of [-1, 1]) {
     for (let k = 0; k < 4; k++) {
@@ -754,7 +760,7 @@ export function buildWorld(scene) {
         const isTree = ((t / 12) | 0) % 2 === 0;
         for (const [x, z] of [v, h]) {
           if (Math.abs(x) > CITY + SW || Math.abs(z) > CITY + SW) continue;
-          if (inOnsen(x, z)) continue;
+          if (inOld(x, z)) continue;
           if (isTree && arcadeTree(x, z)) continue;
           if (isTree) world.trees.push([x, z, 0.75 + R() * 0.25]); else lamps.push([x, z]);
         }
@@ -769,7 +775,7 @@ export function buildWorld(scene) {
     if (m < CITY + SW + 8) continue;                     // never inside / next to the street grid
     if (m > RING_IN - 6 && m < RING_OUT + 6) continue;
     if (Math.abs(x) < 10 || Math.abs(z) < 10) continue;
-    if (x > -2 * G - 12 && x < -G + 12 && z > -2 * G - 53 && z < -2 * G - 4) continue; // hot-spring precinct
+    if (x > -2 * G - 12 && x < -G + 12 && z > -2 * G - 53 && z < -2 * G - 4) continue; // old-street plaza
     world.trees.push([x, z, 1.2 + R() * 1.2]);
   }
 
@@ -779,23 +785,27 @@ export function buildWorld(scene) {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Sc = new THREE.Vector3(), P = new THREE.Vector3(), Eu = new THREE.Euler();
   const CANOPY = [0x5fbf6a, 0x7ed07a, 0xf4a6c0].map(h => new THREE.Color(h));
   const treeItems = world.trees.map(([x, z, s]) => {
-    colliders.circles.push({ x, z, r: 0.5 * s + 0.2, kind: 'tree' });
-    return { x, z, s, kind: R() < 0.12 ? 2 : R() < 0.5 ? 0 : 1, rot: R() * 3 };
+    const it = { x, z, s, kind: R() < 0.12 ? 2 : R() < 0.5 ? 0 : 1, rot: R() * 3 };
+    // street / courtyard trees topple when hit hard; the big outskirts trees and banyans stay put
+    if (s < 1.15) it.prop = B.prop('tree', x, z, 0.5 * s + 0.2, () => {});
+    else colliders.circles.push({ x, z, r: 0.5 * s + 0.2, kind: 'tree' });
+    return it;
   });
+  const bindInst = (tiles) => { for (const { mesh, items } of tiles) items.forEach((it, n) => { if (it.prop) it.prop.inst.push({ im: mesh, n }); }); };
   const trunkGeo = new THREE.CylinderGeometry(0.25, 0.35, 2.6, 7, 1, true), canGeo = new THREE.IcosahedronGeometry(2.2, 1);
   const trunkMat = toon(0x9a6b4c), canMat = toon(0xffffff, { unique: true });
   for (const outer of [false, true]) {
     const list = treeItems.filter(t => (Math.max(Math.abs(t.x), Math.abs(t.z)) > CITY + SW + 4) === outer);
-    instancedTiles(scene, trunkGeo, trunkMat, list, (t, m) => m.compose(P.set(t.x, 1.3 * t.s + 0.2, t.z), Q.identity(), Sc.set(t.s, t.s, t.s)), { shadow: !outer });
-    instancedTiles(scene, canGeo, canMat, list, (t, m) => m.compose(P.set(t.x, 3.6 * t.s + 0.2, t.z), Q.setFromEuler(Eu.set(0, t.rot, 0)), Sc.set(t.s * 1.1, t.s, t.s * 1.1)), { shadow: !outer, color: (t) => CANOPY[t.kind] });
-    instancedTiles(scene, canGeo, OUTLINE, list, (t, m) => m.compose(P.set(t.x, 3.6 * t.s + 0.2, t.z), Q.setFromEuler(Eu.set(0, t.rot, 0)), Sc.set(t.s * 1.16, t.s * 1.06, t.s * 1.16)), { receive: false });
+    bindInst(instancedTiles(scene, trunkGeo, trunkMat, list, (t, m) => m.compose(P.set(t.x, 1.3 * t.s + 0.2, t.z), Q.identity(), Sc.set(t.s, t.s, t.s)), { shadow: !outer }));
+    bindInst(instancedTiles(scene, canGeo, canMat, list, (t, m) => m.compose(P.set(t.x, 3.6 * t.s + 0.2, t.z), Q.setFromEuler(Eu.set(0, t.rot, 0)), Sc.set(t.s * 1.1, t.s, t.s * 1.1)), { shadow: !outer, color: (t) => CANOPY[t.kind] }));
+    bindInst(instancedTiles(scene, canGeo, OUTLINE, list, (t, m) => m.compose(P.set(t.x, 3.6 * t.s + 0.2, t.z), Q.setFromEuler(Eu.set(0, t.rot, 0)), Sc.set(t.s * 1.16, t.s * 1.06, t.s * 1.16)), { receive: false }));
   }
 
   const lampHeadMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.5, 1.2) });
   world.lampHeadMat = lampHeadMat;
-  const lampItems = lamps.map(([x, z]) => { colliders.circles.push({ x, z, r: 0.35, kind: 'pole' }); return { x, z }; });
-  instancedTiles(scene, new THREE.CylinderGeometry(0.1, 0.14, 6, 6), toon(POLE_C), lampItems, (l, m) => m.makeTranslation(l.x, 3, l.z));
-  instancedTiles(scene, new THREE.IcosahedronGeometry(0.4, 1), lampHeadMat, lampItems, (l, m) => m.makeTranslation(l.x, 6.1, l.z), { receive: false });
+  const lampItems = lamps.map(([x, z]) => ({ x, z, prop: B.prop('lamp', x, z, 0.35, () => {}) }));
+  bindInst(instancedTiles(scene, new THREE.CylinderGeometry(0.1, 0.14, 6, 6), toon(POLE_C), lampItems, (l, m) => m.makeTranslation(l.x, 3, l.z)));
+  bindInst(instancedTiles(scene, new THREE.IcosahedronGeometry(0.4, 1), lampHeadMat, lampItems, (l, m) => m.makeTranslation(l.x, 6.1, l.z), { receive: false }));
 
   /* distant mountains (merged) & clouds (instanced puffs) */
   const MTN = [0x7fb58f, 0x8ec2a0, 0x9cbfd8];
@@ -837,6 +847,7 @@ export function buildWorld(scene) {
   const roadSigns = S.build();
   if (roadSigns.mesh) scene.add(roadSigns.mesh);
   world.batches = B;
+  world.knock = new Knock(scene, colliders, B.props);
 
   /* signal update */
   const CD_RED = [1.7, 0.22, 0.16], CD_GREEN = [0.3, 1.6, 0.75], PED_RED = [1.5, 0.12, 0.08], PED_GREEN = [0.22, 1.6, 0.75], PED_OFF = [0.07, 0.07, 0.08];

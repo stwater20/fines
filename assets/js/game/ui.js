@@ -1,5 +1,5 @@
 // DOM HUD, ticket gacha reveal, codex, start screen, touch controls
-// 湯街提燈 × 暖光玻璃 Lantern Glass：暖色玻璃 HUD（白天亮玻璃＋墨色字、夜晚琥珀玻璃＋奶油色字）
+// 號誌潮流 Signal Pop：白天亮玻璃＋深藍字、夜晚深色玻璃＋白字；號誌黃為主按鈕色
 import { VIOLATIONS } from '../violations-data.js';
 import { SECTOOLS, SECTOOLS_CATS, SECTOOLS_ALL, ST } from '../sectools-data.js';
 import * as W from './world.js'; // 命名空間匯入：world.js 少了某個匯出也不會讓整個遊戲載入失敗
@@ -36,8 +36,8 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 
 /* 罰單揭曉的粒子：4★ 紫色、5★ 金色紙片從卡片後方噴出（front＝飛在卡片前面的那一半）；5★ 另有閃光 */
 const CONFETTI = {
-  4: ['#9B6BD6', '#B996EA', '#D9C6F5', '#FFB547', '#FFF3DC'],
-  5: ['#E8962E', '#F6C45A', '#FFD98A', '#FFF3DC', '#D9432B', '#F28C28'],
+  4: ['#9B6BD6', '#B996EA', '#D9C6F5', '#FFC21A', '#FFFFFF'],
+  5: ['#FFC21A', '#FFD54F', '#1B5FD6', '#FFFFFF', '#E8343A', '#22C07A'],
 };
 function confettiHTML(r, front) {
   const pal = CONFETTI[r];
@@ -90,7 +90,7 @@ const ICON = {
   pin: svg('<path d="M12 21s-6.4-5.6-6.4-11a6.4 6.4 0 0 1 12.8 0C18.4 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.3"/>'),
 };
 // 現實提醒：暖色三角警示（燈籠橘底、墨色驚嘆號）
-const CAUTION = '<svg viewBox="0 0 24 24"><path d="M10.4 3.9a1.85 1.85 0 0 1 3.2 0l8 13.9a1.85 1.85 0 0 1-1.6 2.8H4a1.85 1.85 0 0 1-1.6-2.8z" fill="#FFB547" stroke="#D9681A" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 8.9v5.2" stroke="#3A2A1F" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17.1" r="1.35" fill="#3A2A1F"/></svg>';
+const CAUTION = '<svg viewBox="0 0 24 24"><path d="M10.4 3.9a1.85 1.85 0 0 1 3.2 0l8 13.9a1.85 1.85 0 0 1-1.6 2.8H4a1.85 1.85 0 0 1-1.6-2.8z" fill="#FFC21A" stroke="#E6A400" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 8.9v5.2" stroke="#14213D" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17.1" r="1.35" fill="#14213D"/></svg>';
 const STAR = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.9l-5.8 3.2 1.4-6.4-4.9-4.4 6.5-.7z"/></svg>';
 
 // 觸控裝置上把「按 R」改寫成對應按鈕名稱
@@ -103,17 +103,17 @@ const EMOJI_RE = /^\s*((?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:�
 
 /* ---------------------------------------------------------------- radar palettes */
 // type codes: 0 地面 1 街廓 2 人行道 3 道路 4 路口 5 快速道路 6 路肩 7 其他
-const MM_DAY = {
-  types: ['#F1E5CC', '#F8EFDF', '#E8DAC2', '#C9B49D', '#BEA88F', '#F28C28', '#F8BD7E', '#D9C7B1'],
-  school: [255, 198, 40, 0.36], market: [232, 104, 136, 0.30],
-  oneway: '#3E8ED0', car: '#8E7867', sanbao: '#D9432B', garbage: '#E3A91A', reporter: '#E8962E',
-  drink: '#E0638A', temple: '#D9681A', player: '#D9432B', rim: '#FFFFFF', label: '#5E4433', halo: 'rgba(255,250,242,.9)', vignette: 'rgba(120,70,30,.10)',
+const MM_DAY = {   // Signal Pop: pale blocks, slate asphalt, signal-yellow freeway
+  types: ['#E6EDF6', '#F4F7FB', '#DCE4EF', '#8E9AB0', '#7F8BA2', '#FFC21A', '#FFE08A', '#CDD6E3'],
+  school: [255, 194, 26, 0.34], market: [232, 104, 136, 0.28],
+  oneway: '#1B5FD6', car: '#5B6B86', sanbao: '#E8343A', garbage: '#E6A400', reporter: '#7448B0',
+  drink: '#E0638A', temple: '#D9681A', player: '#E8343A', rim: '#FFFFFF', label: '#14213D', halo: 'rgba(255,255,255,.92)', vignette: 'rgba(20,40,80,.10)',
 };
 const MM_NIGHT = {
-  types: ['#2A1E16', '#34261B', '#413024', '#7F6A5A', '#8A7464', '#FF9E40', '#B97A3E', '#5A4636'],
-  school: [255, 200, 60, 0.26], market: [255, 110, 150, 0.26],
-  oneway: '#6FB1F0', car: '#CDB7A2', sanbao: '#FF6A4D', garbage: '#FFC93A', reporter: '#FFB547',
-  drink: '#FF86AA', temple: '#FFA24A', player: '#FF5A3C', rim: '#FFF3E0', label: '#FFE7C9', halo: 'rgba(30,20,14,.85)', vignette: 'rgba(0,0,0,.25)',
+  types: ['#141B29', '#1B2436', '#222C40', '#4A5670', '#56627C', '#FFC21A', '#B08A2A', '#2E3850'],
+  school: [255, 200, 60, 0.24], market: [255, 110, 150, 0.24],
+  oneway: '#6FB1F0', car: '#B8C4D8', sanbao: '#FF6A6A', garbage: '#FFC93A', reporter: '#B99AF0',
+  drink: '#FF86AA', temple: '#FFA24A', player: '#FF5A5F', rim: '#FFFFFF', label: '#E6EEF9', halo: 'rgba(12,18,30,.85)', vignette: 'rgba(0,0,0,.25)',
 };
 const MM = 320; // radar canvas backing size (px)
 const ARC = 235.6; // 270° of r=50 circle
@@ -131,32 +131,26 @@ function typeCode(info) {
 // 任何 CSS 顏色（#hex、rgb()、色名）或 0xRRGGBB 數字；透明度一律交給 globalAlpha
 const cssColor = (c) => {
   if (typeof c === 'number') return '#' + (c & 0xffffff).toString(16).padStart(6, '0');
-  return (typeof c === 'string' && c) || '#F28C28';
+  return (typeof c === 'string' && c) || '#1B5FD6';
 };
 
-/* ---------------------------------------------------------------- start-screen lanterns (inline SVG) */
-const LANTERN_DEFS = `<defs>
-  <radialGradient id="lt-body" cx="40%" cy="34%" r="72%"><stop offset="0" stop-color="#FFE7AE"/><stop offset=".34" stop-color="#FFB547"/><stop offset=".74" stop-color="#F28C28"/><stop offset="1" stop-color="#D9432B"/></radialGradient>
-  <radialGradient id="lt-glow"><stop offset="0" stop-color="rgb(255,196,110)" stop-opacity=".78"/><stop offset=".45" stop-color="rgb(255,170,80)" stop-opacity=".32"/><stop offset="1" stop-color="rgb(255,158,64)" stop-opacity="0"/></radialGradient>
-</defs>`;
-function lanternString(mirror) {
+/* ---------------------------------------------------------------- start-screen signal arms (inline SVG) */
+// A mast arm reaching in from each top corner with two signal heads and a round regulatory sign.
+// The lamps cycle red → green → yellow in CSS (custom props switch discretely); the right arm is offset.
+function signalArm(mirror) {
   const X = (x) => (mirror ? 420 - x : x);
-  const one = (x, y, len, s, delay, ch) => `<g transform="translate(${X(x)} ${y})"><g class="sway" style="animation-delay:${delay}s">
-    <path class="cord" d="M0 0V${len}"/>
-    <g transform="translate(0 ${len}) scale(${s})">
-      <circle class="halo" cy="31" r="60" style="animation-delay:${delay * 1.7}s"/>
-      <rect class="cap" x="-12" y="0" width="24" height="7" rx="2.5"/>
-      <ellipse class="body" cy="31" rx="25" ry="26"/>
-      <path class="rib" d="M-24.4 31h48.8M-23 22.5h46M-23 39.5h46M-18.6 14h37.2M-18.6 48h37.2"/>
-      <ellipse class="shine" cx="-9" cy="25" rx="5.5" ry="12.5"/>
-      ${ch ? `<text class="ch" y="38.5">${ch}</text>` : ''}
-      <rect class="cap" x="-12" y="55" width="24" height="6.5" rx="2.5"/>
-      <path class="tas" d="M0 61.5v8"/><rect class="tas-b" x="-3.2" y="68.5" width="6.4" height="13" rx="2.4"/>
-    </g></g></g>`;
-  return `<svg class="lanterns ${mirror ? 'r' : 'l'}" viewBox="0 0 420 200" preserveAspectRatio="${mirror ? 'xMaxYMin' : 'xMinYMin'} meet" aria-hidden="true">
-    ${mirror ? '' : LANTERN_DEFS}
-    <path class="string" d="${mirror ? 'M430 8Q210 70-10 18' : 'M-10 8Q210 70 430 18'}"/>
-    ${one(70, 27, 18, 1, -0.6, mirror ? '湯' : '罰')}${one(185, 40.5, 40, 0.8, -2.1, '')}${one(298, 39, 22, 0.9, -1.3, mirror ? '' : '單')}
+  const head = (x, y, s) => `<g transform="translate(${X(x)} ${y}) scale(${s})">
+      <path class="hang" d="M0 -14V0"/>
+      <rect class="box" x="-15" y="0" width="30" height="78" rx="9"/>
+      <circle class="l-r" cy="15" r="9"/><circle class="l-y" cy="39" r="9"/><circle class="l-g" cy="63" r="9"/>
+      <path class="visor" d="M-11 9a11 11 0 0 1 22 0M-11 33a11 11 0 0 1 22 0M-11 57a11 11 0 0 1 22 0"/>
+    </g>`;
+  const sign = (x, y, t) => `<g transform="translate(${X(x)} ${y})"><path class="hang" d="M0 -16V0"/>
+      <circle class="sg" cy="26" r="25"/><text class="sg-t" y="35">${t}</text></g>`;
+  return `<svg class="gantry ${mirror ? 'r' : 'l'}" viewBox="0 0 420 200" preserveAspectRatio="${mirror ? 'xMaxYMin' : 'xMinYMin'} meet" aria-hidden="true">
+    <rect class="arm" x="${mirror ? 60 : -10}" y="14" width="370" height="9" rx="4.5"/>
+    <rect class="arm" x="${mirror ? 404 : 4}" y="-10" width="12" height="40" rx="3"/>
+    ${head(150, 37, 1)}${head(320, 37, 0.86)}${sign(235, 39, mirror ? '罰' : '50')}
   </svg>`;
 }
 
@@ -212,7 +206,7 @@ export class UI {
           <div class="dash">
             <div class="speedo">
               <svg class="gauge" viewBox="0 0 120 120" aria-hidden="true">
-                <defs><linearGradient id="spd-grad" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FFB547"/><stop offset="1" stop-color="#F28C28"/></linearGradient></defs>
+                <defs><linearGradient id="spd-grad" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22C07A"/><stop offset="1" stop-color="#1B5FD6"/></linearGradient></defs>
                 <circle class="trk" cx="60" cy="60" r="50"/>
                 <circle class="glo" id="spd-glo" cx="60" cy="60" r="50"/>
                 <circle class="val" id="spd-arc" cx="60" cy="60" r="50"/>
@@ -913,7 +907,7 @@ export class UI {
       const touch = isTouch();
       const keys = [['W A S D', '駕駛'], ['Space', '手煞車'], ['Q E', '方向燈'], ['B', '安全帶'], ['P', '手機'], ['F', '互動'], ['R', '檢舉三寶'], ['H', '喇叭'], ['N', '日夜切換'], ['Tab', '選單']];
       s.innerHTML = `
-        <div class="st-sky" aria-hidden="true">${lanternString(false)}${lanternString(true)}<div class="steam"><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="st-sky" aria-hidden="true">${signalArm(false)}${signalArm(true)}<div class="st-road"><i></i></div></div>
         <div class="start-inner">
           <p class="eyebrow"><span>OPEN WORLD</span><i></i><span>台灣交通法規</span></p>
           <h1 class="st-title"><span class="t"><span class="tt">罰單物語</span><span class="seal" aria-hidden="true">罰</span></span><small>FINES</small></h1>

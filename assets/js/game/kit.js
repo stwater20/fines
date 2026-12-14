@@ -85,6 +85,7 @@ export class Geo {
     const m = new THREE.Mesh(this.build(), material);
     m.castShadow = shadow; m.receiveShadow = receive;
     m.matrixAutoUpdate = false; m.updateMatrix();
+    this.built = m; // knock.js moves captured vertex ranges of this mesh when a prop is knocked over
     return m;
   }
 }

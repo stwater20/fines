@@ -15,6 +15,7 @@ import { Sound } from './audio.js';
 import { ACHIEVEMENTS, SKINS, isUnlocked } from './progress.js';
 import { BY_SLUG } from '../violations-data.js';
 import { radioLine } from './radio.js';
+import { HEAVY } from './knock.js';
 
 /* ---------------- renderer ---------------- */
 const canvas = document.getElementById('scene');
@@ -52,6 +53,16 @@ addEventListener('resize', () => {
 
 /* ---------------- world ---------------- */
 const world = buildWorld(scene);
+// knocked-over street furniture: the car loses some speed, the camera shakes, chips fly; leaving a
+// knocked-down pole / lamp / tree behind counts as a collision (肇事) like before
+world.knock.onKnock = (prop, speed, K, o) => {
+  if (o !== player) return;
+  player.vf *= K.slow; player.vl *= K.slow;
+  state.shake = Math.max(state.shake, Math.min(0.8, (1 - K.slow) * 2.2 + speed / 60));
+  sound.knock(prop.kind, speed);
+  stats().knocked = (stats().knocked || 0) + 1;
+  if (HEAVY.has(prop.kind) && speed > 5) rules.collision(player.x, player.z);
+};
 world.time = 0;
 
 const starGeo = new THREE.BufferGeometry();
@@ -192,12 +203,14 @@ function collide(o, boxes, circles, onHit) {
       onHit && onHit(nx, nz, b);
     }
   }
-  for (const c of circles) {
+  for (let i = circles.length - 1; i >= 0; i--) { // backwards: a knocked prop removes its own circle
+    const c = circles[i];
     const dx = o.x - c.x, dz = o.z - c.z, rr = o.r + c.r;
     if (Math.abs(dx) > rr || Math.abs(dz) > rr) continue;
     const d2 = dx * dx + dz * dz;
     if (d2 < rr * rr) {
       const d = Math.sqrt(d2) || 0.001;
+      if (c.prop && world.knock.hit(c.prop, o, dx / d, dz / d)) continue; // knocked over: drive through
       o.x += dx / d * (rr - d); o.z += dz / d * (rr - d);
       onHit && onHit(dx / d, dz / d, c);
     }
@@ -510,6 +523,7 @@ function track(dt, res) {
   s.maxKmh = Math.max(s.maxKmh, player.kmh);
   if (cur.night > 0.7) s.nightDrive += d;
   if (res.zone.id === 'market') s.market = true;
+  if (res.zone.id === 'oldst') s.oldst = true;
   if (world.temple && Math.hypot(world.temple.x - player.x, world.temple.z - player.z) < 40) s.temple = true;
   if (res.info.type === 'ring') {
     const side = Math.abs(player.z) >= Math.abs(player.x) ? (player.z < 0 ? 'N' : 'S') : (player.x < 0 ? 'W' : 'E');
@@ -550,6 +564,7 @@ function frame(now) {
   handleTaps();
   if (!state.paused) world.time += dt;
   world.update(world.time, dt);
+  world.knock.update(dt, player);
   applyTod(dt);
   if (state.running && !state.paused) {
     updatePlayer(dt);
@@ -589,7 +604,8 @@ function frame(now) {
     camera.position.set(Math.cos(a) * 1.7 * G, 55, Math.sin(a) * 1.7 * G);
     camera.lookAt(0, 0, 0);
   }
-  if (state.running || state.garageCam) updateCamera(dt);
+  if (state.camOverride) state.camOverride(camera, dt); // debug / key-art camera (window.__fines)
+  else if (state.running || state.garageCam) updateCamera(dt);
   frameCamera(dt);
   const p = player;
   sunL.position.set(p.x - 60, 110, p.z - 50);
@@ -611,7 +627,7 @@ function frame(now) {
   composer.render();
 }
 requestAnimationFrame(frame);
-window.__fines = { player, police, state, world, traffic, rules, chaos, ui };
+window.__fines = { player, police, state, world, traffic, rules, chaos, ui, camera, renderer, composer, car };
 
 setInterval(() => storeSave(save()), 5000);
 addEventListener('pagehide', () => storeSave(save()));
