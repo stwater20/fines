@@ -262,7 +262,7 @@ export function makeBatches(R) {
   };
 
   /* shop signboard atlas */
-  const shop = new Atlas(2048, 2048, { pad: 4 });
+  const shop = new Atlas(2048, 3072, { pad: 4 });
   const cache = new Map();
   const region = (key, w, h, draw) => { if (!cache.has(key)) cache.set(key, shop.add(w, h, draw)); return cache.get(key); };
   B.edge = shop.swatch('#59616b');

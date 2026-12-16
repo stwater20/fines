@@ -1,8 +1,9 @@
 // DOM HUD, ticket gacha reveal, codex, start screen, touch controls
-// 號誌潮流 Signal Pop：白天亮玻璃＋深藍字、夜晚深色玻璃＋白字；號誌黃為主按鈕色
 import { VIOLATIONS } from '../violations-data.js';
-import { SECTOOLS, SECTOOLS_CATS, SECTOOLS_ALL, ST } from '../sectools-data.js';
+import { SECTOOLS, SECTOOLS_CATS, SECTOOLS_ALL } from '../sectools-data.js';
 import * as W from './world.js'; // 命名空間匯入：world.js 少了某個匯出也不會讓整個遊戲載入失敗
+import { GOAL } from './challenge.js';
+import { STOPS } from './tour.js';
 import { ACHIEVEMENTS, SKINS, defaultStats, isUnlocked } from './progress.js';
 import { Sound } from './audio.js';
 
@@ -23,7 +24,7 @@ export function loadSave() {
   s.stats = Object.assign(defaultStats(), s.stats || {});
   s.ach = s.ach || {};
   s.skin = s.skin || 'sakura';
-  s.color = s.color ?? 0xff8fb1;
+  s.color = s.color ?? 0xff4238;
   return s;
 }
 export function storeSave(s) { try { localStorage.setItem(STORE, JSON.stringify(s)); } catch { /* ignore */ } }
@@ -134,26 +135,6 @@ const cssColor = (c) => {
   return (typeof c === 'string' && c) || '#1B5FD6';
 };
 
-/* ---------------------------------------------------------------- start-screen signal arms (inline SVG) */
-// A mast arm reaching in from each top corner with two signal heads and a round regulatory sign.
-// The lamps cycle red → green → yellow in CSS (custom props switch discretely); the right arm is offset.
-function signalArm(mirror) {
-  const X = (x) => (mirror ? 420 - x : x);
-  const head = (x, y, s) => `<g transform="translate(${X(x)} ${y}) scale(${s})">
-      <path class="hang" d="M0 -14V0"/>
-      <rect class="box" x="-15" y="0" width="30" height="78" rx="9"/>
-      <circle class="l-r" cy="15" r="9"/><circle class="l-y" cy="39" r="9"/><circle class="l-g" cy="63" r="9"/>
-      <path class="visor" d="M-11 9a11 11 0 0 1 22 0M-11 33a11 11 0 0 1 22 0M-11 57a11 11 0 0 1 22 0"/>
-    </g>`;
-  const sign = (x, y, t) => `<g transform="translate(${X(x)} ${y})"><path class="hang" d="M0 -16V0"/>
-      <circle class="sg" cy="26" r="25"/><text class="sg-t" y="35">${t}</text></g>`;
-  return `<svg class="gantry ${mirror ? 'r' : 'l'}" viewBox="0 0 420 200" preserveAspectRatio="${mirror ? 'xMaxYMin' : 'xMinYMin'} meet" aria-hidden="true">
-    <rect class="arm" x="${mirror ? 60 : -10}" y="14" width="370" height="9" rx="4.5"/>
-    <rect class="arm" x="${mirror ? 404 : 4}" y="-10" width="12" height="40" rx="3"/>
-    ${head(150, 37, 1)}${head(320, 37, 0.86)}${sign(235, 39, mirror ? '罰' : '50')}
-  </svg>`;
-}
-
 export class UI {
   constructor(root, input) {
     this.root = root;
@@ -169,10 +150,11 @@ export class UI {
             <span class="qc-a"><small>圖鑑</small><b id="q-codex-c">0/0</b></span><i aria-hidden="true"></i><span class="qc-b"><small>守法</small><b id="q-clean-c">0.00 km</b></span>
           </button>
           <div class="q-full">
-            <p class="q-h"><i class="lamp" aria-hidden="true"></i>任務<small>QUEST</small></p>
-            <p class="q-row"><span>收集罰單圖鑑</span><b id="q-codex"></b></p>
+            <p class="q-h"><img src="../assets/img/orange.webp" alt="" width="32" height="32"><strong>自由探索</strong><small>FINES</small></p>
+            <p class="q-row"><span class="q-title">收集罰單圖鑑</span><b id="q-codex"></b></p>
             <div class="q-bar"><i id="q-codex-bar"></i></div>
-            <p class="q-row"><span>守法連續里程</span><b id="q-clean">0.00 km</b></p>
+            <p class="q-row tour-route"><span></span><b></b></p>
+            <p class="q-row mileage"><span>守法連續里程</span><b id="q-clean">0.00 km</b></p>
             <p class="q-row sub"><span>最佳紀錄</span><b id="q-best"></b></p>
           </div>
         </div>
@@ -323,9 +305,11 @@ export class UI {
   refreshTotals() {
     const s = this.save;
     const got = Object.keys(s.collected).length;
-    this.el.codex.textContent = `${got} / ${VIOLATIONS.length}`;
-    this.el.codexC.textContent = `${got}/${VIOLATIONS.length}`;
-    this.el.codexBar.style.transform = `scaleX(${got / VIOLATIONS.length})`;
+    if (!this.el.quest.classList.contains('challenge')) {
+      this.el.codex.textContent = `${got} / ${VIOLATIONS.length}`;
+      this.el.codexC.textContent = `${got}/${VIOLATIONS.length}`;
+      this.el.codexBar.style.transform = `scaleX(${got / VIOLATIONS.length})`;
+    }
     this.el.total.textContent = fmt(s.total);
     this.el.count.textContent = `${s.tickets} 張罰單`;
     this.el.best.textContent = (s.best || 0).toFixed(2) + ' km';
@@ -336,7 +320,8 @@ export class UI {
     if (t === this._clean) return;
     this._clean = t;
     this.el.clean.textContent = t;
-    this.el.cleanC.textContent = t;
+    if (!this.el.quest.classList.contains('challenge')) this.el.cleanC.textContent = t;
+    this.el.best.textContent = (this.save.best || 0).toFixed(2) + ' km';
   }
 
   /** 煞車／倒車狀態：儀表上方亮「煞車」或「R 倒車」，觸控的煞車鍵停住時改叫「倒車」 */
@@ -507,6 +492,13 @@ export class UI {
     this._note({ kind: 'vio', cls: 'r' + v.rarity, html, key: 'v:' + v.slug, life: 3400 });
     const f = this.el.flash;
     f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+  }
+
+  driver(text) {
+    this._note({
+      kind: 'info', key: 'driver:' + text, life: 3600, chars: text.length,
+      html: `<img src="../assets/img/orange.webp" alt="" width="42" height="42"><div class="n-txt"><small>小橘</small><b>${text}</b></div>`,
+    });
   }
 
   info(text) {
@@ -775,7 +767,7 @@ export class UI {
         <button type="button" class="gbtn icon x" aria-label="關閉選單">${ICON.close}</button>
       </header>
       <div class="sh-body" id="menu-body"></div>
-      <footer class="sh-foot"><button type="button" class="gbtn danger sm reset">清除紀錄</button><span class="sh-help"><span class="kb"><kbd>Tab</kbd> / <kbd>Esc</kbd> 關閉　·　</span><a href="../violations/" target="_blank" rel="noopener">完整違規圖鑑 ↗</a></span></footer>
+      <footer class="sh-foot"><button type="button" class="gbtn sm tour-change" hidden>小橘集星</button><button type="button" class="gbtn primary sm run-change" hidden></button><button type="button" class="gbtn danger sm reset">清除紀錄</button><span class="sh-help"><span class="kb"><kbd>Tab</kbd> / <kbd>Esc</kbd> 關閉　·　</span><a href="../violations/" target="_blank" rel="noopener">完整違規圖鑑 ↗</a></span></footer>
     </div>`;
     m.querySelector('.x').onclick = () => this.toggleMenu(null, false);
     m.querySelectorAll('.seg [data-tab]').forEach(b => (b.onclick = () => this.toggleMenu(b.dataset.tab, true)));
@@ -787,6 +779,8 @@ export class UI {
       ro.observe(m.querySelector('.sheet'));
     }
     m.addEventListener('pointerdown', (e) => { if (e.target === m) this.toggleMenu(null, false); });
+    m.querySelector('.tour-change').onclick = () => this.onChangeMode?.('stars');
+    m.querySelector('.run-change').onclick = e => this.onChangeMode?.(e.currentTarget.dataset.mode);
     m.querySelector('.reset').onclick = () => {
       if (!confirm('確定要清除所有罰單、成就與車庫紀錄？')) return;
       this.save = loadSaveFresh(); storeSave(this.save); this.refreshTotals(); this.onSkin?.('sakura', this.save.color); this.toggleMenu(this.menuTab, true);
@@ -904,29 +898,135 @@ export class UI {
   startScreen() {
     return new Promise((resolve) => {
       const s = this.el.start;
-      const touch = isTouch();
-      const keys = [['W A S D', '駕駛'], ['Space', '手煞車'], ['Q E', '方向燈'], ['B', '安全帶'], ['P', '手機'], ['F', '互動'], ['R', '檢舉三寶'], ['H', '喇叭'], ['N', '日夜切換'], ['Tab', '選單']];
+      const advice = isTouch()
+        ? '左手控制方向，右手踩油門和煞車。'
+        : '<kbd>W A S D</kbd> 駕駛　<kbd>B</kbd> 安全帶　<kbd>Q E</kbd> 方向燈';
       s.innerHTML = `
-        <div class="st-sky" aria-hidden="true">${signalArm(false)}${signalArm(true)}<div class="st-road"><i></i></div></div>
         <div class="start-inner">
-          <p class="eyebrow"><span>OPEN WORLD</span><i></i><span>台灣交通法規</span></p>
-          <h1 class="st-title"><span class="t"><span class="tt">罰單物語</span><span class="seal" aria-hidden="true">罰</span></span><small>FINES</small></h1>
-          <p class="tag">歡迎來到晴空市。這裡的警察，眼睛很尖。</p>
-          <div class="start-btns"><button type="button" class="gbtn primary lg btn-start">開始駕駛</button><button type="button" class="gbtn lg btn-garage">車庫・成就</button></div>
-          ${touch ? '<p class="start-touch">左手 ◀ ▶ 轉向，右手油門與煞車；拇指上方的小按鈕可以打方向燈、繫安全帶、按喇叭與檢舉三寶。</p>'
-            : `<div class="start-keys">${keys.map(([k, l]) => `<span>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}<em>${l}</em></span>`).join('')}</div>`}
-          <nav class="start-nav"><a class="gbtn sm" href="../">回首頁</a><a class="gbtn sm" href="../violations/">違規圖鑑</a><a class="gbtn sm gh" href="https://github.com/stwater20/fines" target="_blank" rel="noopener" aria-label="到 GitHub 為罰單物語按星星"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 .9l2.2 4.5 4.9.7-3.6 3.5.9 4.9L8 12.2l-4.4 2.3.9-4.9L.9 6.1l4.9-.7z"/></svg>GitHub 按星星</a></nav>
-          <p class="start-credit">由 <a href="https://sectools.tw/" target="_blank" rel="noopener">SecTools.tw</a> 維護・開源於 GitHub</p>
-          <p class="start-more"><span>也玩玩</span>${['train', 'car', 'airplane', 'evo'].map(id => ST[id]).filter(Boolean).map(t => `<a href="${t.url}" target="_blank" rel="noopener">${t.sign || t.name}</a>`).join('')}</p>
+          <img class="start-logo" src="../assets/img/wordmark.svg" width="488" height="144" alt="罰單物語">
+          <div class="drive-panel">
+            <h2>駕駛模式 <small lang="en">DRIVE MODE</small></h2>
+            <div class="mode-choices" role="group" aria-label="駕駛模式">
+              <button type="button" value="free" aria-pressed="true">自由探索</button>
+              <button type="button" value="stars" aria-pressed="false">小橘集星</button>
+              <button type="button" value="challenge" aria-pressed="false">守法挑戰</button>
+            </div>
+            <div class="copilot"><img src="../assets/img/orange.webp" alt="小橘" width="72" height="72">
+              <p class="mode-info" aria-live="polite"></p>
+            </div>
+            <div class="start-btns">
+              <button type="button" class="gbtn primary btn-start"><svg width="19" height="20" viewBox="0 0 19 20" aria-hidden="true"><path fill="currentColor" d="M2 1L18 10L2 19Z"/></svg>開始駕駛</button>
+              <button type="button" class="gbtn btn-garage">車庫・成就</button>
+            </div>
+            <p class="drive-tips">${advice}</p>
+          </div>
+          <nav class="start-nav"><a href="../">回首頁</a><a href="../#how" target="_blank" rel="noopener">玩法說明</a><a href="../violations/" target="_blank" rel="noopener">違規圖鑑</a></nav>
         </div>`;
+      const modes = {
+        free: '我是小橘！來逛星燈夜市吧。遇到警車攔停，記得靠邊收單喔。',
+        stars: '我幫你穩住車速，紅燈要自己煞車喔！集滿三顆星，就能換貓耳小車。',
+        challenge: `一起守法開滿 ${GOAL} 公尺，贏得晴空特仕版！違規就要重新累積喔。`,
+      };
+      const initial = new URLSearchParams(location.search).get('mode');
+      let mode = Object.hasOwn(modes, initial) ? initial : 'free';
+      const choices = s.querySelectorAll('.mode-choices button');
+      const choose = value => {
+        mode = value;
+        choices.forEach(b => b.setAttribute('aria-pressed', String(b.value === mode)));
+        s.querySelector('.mode-info').textContent = modes[mode];
+      };
+      choices.forEach(b => b.addEventListener('click', () => choose(b.value)));
+      choose(mode);
       s.classList.add('show');
       this.root.classList.add('pre');
-      const go = () => { window.removeEventListener('keydown', key); s.classList.remove('show'); this.root.classList.remove('pre'); resolve(); };
-      const key = (e) => { if (e.code === 'Enter' && !this.isMenuOpen()) go(); };
+      const go = () => {
+        window.removeEventListener('keydown', key);
+        s.classList.remove('show');
+        this.root.classList.remove('pre');
+        resolve(mode);
+      };
+      const key = e => {
+        if (e.code === 'Enter' && !this.isMenuOpen() && !e.target?.closest?.('a,button')) go();
+      };
       s.querySelector('.btn-start').addEventListener('click', go);
       s.querySelector('.btn-garage').addEventListener('click', () => this.toggleMenu('garage', true));
       window.addEventListener('keydown', key);
     });
+  }
+
+  syncModeButton(active, running, touring) {
+    const button = $('.run-change', this.el.codexM);
+    button.hidden = !running;
+    button.dataset.mode = active || touring ? 'free' : 'challenge';
+    button.textContent = touring ? '結束集星' : active ? '結束挑戰' : '開始守法挑戰';
+    $('.tour-change', this.el.codexM).hidden = !running || active || touring;
+  }
+
+  setChallenge(run, signal = '') {
+    const meters = Math.floor(run.meters);
+    const key = run.active ? run.hint + meters + signal : '';
+    if (this._run === key) return;
+    this._run = key;
+    const q = this.el.quest;
+    q.classList.remove('tour');
+    q.classList.toggle('challenge', run.active);
+    $('.q-h strong', q).textContent = run.active ? '守法挑戰' : '自由探索';
+    $('.qc-a small', q).textContent = run.active ? '挑戰' : '圖鑑';
+    $('.qc-b small', q).textContent = run.active ? '提示' : '守法';
+    if (!run.active) {
+      for (const el of q.querySelectorAll('.run-signal')) el.classList.remove('run-signal');
+      this.el.cleanC.textContent = this._clean || '0.00 km';
+      $('.q-title', q).textContent = '收集罰單圖鑑';
+      this.refreshTotals();
+      return;
+    }
+    const tip = run.hint || signal || '保持守法';
+    this.el.cleanC.textContent = tip;
+    $('.q-title', q).textContent = tip;
+    for (const el of [this.el.cleanC, $('.q-title', q)]) {
+      el.classList.add('run-signal');
+      el.dataset.color = tip.startsWith('紅燈') ? 'r' : tip.startsWith('綠燈') ? 'g' : '';
+    }
+    this.el.codex.textContent = `${meters} / ${GOAL} m`;
+    this.el.codexC.textContent = `${meters}/${GOAL}`;
+    this.el.codexBar.style.transform = `scaleX(${meters / GOAL})`;
+  }
+
+  setTour(tour, signal) {
+    const key = `tour:${tour.index}:${tour.distance}:${tour.hint}:${signal}`;
+    if (this._run === key) return;
+    this._run = key;
+    const q = this.el.quest;
+    q.classList.add('challenge', 'tour');
+    $('.q-h strong', q).textContent = '小橘集星';
+    $('.qc-a small', q).textContent = tour.target.name;
+    $('.qc-b small', q).textContent = `★ ${tour.index}/${STOPS.length}`;
+    $('.q-title', q).textContent = tour.target.name;
+    $('.tour-route span', q).textContent = tour.hint;
+    $('.tour-route b', q).textContent = signal;
+    this.el.cleanC.textContent = tour.hint;
+    this.el.codexC.textContent = `${tour.distance} m`;
+    this.el.codex.textContent = `${tour.distance} m　★ ${tour.index}/${STOPS.length}`;
+    this.el.codexBar.style.transform = `scaleX(${tour.index / STOPS.length})`;
+  }
+
+  async showFinish(reward) {
+    const stars = reward === 'mikan';
+    const skin = SKINS.find(item => item.id === reward);
+    const dialog = document.createElement('dialog');
+    dialog.className = 'finish-panel';
+    dialog.setAttribute('aria-labelledby', 'finish-heading');
+    dialog.innerHTML = `
+      <img src="../assets/img/orange.webp" alt="小橘" width="96" height="96">
+      <h2 id="finish-heading">${stars ? '三顆星都找到了！' : `${GOAL} 公尺挑戰成功！`}</h2>
+      <p>${stars ? `晴空之旅完成 ${this.save.stats.starTrips} 次。<br>` : ''}${skin.name}已加入車庫，換上新車繼續探索吧。</p>
+      <form method="dialog"><button class="gbtn primary" value="${reward}">換上新車</button>
+      <button class="gbtn" value="free">繼續探索</button></form>`;
+    this.root.append(dialog);
+    dialog.showModal();
+    await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
+    dialog.remove();
+    return dialog.returnValue;
   }
 
   /* ------------------------------------------------------------ radar */
@@ -1068,6 +1168,30 @@ export class UI {
         g.fillStyle = col; g.strokeStyle = '#FFFFFF'; g.lineWidth = 1.4 * u;
         g.beginPath(); g.moveTo(6 * u, 0); g.lineTo(-4 * u, -5 * u); g.lineTo(-4 * u, 5 * u); g.closePath(); g.fill(); g.stroke(); g.restore();
       }
+    }
+    // Clip the next stop to the radar and trace only the known street segments.
+    if (extra.tour?.target) {
+      const { target, corner } = extra.tour;
+      const [x, y] = P(target.x, target.z);
+      g.save();
+      if (corner || Math.abs(target.x - p.x) < 8 || Math.abs(target.z - p.z) < 8) {
+        g.beginPath(); g.moveTo(S / 2, S / 2);
+        if (corner) g.lineTo(...P(corner.x, corner.z));
+        g.lineTo(x, y);
+        g.strokeStyle = '#533117'; g.lineWidth = 4 * u; g.stroke();
+        g.strokeStyle = '#ffdc37'; g.lineWidth = 2 * u; g.stroke();
+      }
+      const clamp = n => Math.max(12 * u, Math.min(S - 12 * u, n));
+      g.translate(clamp(x), clamp(y));
+      g.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = i * Math.PI / 5 - Math.PI / 2, r = (i % 2 ? 5 : 9) * u;
+        g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      g.closePath(); g.lineJoin = 'round';
+      g.strokeStyle = '#492518'; g.lineWidth = 3 * u; g.stroke();
+      g.fillStyle = '#ffdc37'; g.fill();
+      g.restore();
     }
     // player arrow
     g.save(); g.translate(S / 2, S / 2); g.rotate(-p.h + Math.PI);

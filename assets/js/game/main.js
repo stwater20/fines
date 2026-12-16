@@ -8,6 +8,7 @@ import { buildWorld, roadInfo, zoneAt, G } from './world.js';
 import * as worldMod from './world.js'; // optional exports: roadNameAt, DISTRICTS
 import { makeCar, makeSkin, setIndicators, TAIL } from './vehicles.js';
 import { Traffic } from './traffic.js';
+import { makeShowroom, SHOWROOM } from './showroom.js';
 import { Rules } from './rules.js';
 import { Chaos } from './chaos.js';
 import { UI, storeSave } from './ui.js';
@@ -15,9 +16,15 @@ import { Sound } from './audio.js';
 import { ACHIEVEMENTS, SKINS, isUnlocked } from './progress.js';
 import { BY_SLUG } from '../violations-data.js';
 import { radioLine } from './radio.js';
+import { DriveChallenge } from './challenge.js';
+import { StarTour } from './tour.js';
+import { makeStarMarker } from './star-marker.js';
 import { HEAVY } from './knock.js';
 
 /* ---------------- renderer ---------------- */
+const challenge = new DriveChallenge();
+const tour = new StarTour();
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
@@ -53,6 +60,8 @@ addEventListener('resize', () => {
 
 /* ---------------- world ---------------- */
 const world = buildWorld(scene);
+const starMarker = makeStarMarker();
+scene.add(starMarker);
 // knocked-over street furniture: the car loses some speed, the camera shakes, chips fly; leaving a
 // knocked-down pole / lamp / tree behind counts as a collision (肇事) like before
 world.knock.onKnock = (prop, speed, K, o) => {
@@ -83,6 +92,7 @@ const input = {
 };
 const KEYMAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'space' };
 addEventListener('keydown', (e) => {
+  if (state.finish || (!state.running && !ui.isMenuOpen())) return;
   if (KEYMAP[e.code]) { input.keys[KEYMAP[e.code]] = true; if (state.running) e.preventDefault(); }
   else if (!e.repeat) input.tap(e.code);
   if (e.code === 'Tab') e.preventDefault();
@@ -123,6 +133,7 @@ function setSkin(id, color) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.13, 0.05), REV_LAMP);
     m.position.copy(t.position); m.position.x *= 0.5; m.visible = false; t.parent.add(m); return m;
   });
+  car.traverse(part => part.layers.enable(SHOWROOM));
   car.add(headlight, headlight.target);
   scene.add(car);
   player.r = car.userData.radius || 2.0;
@@ -137,13 +148,28 @@ const police = { mesh: makeCar(0xffffff, { police: true }), active: false, state
 police.mesh.visible = false;
 scene.add(police.mesh);
 
+function selectMode(mode) {
+  challenge.active = tour.active = false;
+  if (mode === 'challenge') challenge.start();
+  if (mode === 'stars') tour.start();
+  ui.setChallenge(challenge);
+}
+ui.onChangeMode = mode => {
+  selectMode(mode);
+  ui.toggleMenu(null, false);
+  if (tour.active) ui.driver('先去星燈夜市！跟著地圖上的星星走。');
+  else ui.info(challenge.active ? '守法挑戰開始！繫好安全帶，在速限內前進。' : '已切換為自由探索。');
+};
 ui.onSkin = (id, color) => { setSkin(id, color); sound.tick(); };
-ui.onMenu = (open, tab) => { state.menu = open; state.paused = open || police.state === 'ticket'; state.garageCam = open && tab === 'garage'; };
+ui.onMenu = (open, tab) => {
+  if (open) ui.syncModeButton(challenge.active, state.running, tour.active);
+  state.menu = open; state.paused = open || police.state === 'ticket'; state.garageCam = open && tab === 'garage';
+};
 
 /* ---------------- traffic & chaos ---------------- */
 const traffic = new Traffic(scene, world, {
   sanbaoSeen: () => { stats().sanbaoSeen++; ui.info('⚠ 附近出現三寶！靠近後按 R 用行車紀錄器檢舉'); },
-});
+}, player);
 
 const nowStr = () => { const d = new Date(); return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`; };
 function chargeFor(v, data) {
@@ -165,6 +191,7 @@ function onViolation(slug, data = {}) {
   const v = BY_SLUG[slug];
   if (!v) return;
   state.clean = 0;
+  challenge.violation();
   const tags = [];
   if (chaos && chaos.witness(player)) { tags.push('民眾檢舉'); stats().reportedBy++; }
   if (/speed/.test(slug) && world.cameras.some(c => Math.hypot(c.x - player.x, c.z - player.z) < 45)) {
@@ -230,7 +257,10 @@ function updatePlayer(dt) {
   p.steer += (steerT - p.steer) * Math.min(1, dt * 7);
   const spd = Math.abs(p.vf);
   const heavy = save().skin === 'garbage' ? 0.7 : save().skin === 'pickup' ? 0.85 : 1;
-  if (up) p.vf += (p.vf < -0.5 ? 26 : 11 * heavy * Math.max(0.12, 1 - p.vf / (54 * heavy))) * dt;
+  if (up) {
+    const delta = (p.vf < -0.5 ? 26 : 11 * heavy * Math.max(0.12, 1 - p.vf / (54 * heavy))) * dt;
+    p.vf = tour.active ? tour.accelerate(p, delta, zoneAt(p.x, p.z)) : p.vf + delta;
+  }
   // 煞車：先停住，按住約 0.4 秒後才開始倒車，「煞車」和「倒車」分得清楚
   if (down) {
     if (p.vf > 0.5) p.vf -= 28 * dt;
@@ -398,6 +428,7 @@ function checkAchievements() {
   for (const a of ACHIEVEMENTS) {
     if (s.ach[a.id] || !a.check(s)) continue;
     s.ach[a.id] = Date.now();
+    if (a.id === 'clean-run' || a.id === 'star-tour') continue; // Saved and announced in finishRun.
     ui.achievement(a);
     sound.fanfare();
     if (a.reward) { const sk = SKINS.find(k => k.id === a.reward); setTimeout(() => ui.info(`🎁 解鎖新造型「${sk.name}」！按 Tab 到車庫換車`), 1200); }
@@ -407,7 +438,7 @@ function checkAchievements() {
 
 /* ---------------- time of day ---------------- */
 const TOD = [
-  { name: '白天', top: 0x4f8fd8, mid: 0xa9d2f2, hor: 0xffe2c0, fog: 0xf2e4d0, hs: 0xffefd9, hg: 0xb8a47e, hi: 1.5, sc: 0xffe2b8, si: 2.5, night: 0, sun: [4, 3.3, 2.2] },
+  { name: '白天', top: 0x2694ed, mid: 0x7fd9ff, hor: 0xfff8e7, fog: 0xc2e6fa, hs: 0xfff8eb, hg: 0xbac8ef, hi: 1.65, sc: 0xffefcf, si: 2.35, night: 0, sun: [4, 3.3, 2.2] },
   { name: '黃昏', top: 0x4a5fa8, mid: 0xf0a383, hor: 0xffc27a, fog: 0xf3c39a, hs: 0xffd4a8, hg: 0x9a7c66, hi: 1.3, sc: 0xffa860, si: 2.1, night: 0.45, sun: [4, 2.2, 1.0] },
   { name: '夜晚', top: 0x0b0f2a, mid: 0x1f2450, hor: 0x5a3a5a, fog: 0x251f3a, hs: 0x8a7fb8, hg: 0x3a2e3a, hi: 0.85, sc: 0xa8b4ff, si: 0.6, night: 1, sun: [1.6, 1.7, 2.3] },
 ];
@@ -435,14 +466,22 @@ function applyTod(dt, snap = false) {
 applyTod(0, true);
 
 /* ---------------- camera ---------------- */
+let showroom, orbit = 0;
 const camPos = new THREE.Vector3(player.x - 12, 6, player.z), camLook = new THREE.Vector3();
 function updateCamera(dt) {
   const p = player, fx = Math.sin(p.h), fz = Math.cos(p.h);
   if (state.garageCam) {
-    const a = performance.now() / 2500;
-    const r = 9 * Math.max(1, 0.75 / camera.aspect); // 直向手機拉遠，整台車入鏡
-    camPos.lerp(new THREE.Vector3(p.x + Math.cos(a) * r, 3.2, p.z + Math.sin(a) * r), 1 - Math.exp(-dt * 4));
-    camera.position.copy(camPos);
+    if (!showroom) {
+      showroom = makeShowroom();
+      scene.add(showroom);
+    }
+    camera.layers.set(SHOWROOM);
+    showroom.position.set(p.x, 0, p.z);
+    showroom.rotation.y = p.h;
+    orbit = reducedMotion.matches ? 0 : orbit + dt * .42;
+    const a = p.h - .73 - orbit;
+    const r = (p.r / 2) * 7.1 * Math.max(1, .80 / camera.aspect);
+    camera.position.set(p.x + Math.sin(a) * r, 1 + r * .32, p.z + Math.cos(a) * r);
     camera.lookAt(p.x, 1.1, p.z);
     return;
   }
@@ -470,9 +509,11 @@ const viewOff = { x: 0, y: 0 };
 function frameCamera(dt) {
   const W = innerWidth, H = innerHeight;
   const g = state.garageCam ? ui.garageViewOffset?.() : null; // {x,y} px or null
-  const tx = g ? g.x || 0 : 0;
-  const ty = g ? g.y || 0 : (state.running && state.camMode !== 2 && W / H < 0.8 ? H * 0.12 : 0);
-  const k = 1 - Math.exp(-dt * 6);
+  const intro = !state.running && !state.garageCam;
+  const vertical = W / H <= 1;
+  const tx = intro ? (vertical ? 0 : -W * .205) : g?.x || 0;
+  const ty = intro ? (vertical ? H * .23 : -H * .04) : g ? g.y || 0 : (state.camMode !== 2 && W / H < 0.8 ? H * .12 : 0);
+  const k = intro ? 1 : 1 - Math.exp(-dt * 6);
   viewOff.x += (tx - viewOff.x) * k; viewOff.y += (ty - viewOff.y) * k;
   if (!tx && !ty && Math.abs(viewOff.x) < 0.5 && Math.abs(viewOff.y) < 0.5) {
     viewOff.x = viewOff.y = 0;
@@ -486,12 +527,14 @@ function frameCamera(dt) {
 function handleTaps() {
   while (input.taps.length) {
     const code = input.taps.shift();
+    if (state.finish || (state.paused && !state.menu)) continue;
     if (code === 'Tab') { ui.toggleMenu(null); continue; }
     if (code === 'Escape' && ui.isMenuOpen()) { ui.toggleMenu(null, false); continue; }
     if (!state.running || state.paused) continue;
     if (code === 'KeyB') {
       player.belt = !player.belt; sound.tick();
-      ui.info(player.belt ? '已繫上安全帶 ✔' : '解開了安全帶');
+      if (player.belt && tour.active) ui.driver('安全帶扣好了，出發囉！');
+      else ui.info(player.belt ? '已繫上安全帶 ✔' : '解開了安全帶');
       if (player.belt && state.sessionDrive < 3) stats().beltFirst = true;
     }
     if (code === 'KeyP') { player.phone = !player.phone; sound.tick(); }
@@ -555,6 +598,37 @@ function updateStreet(dt) {
   if (key !== state.street) { state.street = key; ui.setStreet?.(rn); }
 }
 
+// Only show a countdown for the signal straight ahead on the current street.
+function nextSignal(info) {
+  if (info.type !== 'road' || info.spur) return '';
+  const vertical = info.axis === 'v';
+  const along = vertical ? Math.cos(player.h) : Math.sin(player.h);
+  if (Math.abs(along) < .8) return '';
+  const pos = (vertical ? player.z : player.x) / G;
+  const next = (along > 0 ? Math.ceil(pos) : Math.floor(pos)) * G;
+  const ix = vertical ? worldMod.getIx(info.c, next) : worldMod.getIx(next, info.c);
+  if (ix?.type !== 'signal') return '';
+  const lamp = worldMod.lightFor(ix, info.axis, world.time);
+  const seconds = Math.ceil(worldMod.lightLeft(ix, info.axis, world.time));
+  return ({ r: '紅燈', g: '綠燈', y: '黃燈' })[lamp] + ' ' + seconds + ' 秒';
+}
+
+async function finishRun(reward) {
+  state.paused = state.finish = true;
+  if (reward === 'mikan') stats().starTrips++;
+  else stats().cleanRun = true;
+  checkAchievements();
+  storeSave(save());
+  sound.engine(0, false);
+  sound.fanfare();
+  player.vf = player.vl = 0;
+  for (const key in input.keys) input.keys[key] = false;
+  const choice = await ui.showFinish(reward);
+  if (choice === reward) setSkin(reward, save().color);
+  ui.setChallenge(challenge);
+  state.paused = state.finish = false;
+}
+
 /* ---------------- loop ---------------- */
 let last = performance.now(), blinkT = 0, mmT = 0;
 function frame(now) {
@@ -566,6 +640,10 @@ function frame(now) {
   world.update(world.time, dt);
   world.knock.update(dt, player);
   applyTod(dt);
+  if (!state.garageCam && camera.layers.isEnabled(SHOWROOM)) {
+    camera.layers.set(0);
+    orbit = 0;
+  }
   if (state.running && !state.paused) {
     updatePlayer(dt);
     traffic.update(dt, world.time, [player, police.active ? police : { x: 1e5, z: 1e5 }], player);
@@ -584,8 +662,8 @@ function frame(now) {
     ui.setWanted?.(wantedLevel(), police.active && (police.state === 'chase' || police.state === 'pull'));
     ui.setSpeed(player.kmh, res.zone);
     state.clean += (player.speed * dt / 1000) || 0;
+    if (state.clean > (save().best || 0)) save().best = state.clean;
     ui.setClean(state.clean);
-    if (state.clean > (save().best || 0) + 0.01) save().best = state.clean;
     track(dt, res);
     if (!policePrompt) {
       if (ambPrompt) ui.prompt(ambPrompt.title, ambPrompt.sub, null, 'amb');
@@ -599,10 +677,29 @@ function frame(now) {
     if (state.radioT < 0) { state.radioT = 50 + Math.random() * 30; ui.radio(radioLine(save(), { clean: state.clean, night: TOD[state.tod].night > 0.5, drunk: player.drunk > 0 })); }
     state.achT -= dt;
     if (state.achT < 0) { state.achT = 0.5; checkAchievements(); }
+    if (challenge.active && !state.paused) {
+      const finished = challenge.advance(dt, player, res, wantedLevel());
+      ui.setChallenge(challenge, nextSignal(res.info));
+      if (finished) finishRun('sky');
+    } else if (tour.active && !state.paused) {
+      const collected = tour.advance(player, res, wantedLevel());
+      if (!tour.active) finishRun('mikan');
+      else {
+        ui.setTour(tour, nextSignal(res.info));
+        if (collected) {
+          sound.blip([659, 784, 988], .12, 'triangle', .12);
+          ui.driver(tour.index === 1 ? '第一顆到手！下一站是中正商圈。' : '剩一顆！轉進復興路前記得打方向燈。');
+        }
+      }
+    }
   } else if (!state.running && !state.garageCam) {
-    const a = world.time * 0.05;
-    camera.position.set(Math.cos(a) * 1.7 * G, 55, Math.sin(a) * 1.7 * G);
-    camera.lookAt(0, 0, 0);
+    // Place the actual selected vehicle beside the mode chooser, or above it on phones.
+    const sway = reducedMotion.matches ? 0 : Math.sin(world.time * .38) * .46;
+    const distance = Math.max(5.7, (camera.aspect <= 1 ? 6.1 : 8.15) / camera.aspect) * (player.r / 2);
+    // Pull back along the street on portrait screens, clear of the treetops.
+    const side = 3 + sway;
+    camera.position.set(player.x + Math.sqrt(distance ** 2 - side ** 2), 1 + distance * .205, player.z + side);
+    camera.lookAt(player.x, 1, player.z);
   }
   if (state.camOverride) state.camOverride(camera, dt); // debug / key-art camera (window.__fines)
   else if (state.running || state.garageCam) updateCamera(dt);
@@ -612,6 +709,7 @@ function frame(now) {
   sunL.target.position.set(p.x, 0, p.z);
   world.sky.position.set(p.x, 0, p.z);
   stars.position.set(p.x, 0, p.z);
+  starMarker.update(tour, reducedMotion.matches ? 0 : world.time);
   document.body.classList.toggle('fast', p.kmh > 110);
   blinkT += dt;
   const blink = (blinkT % 0.8) < 0.4;
@@ -622,7 +720,7 @@ function frame(now) {
   mmT -= dt;
   if (mmT <= 0 && state.running) {
     mmT = 0.1;
-    ui.drawMinimap(player, police.active ? police : null, traffic.cars, world.drinkSpot, { amb: chaos.amb.active ? chaos.amb.mesh.position : null, temple: world.temple, reporters: chaos.reporters, districts: worldMod.DISTRICTS });
+    ui.drawMinimap(player, police.active ? police : null, traffic.cars, world.drinkSpot, { tour, amb: chaos.amb.active ? chaos.amb.mesh.position : null, temple: world.temple, reporters: chaos.reporters, districts: worldMod.DISTRICTS });
   }
   composer.render();
 }
@@ -632,18 +730,19 @@ window.__fines = { player, police, state, world, traffic, rules, chaos, ui, came
 setInterval(() => storeSave(save()), 5000);
 addEventListener('pagehide', () => storeSave(save()));
 
-ui.startScreen().then(() => {
+ui.startScreen().then(mode => {
+  selectMode(mode);
   sound.init();
   if (ui.isMenuOpen()) ui.toggleMenu(null, false);
   state.running = true;
   state.paused = false;
   state.garageCam = false;
-  camPos.set(player.x - 30, 14, player.z);
+  camPos.set(player.x - 12, 5, player.z);
+  camLook.set(player.x + 4, 1.4, player.z);
+  viewOff.x = viewOff.y = 0;
   state.zoneId = zoneAt(player.x, player.z).id;
   ui.zoneBanner(zoneAt(player.x, player.z));
-  setTimeout(() => ui.info('提示：上路前記得按 B 繫安全帶。'), 1500);
-  setTimeout(() => ui.info('晴空市有三寶、檢舉魔人和機車海，小心駕駛！'), 5000);
 });
 
 // 開發用：?debug 可從主控台觸發事件
-if (new URLSearchParams(location.search).has('debug')) window.__game = { ui, state, onViolation, issueTickets, police, radioLine, player, camera, scene, renderer, world, traffic, composer };
+if (new URLSearchParams(location.search).has('debug')) window.__game = { ui, state, challenge, tour, onViolation, issueTickets, police, radioLine, player, camera, scene, renderer, world, traffic, composer };

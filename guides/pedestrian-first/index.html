@@ -7,7 +7,7 @@
 <meta name="description" content="台灣近年修法加重未停讓行人的罰則。整理行人穿越道前應如何停讓、罰鍰範圍、常見爭議，以及開車經過路口時的安全習慣。">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
 <link rel="canonical" href="https://fines.sectools.tw/guides/pedestrian-first/">
-<meta name="theme-color" content="#F3F7FC">
+<meta name="theme-color" content="#101014">
 <meta name="color-scheme" content="light">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="罰單物語">
@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../assets/css/site.css">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "行人優先新制：未停讓行人罰多少？從「行人地獄」到路口安全", "description": "台灣近年修法加重未停讓行人的罰則。整理行人穿越道前應如何停讓、罰鍰範圍、常見爭議，以及開車經過路口時的安全習慣。", "inLanguage": "zh-TW", "url": "https://fines.sectools.tw/guides/pedestrian-first/", "dateModified": "2026-12-14", "image": "https://fines.sectools.tw/assets/img/og.png", "author": {"@type": "Person", "name": "Sean S. Chen", "url": "https://sectools.tw/about/sean"}, "publisher": {"@type": "Organization", "name": "SecTools.tw", "url": "https://sectools.tw/", "description": "第一個繁體中文開源資安推廣網站", "sameAs": ["https://github.com/stwater20"]}, "datePublished": "2026-12-08", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://fines.sectools.tw/guides/pedestrian-first/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "行人優先新制：未停讓行人罰多少？從「行人地獄」到路口安全", "description": "台灣近年修法加重未停讓行人的罰則。整理行人穿越道前應如何停讓、罰鍰範圍、常見爭議，以及開車經過路口時的安全習慣。", "inLanguage": "zh-TW", "url": "https://fines.sectools.tw/guides/pedestrian-first/", "dateModified": "2026-12-16", "image": "https://fines.sectools.tw/assets/img/og.png", "author": {"@type": "Person", "name": "Sean S. Chen", "url": "https://sectools.tw/about/sean"}, "publisher": {"@type": "Organization", "name": "SecTools.tw", "url": "https://sectools.tw/", "description": "第一個繁體中文開源資安推廣網站", "sameAs": ["https://github.com/stwater20"]}, "datePublished": "2026-12-08", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://fines.sectools.tw/guides/pedestrian-first/"}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "行人在斑馬線的另一頭也要停嗎？", "acceptedAnswer": {"@type": "Answer", "text": "保守做法是行人在穿越道上就暫停，等行人通過或距離足夠安全再前進。"}}, {"@type": "Question", "name": "行人闖紅燈也會被罰嗎？", "acceptedAnswer": {"@type": "Answer", "text": "會，行人不遵守號誌也有處罰規定（道路交通管理處罰條例第78條）。"}}]}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首頁", "item": "https://fines.sectools.tw/"}, {"@type": "ListItem", "position": 2, "name": "專題", "item": "https://fines.sectools.tw/guides/"}, {"@type": "ListItem", "position": 3, "name": "行人優先新制", "item": "https://fines.sectools.tw/guides/pedestrian-first/"}]}</script>
 </head>
@@ -57,16 +57,21 @@
 <a class="skip" href="#main">跳到主要內容</a>
 <header class="topbar">
   <a class="brand" href="../.././" aria-label="罰單物語 首頁">
-    <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#seal"/></svg>
-    <span class="brand-zh">罰單物語</span><span class="brand-en">FINES</span>
+    <img src="../../assets/img/orange.webp" alt="" width="46" height="46">
+    <span>罰單物語</span><small>FINES</small>
   </a>
-  <nav class="nav" aria-label="主選單">
-    <a href="../../violations/"><span class="nl">違規圖鑑</span><span class="ns" aria-hidden="true">圖鑑</span></a>
-    <a href="../../learn/"><span class="nl">交通學院</span><span class="ns" aria-hidden="true">學院</span></a>
-    <a href="../../stats/"><span class="nl">交通數據</span><span class="ns" aria-hidden="true">數據</span></a>
-    <a href="../../guides/" class="on" aria-current="page"><span class="nl">專題</span><span class="ns" aria-hidden="true">專題</span></a>
-    <a href="../../play/" class="nav-play"><i class="play-dot" aria-hidden="true"></i><span class="nl">開始遊戲</span><span class="ns" aria-hidden="true">開玩</span></a>
+  <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="主選單" hidden>
+    <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+  </button>
+  <nav id="main-nav" class="nav" aria-label="主選單">
+    <a href="../.././">首頁</a>
+    <a href="../../violations/">違規圖鑑</a>
+    <a href="../../learn/">交通學院</a>
+    <a href="../../stats/">交通數據</a>
+    <a href="../../guides/" aria-current="page">交通專題</a>
   </nav>
+  <a href="../../play/" class="nav-play"><svg viewBox="0 0 28 24" width="25" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.3">
+<path d="M9 5h10c4 0 5 3 6 8l1 5c0 4-4 4-6 1l-2-3h-8l-2 3c-2 3-6 3-6-1l1-5c1-5 2-8 6-8Z"/><path d="M7 11h5m-2.5-2.5v5m8-1.5h.1m3-2.5h.1"/></svg>開始遊戲</a>
 </header>
 <main class="wrap" id="main">
   <nav class="crumbs" aria-label="麵包屑"><a href="../../">首頁</a><span class="sep" aria-hidden="true">›</span><a href="../">專題</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">行人優先新制</span></nav>
@@ -75,7 +80,7 @@
     <section class="block"><h2><span class="sec-orn" aria-hidden="true"><svg viewBox="0 0 60 100" focusable="false"><use href="#lt"/></svg></span>為什麼要修法？</h2><p>台灣行人交通事故比例偏高，曾被外媒形容為「行人地獄」。政府因此推動行人優先政策，提高未停讓行人的罰鍰並加強執法。</p></section><section class="block"><h2><span class="sec-orn" aria-hidden="true"><svg viewBox="0 0 60 100" focusable="false"><use href="#lt"/></svg></span>怎樣才算停讓？</h2><p>行人在行人穿越道上通行時，汽車應暫停讓行人先通過，不是減速從旁邊鑽過去。轉彎車輛特別容易違規。</p><div class=chips-v><a class="chip-v" href="../../violations/pedestrian-yield/">未禮讓行人 · NT$ 1,200–6,000 元</a></div></section><section class="block"><h2><span class="sec-orn" aria-hidden="true"><svg viewBox="0 0 60 100" focusable="false"><use href="#lt"/></svg></span>不只斑馬線</h2><p>沒有號誌的路口、行人專用時相、學校周邊等地點，同樣要注意行人。遇到視障者罰則更重。</p><div class=chips-v><a class="chip-v" href="../../violations/pedestrian-yield/">未禮讓行人 · NT$ 1,200–6,000 元</a><a class="chip-v" href="../../violations/speeding/">超速 · NT$ 1,200–2,400 元</a></div></section><section class="block"><h2><span class="sec-orn" aria-hidden="true"><svg viewBox="0 0 60 100" focusable="false"><use href="#lt"/></svg></span>路口安全習慣</h2><p>接近路口先減速、轉彎前看斑馬線、停車時不要停在斑馬線上，保持行人穿越的空間。</p></section>
     <section class="block game-block"><h2><span class="sec-orn" aria-hidden="true"><svg viewBox="0 0 60 100" focusable="false"><use href="#lt"/></svg></span>到晴空市<wbr>親身體驗</h2><p>在 3D 開放世界裡遇見三寶、檢舉魔人與機車海，違規就會有警察來開罰單。</p><a class="btn-primary sm" href="../../play/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-play"/></svg><span>開始遊戲</span></a></section>
     <section class="block"><h2><span class="sec-orn" aria-hidden="true"><svg viewBox="0 0 60 100" focusable="false"><use href="#lt"/></svg></span>常見問題</h2><div class="faq"><details><summary>行人在斑馬線的另一頭也要停嗎？</summary><p>保守做法是行人在穿越道上就暫停，等行人通過或距離足夠安全再前進。</p></details><details><summary>行人闖紅燈也會被罰嗎？</summary><p>會，行人不遵守號誌也有處罰規定（道路交通管理處罰條例第78條）。</p></details></div></section>
-    <p class="note">本文為交通安全教育整理，不構成法律意見；法規可能修正，請以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=K0040012" target="_blank" rel="noopener">全國法規資料庫</a>為準。最後更新：<time datetime="2026-12-14">2026-12-14</time></p>
+    <p class="note">本文為交通安全教育整理，不構成法律意見；法規可能修正，請以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=K0040012" target="_blank" rel="noopener">全國法規資料庫</a>為準。最後更新：<time datetime="2026-12-16">2026-12-16</time></p>
   </article>
   <section class="vgroup"><h2 class="vgroup-h"><span>其他專題</span></h2><div class="ggrid"><a class="gcard" href="../../guides/citizen-reporting/"><small>檢舉魔人出沒注意</small><h3>民眾檢舉制度</h3><p>台灣民眾可以用行車紀錄器或手機影像檢舉交通違規。整理道路交通管理處罰條例第7條之1的檢舉制度、檢舉期限、常見被檢舉的違規，以及怎麼避免成為被…</p><span class="go">閱讀專題 <svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></span></a><a class="gcard" href="../../guides/taiwan-sanbao/"><small>路上的三寶們</small><h3>台灣三寶圖鑑</h3><p>「三寶」是台灣網路對危險、不守規矩用路人的戲稱。整理路上最常見的三寶行為，以及每一種對應的法條與罰鍰，看看自己有沒有中。…</p><span class="go">閱讀專題 <svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></span></a><a class="gcard" href="../../guides/scooter-box-and-hook-turn/"><small>機車大國的路口</small><h3>機車停等區<wbr>與待轉區</h3><p>台灣路口常見兩種機車專用標線：停止線前的「機車停等區」與路口內的「兩段式左轉待轉區」。說明它們的用途、汽車誤停的罰則，以及遊戲中的對應情境。…</p><span class="go">閱讀專題 <svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></span></a></div></section>
 </main>

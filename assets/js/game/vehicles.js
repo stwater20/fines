@@ -1,5 +1,6 @@
 // Stylised vehicles, pedestrians and labels
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { toon, box, outline, outlineBox, canvasTex, FONT } from './toon.js';
 
 const wheelGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.38, 14);
@@ -24,23 +25,45 @@ function sidePanels(g, tex, width, len, y, z = 0, h = 0.6) {
   }
 }
 
+let rims;
+function wheelTrim(side) {
+  rims ??= new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, c => {
+    c.fillStyle = '#deecfa'; c.fillRect(0, 0, 128, 128);
+    c.translate(64, 64);
+    c.fillStyle = '#293451';
+    c.beginPath(); c.arc(0, 0, 14, 0, Math.PI * 2); c.fill();
+    for (let i = 0; i < 6; i++) {
+      c.rotate(Math.PI / 3);
+      c.beginPath(); c.roundRect(-10, 23, 20, 28, 7); c.fill();
+    }
+  }) });
+  const cap = new THREE.Mesh(new THREE.CircleGeometry(.29, 20), rims);
+  cap.position.x = side * .212;
+  cap.rotation.y = side * Math.PI / 2;
+  return cap;
+}
+
 /** headlights, tail lights, indicators and wheels. Vehicle faces local +z. */
-function addRunningGear(g, { w = 2.1, front = 2.16, back = -2.16, y = 0.85, wheelZ = [1.4, -1.35], wheelX = 1.02, wheelR = 1 } = {}) {
+function addRunningGear(g, { w = 2.1, front = 2.16, back = -2.16, y = 0.85, wheelZ = [1.4, -1.35], wheelX = 1.02, wheelR = 1, round = false } = {}) {
   for (const s of [-1, 1]) {
-    const h = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.06), HEAD); h.position.set(s * (w / 2 - 0.37), y, front); g.add(h);
+    if (!round) {
+      const h = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.06), HEAD);
+      h.position.set(s * (w / 2 - 0.37), y, front); g.add(h);
+    }
     const t = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.06), TAIL); t.position.set(s * (w / 2 - 0.37), y, back); g.add(t);
   }
   const indicators = { left: [], right: [] };
   for (const s of [-1, 1]) for (const z of [front + 0.01, back - 0.01]) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.06), IND_OFF);
-    m.position.set(s * (w / 2 - 0.07), y - 0.23, z); g.add(m);
+    m.position.set(s * (w / 2 - (round ? 0.24 : 0.07)), y - 0.23, z); g.add(m);
     indicators[s > 0 ? 'left' : 'right'].push(m); // local +x is the driver's left
   }
   const wheels = [];
   const wmat = toon(0x2b2b38);
   for (const z of wheelZ) for (const s of [-1, 1]) {
     const wh = new THREE.Mesh(wheelGeo, wmat); wh.position.set(s * wheelX, 0.44, z); wh.scale.setScalar(wheelR); outline(wh, 1.08); g.add(wh); wheels.push(wh);
-    const cap = new THREE.Mesh(capGeo, toon(0xe8e8f0)); cap.position.copy(wh.position); g.add(cap);
+    if (round) wh.add(wheelTrim(s));
+    else wh.add(new THREE.Mesh(capGeo, toon(0xe8e8f0)));
   }
   g.userData.indicators = indicators;
   g.userData.wheels = wheels;
@@ -49,6 +72,113 @@ function addRunningGear(g, { w = 2.1, front = 2.16, back = -2.16, y = 0.85, whee
 function finish(g) {
   g.traverse(o => { if (o.isMesh && o.material && o.material.side === THREE.FrontSide && !o.material.isMeshBasicMaterial) o.castShadow = true; });
   return g;
+}
+
+/* Player hatchback. Local +z is forwards, so the rear glass faces the driving camera.
+   Keep the same footprint and light materials as the traffic cars for physics and signals. */
+const ink = 0x17243e;
+const finishMats = new Map();
+const paint = color => {
+  if (!finishMats.has(color)) finishMats.set(color, new THREE.MeshBasicMaterial({ color }));
+  return finishMats.get(color);
+};
+const cabinGlass = new Map();
+function windowPane(front) {
+  if (cabinGlass.has(front)) return cabinGlass.get(front);
+  const tex = canvasTex(512, 224, (c, w, h) => {
+    const sky = c.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#80cbea'); sky.addColorStop(1, '#344878');
+    c.fillStyle = sky; c.fillRect(0, 0, w, h);
+    c.save();
+    c.transform(1, 0, -.8, 1, 0, 0);
+    c.fillStyle = '#e5fbff66';
+    c.fillRect(115, 0, 76, h); c.fillRect(213, 0, 24, h); c.fillRect(530, 0, 56, h);
+    c.restore();
+    c.fillStyle = '#273555';
+    for (const x of [64, 320]) { c.beginPath(); c.roundRect(x, 113, 128, 140, 36); c.fill(); }
+    c.fillRect(0, 190, w, 34);
+  });
+  const driver = new Image();
+  driver.onload = () => {
+    const ctx = tex.image.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    if (front) ctx.drawImage(driver, 214, 2, 264, 229);
+    else ctx.drawImage(driver, 53, 10, 220, 220);
+    tex.needsUpdate = true;
+  };
+  driver.src = new URL(front ? '../../img/orange.webp' : '../../img/orange-back.webp', import.meta.url).href;
+  const mat = new THREE.MeshBasicMaterial({ map: tex });
+  cabinGlass.set(front, mat);
+  return mat;
+}
+
+let plate, sideGlass;
+function hatchback(color, racing = false) {
+  const g = new THREE.Group();
+  sideGlass ??= new THREE.MeshBasicMaterial({ map: canvasTex(384, 128, (c, w, h) => {
+    const sky = c.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#8dd7f6'); sky.addColorStop(1, '#356397');
+    c.fillStyle = sky; c.fillRect(0, 0, w, h);
+    c.transform(1, 0, -.73, 1, 0, 0); c.fillStyle = '#ecfcff77';
+    for (const x of [88, 147, 300]) c.fillRect(x, 0, x === 147 ? 16 : 44, h);
+  }) });
+  function panel(w, h, d, r, material, x, y, z, edge = 0) {
+    const mesh = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, r),
+      material.isMaterial ? material : toon(material));
+    mesh.position.set(x, y, z);
+    if (edge) outlineBox(mesh, w, h, d, edge);
+    g.add(mesh);
+    return mesh;
+  }
+  panel(2.16, .82, 4.24, .25, color, 0, .79, 0, .048);
+  panel(2.13, .29, 4.26, .12, ink, 0, .43, 0, .032);
+  panel(1.86, .96, 2.62, .18, ink, 0, 1.51, -.29, .026);
+  panel(1.94, .17, 2.69, .085, racing ? ink : 0xfff5de, 0, 2, -.29, .033);
+  panel(1.97, .095, .36, .044, color, 0, 1.97, -1.64, .025);
+  for (const s of [-1, 1]) {
+    const side = new THREE.Mesh(new THREE.PlaneGeometry(2.31, .67), sideGlass);
+    side.rotation.y = s * Math.PI / 2;
+    side.position.set(s * .94, 1.55, -.29);
+    g.add(side);
+    panel(.07, .74, .09, .028, ink, s * .943, 1.54, -.48);
+    panel(.22, .18, .34, .08, color, s * 1.103, 1.27, .83, .027);
+    panel(.055, .066, .24, .02, ink, s * 1.08, 1, -.22);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.59, .69), windowPane(s > 0));
+    glass.position.set(0, 1.55, -.29 + s * 1.314);
+    if (s < 0) glass.rotation.y = Math.PI;
+    g.add(glass);
+    // Round lamps and dark bezels
+    for (const [radius, z, mat] of [[.225, 2.116, paint(ink)], [.17, 2.15, HEAD]]) {
+      const lamp = new THREE.Mesh(new THREE.CircleGeometry(radius, 24), mat);
+      lamp.position.set(s * .72, .86, z); g.add(lamp);
+    }
+    panel(.55, .3, .12, .06, paint(ink), s * .7, .87, -2.104);
+    if (racing) {
+      panel(.18, .014, 2.5, .006, paint(0xffda32), s * .2, 2.092, -.29);
+      panel(.18, .018, .89, .008, paint(0xffda32), s * .2, 1.205, 1.48);
+    }
+  }
+  // Chrome grille and sill trim echo the two-tone car in the key visual.
+  const chrome = paint(0xdbdfe9);
+  panel(.96, .38, .082, .04, paint(ink), 0, .83, 2.12);
+  for (const y of [.76, .86, .96]) panel(.87, .026, .028, .01, chrome, 0, y, 2.16);
+  for (const s of [-1, 1]) {
+    panel(1.9, .073, .08, .03, chrome, 0, .46, s * 2.136);
+    panel(.038, .044, 3.68, .015, paint(ink), s * 1.08, 1.037, .01);
+    panel(.042, .04, 1.52, .015, chrome, s * 1.069, .478, 0);
+  }
+  panel(.62, .06, .04, .02, paint(0xfa3743), 0, 1.9, -1.64);
+  panel(.76, .048, .045, .02, paint(ink), -.08, 1.29, -1.63).rotation.z = .1;
+  plate ??= new THREE.MeshBasicMaterial({ map: textTex('FINES', '#fffef2', '#17223e', 256, 96, 72) });
+  for (const side of [-1, 1]) {
+    panel(.73, .31, .095, .04, ink, 0, .625, side * 2.14);
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(.65, .235), plate);
+    label.position.set(0, .625, side * 2.19);
+    if (side < 0) label.rotation.y = Math.PI;
+    g.add(label);
+  }
+  addRunningGear(g, { front: 2.11, back: -2.173, y: .87, round: true });
+  return finish(g);
 }
 
 /** Sedan facing +z */
@@ -151,14 +281,52 @@ export function makeGold() {
   return g;
 }
 
+function makeMikan() {
+  const g = hatchback(0xff8124);
+  // 屋頂的貓耳從前後都看得到，內耳使用較薄的三角形。
+  const earShape = new THREE.Shape();
+  earShape.moveTo(-.32, 0);
+  earShape.quadraticCurveTo(-.08, .61, 0, .59);
+  earShape.quadraticCurveTo(.08, .61, .32, 0);
+  earShape.closePath();
+  const shell = new THREE.ExtrudeGeometry(earShape, { depth: .16, bevelThickness: .04, bevelSize: .04, bevelSegments: 3 });
+  const inner = new THREE.ShapeGeometry(earShape);
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(shell, toon(0xff9933));
+    ear.position.set(side * .55, 2.06, -.32);
+    ear.rotation.z = -side * .3;
+    outline(ear, 1.075);
+    g.add(ear);
+    for (const face of [-1, 1]) {
+      const pink = new THREE.Mesh(inner, toon(0xffaba4));
+      pink.scale.setScalar(.6);
+      pink.rotation.y = face > 0 ? 0 : Math.PI;
+      pink.position.set(0, .08, .08 + face * .125);
+      ear.add(pink);
+    }
+  }
+  const sticker = new THREE.Mesh(new THREE.PlaneGeometry(.86, .86), new THREE.MeshBasicMaterial({
+    transparent: true, map: canvasTex(128, 128, c => {
+      c.fillStyle = '#502213'; star(c, 64, 64, 64);
+      c.fillStyle = '#ffda38'; star(c, 64, 64, 49);
+    }),
+  }));
+  sticker.rotation.x = -Math.PI / 2;
+  sticker.position.set(0, 2.09, -.98);
+  g.add(sticker);
+  return g;
+}
+
 export function makeSkin(id, color) {
   switch (id) {
+    case 'mikan': return makeMikan();
+    case 'sky': return hatchback(0x19aefa, true);
     case 'taxi': return makeTaxi();
     case 'pickup': return makePickup();
     case 'garbage': return makeGarbage();
     case 'itasha': return makeItasha();
     case 'gold': return makeGold();
-    default: return makeCar(color ?? 0xff8fb1, { player: true });
+    default: return hatchback(color ?? 0xff4238);
   }
 }
 

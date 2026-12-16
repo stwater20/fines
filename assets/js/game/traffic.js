@@ -45,7 +45,7 @@ function laneList() {
 }
 
 export class Traffic {
-  constructor(scene, world, events = {}) {
+  constructor(scene, world, events = {}, start = null) {
     this.scene = scene;
     this.world = world;
     this.events = events;
@@ -57,7 +57,15 @@ export class Traffic {
     const add = (lane, kind, opts = {}) => {
       const mesh = kind === 'scooter' ? makeScooter(opts) : kind === 'garbage' ? makeGarbage() : makeCar(NPC_COLORS[n++ % NPC_COLORS.length]);
       scene.add(mesh);
-      const s = this.avoidIx(-lane.range + Math.random() * lane.range * 2);
+      let s = this.avoidIx(-lane.range + Math.random() * lane.range * 2);
+      // Leave room for the player's car and the orbiting camera on both lanes.
+      if (start) {
+        const along = lane.axis === 'v' ? start.z : start.x;
+        const across = lane.axis === 'v' ? start.x : start.z;
+        if (Math.abs(lane.c - across) <= HALF && Math.abs(s - along) < 24) {
+          s += s < 0 ? G : -G;
+        }
+      }
       const car = {
         mesh, lane, kind, s, v: 6, x: 0, z: 0, h: 0, lat: kind === 'scooter' ? lane.curb * 1.7 : 0, baseLat: kind === 'scooter' ? lane.curb * 1.7 : 0,
         vmax: kind === 'scooter' ? 11 + Math.random() * 5 : kind === 'garbage' ? 5 : 9 + Math.random() * 4,

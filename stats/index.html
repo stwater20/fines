@@ -7,7 +7,7 @@
 <meta name="description" content="台灣每天約 7.8 人死於交通事故。用圖表看懂歷年 30 日死亡人數、機車與高齡者占比、行人與酒駕死亡趨勢，以及警察每年 1,600 萬張交通罰單都開給了誰。資料來自交通部與內政部警政署。">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
 <link rel="canonical" href="https://fines.sectools.tw/stats/">
-<meta name="theme-color" content="#F3F7FC">
+<meta name="theme-color" content="#101014">
 <meta name="color-scheme" content="light">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="罰單物語">
@@ -69,16 +69,21 @@
 <a class="skip" href="#main">跳到主要內容</a>
 <header class="topbar">
   <a class="brand" href=".././" aria-label="罰單物語 首頁">
-    <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#seal"/></svg>
-    <span class="brand-zh">罰單物語</span><span class="brand-en">FINES</span>
+    <img src="../assets/img/orange.webp" alt="" width="46" height="46">
+    <span>罰單物語</span><small>FINES</small>
   </a>
-  <nav class="nav" aria-label="主選單">
-    <a href="../violations/"><span class="nl">違規圖鑑</span><span class="ns" aria-hidden="true">圖鑑</span></a>
-    <a href="../learn/"><span class="nl">交通學院</span><span class="ns" aria-hidden="true">學院</span></a>
-    <a href="../stats/" class="on" aria-current="page"><span class="nl">交通數據</span><span class="ns" aria-hidden="true">數據</span></a>
-    <a href="../guides/"><span class="nl">專題</span><span class="ns" aria-hidden="true">專題</span></a>
-    <a href="../play/" class="nav-play"><i class="play-dot" aria-hidden="true"></i><span class="nl">開始遊戲</span><span class="ns" aria-hidden="true">開玩</span></a>
+  <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="主選單" hidden>
+    <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+  </button>
+  <nav id="main-nav" class="nav" aria-label="主選單">
+    <a href=".././">首頁</a>
+    <a href="../violations/">違規圖鑑</a>
+    <a href="../learn/">交通學院</a>
+    <a href="../stats/" aria-current="page">交通數據</a>
+    <a href="../guides/">交通專題</a>
   </nav>
+  <a href="../play/" class="nav-play"><svg viewBox="0 0 28 24" width="25" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.3">
+<path d="M9 5h10c4 0 5 3 6 8l1 5c0 4-4 4-6 1l-2-3h-8l-2 3c-2 3-6 3-6-1l1-5c1-5 2-8 6-8Z"/><path d="M7 11h5m-2.5-2.5v5m8-1.5h.1m3-2.5h.1"/></svg>開始遊戲</a>
 </header>
 <main class="wrap" id="main">
   <nav class="crumbs" aria-label="麵包屑"><a href="../">首頁</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">交通數據</span></nav>
@@ -181,7 +186,7 @@
     <details class="chart-table"><summary>看數據表</summary><div class="table-wrap"><table><thead><tr><th scope="col">年</th><th scope="col">酒駕事故死亡</th></tr></thead><tbody><tr><th scope="row">2014</th><td>534</td></tr><tr><th scope="row">2015</th><td>467</td></tr><tr><th scope="row">2016</th><td>399</td></tr><tr><th scope="row">2017</th><td>332</td></tr><tr><th scope="row">2018</th><td>316</td></tr><tr><th scope="row">2019</th><td>294</td></tr><tr><th scope="row">2020</th><td>289</td></tr><tr><th scope="row">2021</th><td>311</td></tr><tr><th scope="row">2022</th><td>268</td></tr><tr><th scope="row">2023</th><td>253</td></tr><tr><th scope="row">2024</th><td>160</td></tr><tr><th scope="row">2025</th><td>143</td></tr></tbody></table></div></details>
   </div>
 </figure>
-<figure class="chart" id="dui" data-chart="dui">
+<figure class="chart" id="dui-chart" data-chart="dui">
   <figcaption><h3>酒駕：取締<wbr>與移送法辦件數</h3><p>汽機車等（不含慢車），單位：件</p></figcaption>
   <ul class="legend"><li><i style="background:#1B5FD6"></i>取締酒駕</li><li><i style="background:#D98A00"></i>移送法辦（公共危險罪）</li></ul>
   <div class="chart-plot" role="img" tabindex="0" aria-label="酒駕：取締與移送法辦件數：取締酒駕 2014 年 115,253 件，2025 年 44,208 件；移送法辦（公共危險罪） 2014 年 67,772 件，2025 年 31,178 件（可用左右方向鍵逐年查看）"></div>

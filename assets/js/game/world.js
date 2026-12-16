@@ -34,7 +34,7 @@ export const CYCLE = 33;
  */
 export const HOOK0 = HALF + 0.3, HOOK1 = HALF + 2.9, CW0 = HALF + 3.4, CW1 = HALF + 6.4, STOP = CW1 + 2.2, BOX1 = STOP + 4;
 
-const ROAD_C = 0x5f5b66, SIDE_C = 0xeadfc8, GRASS_C = 0x9fd27c;
+const ROAD_C = 0x506080, SIDE_C = 0xf2e5c6, GRASS_C = 0x90d98a;
 
 function rand(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 const R = rand(20261208);
@@ -154,7 +154,7 @@ export function buildWorld(scene) {
   sky.renderOrder = -1;
   scene.add(sky);
   world.sky = sky;
-  scene.fog = new THREE.Fog(0xd8e6f2, 260, 760);
+  scene.fog = new THREE.Fog(0xd8e6f2, 175, 850);
 
   // sun disk (bloom)
   const sun = new THREE.Mesh(new THREE.CircleGeometry(36, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3.4, 2.4), fog: false }));
@@ -808,7 +808,7 @@ export function buildWorld(scene) {
   bindInst(instancedTiles(scene, new THREE.IcosahedronGeometry(0.4, 1), lampHeadMat, lampItems, (l, m) => m.makeTranslation(l.x, 6.1, l.z), { receive: false }));
 
   /* distant mountains (merged) & clouds (instanced puffs) */
-  const MTN = [0x7fb58f, 0x8ec2a0, 0x9cbfd8];
+  const MTN = [0x4aa990, 0x66cbb9, 0x65aedc];
   for (let k = 0; k < 26; k++) {
     const ang = (k / 26) * Math.PI * 2 + R() * 0.2, rad = 520 + R() * 160;
     const h = 70 + R() * 130, r = 80 + R() * 90, mx = Math.cos(ang) * rad, mz = Math.sin(ang) * rad, ry = R() * 3;

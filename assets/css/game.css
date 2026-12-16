@@ -1,64 +1,25 @@
-/* 罰單物語 — in-game HUD｜號誌潮流 Signal Pop × 玻璃 HUD
-   白天：亮白玻璃＋深藍字；夜晚（#ui.night）：深藍玻璃＋白字。號誌潮流 Signal Pop。
-   效能守則：常駐模糊層 ≤ 6（任務、罰鍰、雷達、儀表、警示；觸控時再加兩組動作列），
-   短暫出現的通知、區域卡、提示、廣播用不模糊的實心玻璃；粗指標 blur ≤ 12px；
-   閃爍、跑馬燈只動「子元素」，模糊容器本身不做每幀動畫；
-   駕駛中沒有全螢幕模糊（只有開啟選單／罰單時才模糊背景）。 */
-
-/* ================================================================ tokens */
-:root {
-  /* 號誌潮流 Signal Pop: sky paper, asphalt ink, road-sign blue, signal yellow, ticket red, go green */
-  --paper: #F3F7FC;
-  --paper-2: #E7EFF9;
-  --washi: #DCE7F4;
-  --ink: #14213D;
-  --ink-2: #44526B;
-  --muted: #6B7A93;
-  --link: #1B5FD6;
-  --lantern: #FFC21A;          /* signal yellow (primary accent; ink text on it) */
-  --lantern-hi: #FFD54F;
-  --lantern-deep: #E6A400;
-  --glow: rgba(255, 194, 26, .45);
-  --vermilion: #E8343A;        /* ticket red */
-  --wood: #2E4A73;
-  --wood-lo: #1C2E4D;
-  --indigo: #1B5FD6;           /* road-sign blue */
-  --matcha: #12A150;           /* go green */
-  --sign-green: #0E7A4F;
-  --asphalt: #2B3345;
-  --r3: #3E8ED0; --r4: #9B6BD6; --r5: #F2A900;
-  /* glass material */
-  --glass: linear-gradient(180deg, rgba(255,255,255,.74), rgba(236,243,252,.52));
-  --glass-strong: linear-gradient(180deg, rgba(255,255,255,.92), rgba(241,246,253,.8));
-  --glass-lantern: linear-gradient(180deg, #FFD54F, #FFC21A);
-  --glass-night: linear-gradient(180deg, rgba(30,43,68,.62), rgba(17,24,39,.52));
-  --glass-edge: rgba(255,255,255,.8);
-  --glass-blur: blur(18px) saturate(170%);
-  --glass-hi: inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(27,95,214,.08);
-  --glass-shadow: 0 10px 30px rgba(20,40,80,.12), 0 2px 6px rgba(20,40,80,.08);
-  --head: "Huninn", "Noto Sans TC", "PingFang TC", system-ui, sans-serif;
-  --sans: "Noto Sans TC", "PingFang TC", system-ui, sans-serif;
-  --serif: var(--head); --display: var(--head);
-  --radius: 22px;
-}
-
-/* HUD 專用變數：在設計 token 上再加一層，確保字在最亮／最暗背景上仍有 AA 對比 */
+/* Shared colors and fonts come from site.css. Keep the driving instruments
+   dark in all lighting. Tickets and collection pages use solid paper. */
 body.game {
-  --hud-glass: linear-gradient(rgba(246, 249, 253,.38), rgba(246, 249, 253,.38)), var(--glass);
-  --pill-glass: var(--glass-strong);
-  --hud-fg: var(--ink);
-  --hud-fg2: #313C53;  /* ink-2 再深一階：在最暗的柏油路背景上仍達 AA */
-  --hud-orange: #1449A8;  /* HUD 玻璃上的強調小字（號誌藍） */
-  --hud-red: #B3121A;     /* HUD 玻璃上的小字罰單紅 */
-  --hud-ok: #0E7A4F;
-  --hud-armed: #FFB700;
-  --hud-edge: var(--glass-edge);
-  --hud-hi: var(--glass-hi);
-  --hud-shadow: var(--glass-shadow);
-  --hud-sheen: rgba(255,255,255,.6);
-  --hud-track: rgba(57, 85, 134,.14);
-  --hud-dim: rgba(53, 78, 122,.42);
-  --hud-chip: rgba(255,255,255,.42);
+  --ink: #101014;
+  --head: var(--sans);
+  --lantern: var(--acid);
+  --lantern-hi: #fff797;
+  --glass-lantern: var(--acid);
+  --hud-glass: #0d0e13e8;
+  --pill-glass: #101014f7;
+  --hud-fg: white;
+  --hud-fg2: #d4d4db;
+  --hud-orange: var(--acid);
+  --hud-red: #ff8885;
+  --hud-ok: #5bffbb;
+  --hud-armed: var(--acid);
+  --hud-edge: #ffffff40;
+  --hud-hi: inset 0 0 0 1px #ffffff22;
+  --hud-shadow: 0 3px 0 var(--coal);
+  --hud-track: #ffffff33;
+  --hud-dim: #ffffff96;
+  --hud-chip: #ffffff10;
   --sat: env(safe-area-inset-top, 0px);
   --sar: env(safe-area-inset-right, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
@@ -70,24 +31,6 @@ body.game {
 @media (pointer: coarse) {
   body.game { --glass-blur: blur(12px) saturate(160%); }
 }
-#ui.night {
-  --hud-glass: linear-gradient(rgba(15, 22, 35,.26), rgba(15, 22, 35,.26)), var(--glass-night);
-  --pill-glass: linear-gradient(180deg, rgba(28, 39, 62,.93), rgba(19, 27, 43,.9));
-  --hud-fg: #E6EEF9;
-  --hud-fg2: #CCD8E8;
-  --hud-orange: #FFC533;
-  --hud-red: #FFB3AE;
-  --hud-ok: #8FE3B5;
-  --hud-armed: #FFC533;
-  --hud-edge: rgba(179, 204, 236,.30);
-  --hud-hi: inset 0 1px 0 rgba(195, 214, 240,.34), inset 0 -1px 0 rgba(120, 170, 255,.22);
-  --hud-shadow: 0 10px 30px rgba(3, 5, 9,.42), 0 0 24px rgba(27, 95, 214,.18);
-  --hud-sheen: rgba(187, 209, 238,.16);
-  --hud-track: rgba(179, 204, 236,.18);
-  --hud-dim: rgba(215, 228, 245,.40);
-  --hud-chip: rgba(187, 209, 238,.10);
-}
-
 /* ================================================================ base */
 html, body.game { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #C1D2E9; }
 body.game {
@@ -139,12 +82,6 @@ body.fast #ui::before {
   box-shadow: var(--hud-hi), var(--hud-shadow);
   color: var(--hud-fg);
 }
-/* 左上角的鏡面高光 */
-#ui .gl::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-  background: radial-gradient(120% 90% at 8% -12%, var(--hud-sheen), transparent 50%);
-}
-
 /* ================================================================ buttons：膠囊玻璃 */
 #ui .gbtn {
   --b-bg: var(--glass);
@@ -210,11 +147,6 @@ body.fast #ui::before {
 #ui .q-chip { display: none; }
 #ui .q-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font: 400 16px/1.2 var(--head); font-synthesis: none; letter-spacing: .12em; }
 #ui .q-h small { margin-left: auto; font: 600 11px var(--sans); letter-spacing: .22em; color: var(--hud-fg2); }
-#ui .lamp { /* 小號誌燈 */
-  width: 11px; height: 14px; border-radius: 45% 45% 45% 45% / 50%; flex: none;
-  background: radial-gradient(circle at 40% 35%, #BED3EF, var(--lantern-hi) 40%, var(--lantern) 75%, var(--vermilion));
-  box-shadow: 0 0 10px 2px var(--glow);
-}
 #ui .q-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 2px 0; font: 500 14px/1.6 var(--sans); color: var(--hud-fg2); }
 #ui .q-row b { font: 400 17px/1.3 var(--head); font-synthesis: none; color: var(--hud-fg); font-variant-numeric: tabular-nums; }
 #ui .q-row.sub { font-size: 13px; }
@@ -246,7 +178,7 @@ body.fast #ui::before {
 #ui .keys-hint {
   display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; max-width: 300px;
   padding: 6px 12px; border-radius: 16px; font: 500 13px/1.6 var(--sans); color: var(--hud-fg2);
-  background: rgba(245, 248, 252,.72); box-shadow: 0 2px 10px rgba(35, 61, 116,.10);
+  background: var(--hud-glass);
 }
 #ui.night .keys-hint { color: #CCD8E8; background: rgba(19, 27, 43,.62); }
 #ui .keys-hint span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
@@ -332,7 +264,7 @@ body.fast #ui::before {
 #ui .spd small { margin-top: 3px; font: 600 12px/1 var(--sans); letter-spacing: .14em; color: var(--hud-fg2); }
 #ui .cluster.over .gauge .val { stroke: #D9432B; }
 #ui .cluster.over .gauge .glo { stroke: #FF6A4D; opacity: .6; }
-#ui .cluster.over .spd b { color: #B5361F; }
+#ui .cluster.over .spd b { color: var(--hud-red); }
 #ui.night .cluster.over .spd b { color: #FF9C84; }
 #ui .signs { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 #ui .limit { /* 台灣最高速限標誌：白底紅圈黑字 */
@@ -413,7 +345,7 @@ body.fast #ui::before {
 #ui .n-ico {
   flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
   font: 400 19px/1 var(--head); font-synthesis: none; color: var(--hud-fg);
-  background: rgba(255,255,255,.66); box-shadow: inset 0 1px 0 #fff, 0 2px 6px rgba(35, 61, 116,.14);
+  background: #ffffff24;
 }
 #ui.night .n-ico { background: rgba(215, 228, 245,.14); box-shadow: inset 0 1px 0 rgba(215, 228, 245,.25); }
 #ui .n-ico.emo { font-size: 20px; }
@@ -777,7 +709,7 @@ body.fast #ui::before {
 }
 #ui .seg-thumb {
   position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 0; width: 0; border-radius: 999px;
-  background: linear-gradient(180deg, #FFFFFF, #F0F5FB);
+  background: var(--acid);
   box-shadow: inset 0 1px 0 #fff, 0 0 0 .5px rgba(57, 85, 134,.2), 0 3px 10px rgba(35, 61, 116,.18), 0 1px 2px rgba(35, 61, 116,.12);
 }
 #ui .seg-thumb.anim { transition: transform .36s var(--spring), width .36s var(--spring); }
@@ -788,7 +720,7 @@ body.fast #ui::before {
   transition: color .2s, transform .15s;
 }
 #ui .seg button b { font: 600 12px/1 var(--sans); letter-spacing: 0; padding: 3px 7px; border-radius: 99px; color: var(--ink-2); background: rgba(57, 85, 134,.1); }
-#ui .seg button[aria-selected="true"] { color: var(--ink); }
+#ui .seg button[aria-selected="true"] { color: var(--ink); font-weight: 900; }
 #ui .seg button[aria-selected="true"] b { color: #1A4A9E; background: rgba(255, 190, 27,.18); }
 #ui .seg button:active { transform: scale(.96); }
 #ui .seg button:focus-visible { outline: none; box-shadow: 0 0 0 1px #fff, 0 0 0 4px rgba(255, 190, 27,.6); }
@@ -846,7 +778,7 @@ body.fast #ui::before {
   background: rgba(255,255,255,.52); border: 1px solid rgba(255,255,255,.8);
   box-shadow: inset 0 1px 0 #fff, 0 4px 14px rgba(35, 61, 116,.08);
 }
-#ui .gk.sel { border-color: rgba(255, 190, 27,.7); box-shadow: inset 0 1px 0 #fff, 0 0 0 2px rgba(255, 190, 27,.45), 0 8px 24px rgba(255, 190, 27,.22); background: linear-gradient(160deg, rgba(195, 214, 240,.6), rgba(255,255,255,.55)); }
+#ui .gk.sel { border-color: var(--ink); box-shadow: 0 3px var(--ink); background: #fff; }
 #ui .gk.locked { background: rgba(245, 248, 252,.38); border: 1.5px dashed rgba(57, 85, 134,.28); box-shadow: none; }
 #ui .gk b { font: 400 21px/1.3 var(--head); font-synthesis: none; color: var(--ink); }
 #ui .gk.locked b { color: var(--ink-2); }
@@ -874,81 +806,125 @@ body.fast #ui::before {
 #ui .codex-modal.garage .seg { order: 3; width: 100%; }
 #ui .codex-modal.garage .seg button { flex: 1; justify-content: center; padding: 0 8px; }
 
-/* ================================================================ start screen：晴空市的路口 */
+/* The opening camera frames the car in the space beside this panel. */
 #ui .start {
-  z-index: 9; overflow: hidden auto; padding: 24px 16px;
-  background:
-    radial-gradient(ellipse 52% 44% at 50% 46%, rgba(255, 255, 255, .82), rgba(255, 255, 255, .4) 55%, rgba(255, 255, 255, 0) 100%),
-    linear-gradient(180deg, rgba(169, 208, 255, .78) 0%, rgba(201, 225, 255, .6) 40%, rgba(230, 240, 252, .5) 75%, rgba(243, 247, 252, .7) 100%);
-  -webkit-backdrop-filter: blur(3px) saturate(125%); backdrop-filter: blur(3px) saturate(125%);
+  z-index: 9; isolation: isolate; overflow: auto; padding: max(16px, var(--sat)) max(5vw, var(--sal)) max(16px, var(--sab));
+  background: linear-gradient(102deg, #0b0b10 12%, #0b0b10ed 29%, #0b0b1099 41%, transparent 53%);
 }
-#ui .start.show { transition: opacity .3s ease, visibility 0s; }
-#ui.garage-open .start { opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s .25s; } /* 車庫：讓車子露出來 */
-#ui .st-sky { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-#ui .gantry { position: absolute; top: 0; width: min(44vw, 500px); height: auto; overflow: visible; filter: drop-shadow(0 6px 10px rgba(20, 33, 61, .2)); }
-#ui .gantry.l { left: 0; } #ui .gantry.r { right: 0; }
-#ui .gantry .arm { fill: #8C9AB3; }
-#ui .gantry .hang { stroke: #6B7A93; stroke-width: 3; }
-#ui .gantry .box { fill: #25324A; }
-#ui .gantry .visor { fill: none; stroke: #172033; stroke-width: 3; stroke-linecap: round; }
-#ui .gantry { --lr: #FF4A4A; --ly: #4A3F22; --lg: #173E2E; animation: sigcycle 6s steps(1) infinite; }
-#ui .gantry.r { animation-delay: -3s; }
-#ui .gantry .l-r { fill: var(--lr); } #ui .gantry .l-y { fill: var(--ly); } #ui .gantry .l-g { fill: var(--lg); }
-@keyframes sigcycle {
-  0%   { --lr: #FF4A4A; --ly: #4A3F22; --lg: #173E2E; }
-  45%  { --lr: #4A2224; --ly: #4A3F22; --lg: #22D37F; }
-  85%  { --lr: #4A2224; --ly: #FFC21A; --lg: #173E2E; }
+#ui .start::before {
+  content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+  background: radial-gradient(#cecdff30 1px, transparent 1.4px) 0 0 / 6px 6px;
+  mask-image: linear-gradient(110deg, black, transparent 40%);
 }
-#ui .gantry .sg { fill: #fff; stroke: #E8343A; stroke-width: 7; }
-#ui .gantry .sg-t { font: 700 24px var(--sans); font-synthesis: none; fill: #14213D; text-anchor: middle; }
-#ui .st-road { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, #3A4358, #2B3345); box-shadow: inset 0 3px 0 #8C9AB3; opacity: .92; }
-#ui .st-road::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 8px; margin-top: -4px; border-top: 2px solid #FFC21A; border-bottom: 2px solid #FFC21A; }
-#ui .st-road i { position: absolute; left: 50%; top: 7px; bottom: 7px; width: 280px; margin-left: -140px; background: repeating-linear-gradient(90deg, #F4F6FA 0 20px, #2B3345 20px 40px); }
+#ui.garage-open .start { visibility: hidden; }
+#ui .start-inner { margin: auto 0; width: clamp(330px, 34vw, 490px); }
+#ui .start-logo { display: block; width: 112%; height: auto; margin: 0 -6% 5%; }
+#ui .drive-panel h2, #ui .finish-panel h2 { margin: 0 0 18px; font: 900 clamp(21px, 2vw, 28px)/1.3 var(--sans); transform: skew(-9deg); }
+#ui .drive-panel h2 small { font: 900 13px Arial,sans-serif; color: var(--acid); margin-left: .4em; }
+#ui .mode-choices, #ui .start-btns, #ui .finish-panel form { display: flex; gap: 12px; }
+#ui .mode-choices { gap: 8px; }
+#ui .mode-choices button {
+  white-space: nowrap;
+  cursor: pointer; flex: 1; font-weight: 900; padding: 11px 4px; border: 2px solid #ffffff5c;
+  border-radius: 6px; background: #27272df2; transition: background .18s, border-color .18s;
+  transform: skew(-8deg); font-size: clamp(15px,1.35vw,20px); letter-spacing: .025em;
+}
+#ui .mode-choices button[aria-pressed=true] { background: white; color: var(--ink); border-color: white; }
+#ui .mode-choices button[aria-pressed=true]::before { content: ""; display: inline-block; margin-right: .5em; width: .49em; height: .72em; background: currentColor; clip-path: polygon(0 0,100% 50%,0 100%); }
+#ui .mode-choices button:hover, #ui .mode-choices button:focus-visible { border-color: var(--acid); }
+#ui .copilot { display: flex; margin: 20px 0 26px; gap: 16px; align-items: center; }
+#ui .copilot img { width: clamp(58px, 6vw, 86px); height: auto; transform: rotate(-6deg); }
+#ui .mode-info {
+  flex: 1; position: relative; margin: 0; color: #3c211b; background: #fff8e7;
+  border-radius: 16px 16px 16px 4px; padding: 10px 14px;
+  font: 700 clamp(14px, 1.15vw, 17px)/1.5 var(--sans); text-wrap: pretty;
+}
+#ui .mode-info::before { content: ""; position: absolute; top: 46%; left: -9px; border: solid transparent; border-width: 8px 10px 8px 0; border-right-color: #fff8e7; }
+#ui .start-btns .gbtn { padding: 0 8px; min-height: 54px; font-size: clamp(16px, 1.4vw, 20px); flex: 1; }
+#ui .start-btns .btn-start { flex: 1.2; }
+#ui .start-btns .btn-garage { --b-bg: #121217cc; color: white; border-color: #fff; --b-sh: none; }
+#ui .start-btns .btn-garage:hover { border-color: var(--acid); color: var(--acid); }
+#ui .drive-tips { margin-top: 24px; font-weight: 600; font-size: clamp(12px, 1.03vw, 15px); letter-spacing: 0; }
+#ui .drive-tips kbd { background: #33343a; padding: 2px 4px; border: 1px solid #666; color: white; }
+#ui .start-nav { display: flex; margin: 24px 0 0; padding-block: 8px; font-size: 14px; }
+#ui .start-nav a { color: #dddde8; font-weight: 700; line-height: 1.1; padding: 0 14px; }
+#ui .start-nav a:first-child { padding-left: 0; }
+#ui .start-nav a + a { border-left: 1px solid #a1a1ac; }
+#ui .start-nav a:hover { color: var(--acid); }
+#ui .finish-panel {
+  width: min(440px, 93vw); text-align: center; padding: 24px; background: #f6f6ef; color: var(--ink);
+  pointer-events: auto; font-family: var(--sans); border-radius: 16px; border: 3px solid; box-shadow: 0 5px;
+}
+#ui .finish-panel::backdrop { background: #101014b5; }
+#ui .finish-panel form { justify-content: center; margin-top: 22px; }
+#ui .finish-panel .gbtn { padding: 0 12px; }
+#ui .finish-panel img { width: 95px; height: auto; margin-bottom: 8px; }
+@media (max-aspect-ratio: 1/1) {
+  #ui .start {
+    padding: 25vh 6vw max(22px, var(--sab)); padding-top: 25dvh;
+    background: linear-gradient(transparent 29%, #101014e8 48%, var(--coal) 68%);
+  }
+  #ui .start::before { mask-image: linear-gradient(transparent 42%, black); }
+  #ui .start-inner { width: min(440px, 100%); margin: auto auto 0; }
+  #ui .start-logo { width: 96%; margin: 0 auto 4%; }
+  #ui .drive-panel h2 { display: none; }
+  #ui .copilot { margin: 12px 0 18px; }
+  #ui .start-btns .gbtn { min-height: 48px; }
+  #ui .drive-tips, #ui .start-nav { margin-top: 18px; justify-content: center; text-align: center; }
+  #ui .start-nav a:last-child { padding-right: 0; }
+}
+@media (max-height: 620px), (max-width: 360px) {
+  #ui .start-inner { width: min(335px, 100%); }
+  #ui .start-logo { width: 75%; margin: 0 auto 10px; }
+  #ui .drive-panel h2 { display: none; }
+  #ui .mode-choices button { padding: 8px 0; font-size: 14px; }
+  #ui .copilot { margin: 10px 0 14px; gap: 12px; }
+  #ui .copilot img { width: 50px; }
+  #ui .mode-info { font-size: 13px; padding: 6px 10px; }
+  #ui .mode-choices button[aria-pressed=true]::before { display: none; }
+  #ui .start-btns .gbtn { min-height: 42px; font-size: 14px; }
+  #ui .drive-tips { margin-top: 14px; }
+  #ui .start-nav { margin-top: 12px; font-size: 13px; }
+}
+@media (max-height: 360px) and (orientation: landscape) {
+  #ui .drive-tips { display: none; }
+  #ui .start { padding-block: 6px; }
+}
 
-#ui .start-inner { position: relative; margin: auto; max-width: 720px; text-align: center; padding: 8px; }
-#ui .start .eyebrow {
-  text-shadow: none;
-  display: inline-flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 6px 16px; border-radius: 999px;
-  font: 600 13px/1.4 var(--sans); letter-spacing: .2em; color: var(--ink-2);
-  background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-hi), 0 4px 14px rgba(35, 61, 116,.1);
+/* High-contrast instruments and printed tickets. */
+#ui .plate, #ui .sheet, #ui .tcard, #ui .zone-card, #ui .gl.note {
+  border: 2px solid var(--ink); box-shadow: 0 3px var(--ink);
 }
-#ui .start .eyebrow i { width: 6px; height: 6px; border-radius: 50%; background: var(--lantern); box-shadow: 0 0 8px var(--glow); }
-#ui .st-title { margin: 0; display: flex; flex-direction: column; align-items: center; line-height: 1; }
-#ui .st-title .t { position: relative; display: inline-block; padding: 0 .1em; font: 400 clamp(64px, 12vw, 124px)/1.12 var(--head); font-synthesis: none; letter-spacing: .08em; }
-#ui .st-title .tt {
-  color: transparent; background: linear-gradient(180deg, #14213D 30%, #1B5FD6 100%);
-  -webkit-background-clip: text; background-clip: text;
-  filter: drop-shadow(0 3px 0 #fff) drop-shadow(0 10px 22px rgba(20, 40, 80, .18));
+#ui .plate { border-radius: 10px 22px; box-shadow: var(--hud-hi), var(--hud-shadow); }
+#ui .q-h strong, #ui .q-h small, #ui .sn b, #ui .spd b, #ui .m-total b, #ui .sh-title h2 { transform: skew(-8deg); }
+#ui .q-h, #ui .spd b { color: var(--acid); }
+#ui .q-h small { letter-spacing: .06em; font-weight: 900; }
+#ui .gauge .val { stroke: var(--acid); }
+#ui .gauge .glo { display: none; }
+#ui .gl.note { border-radius: 10px; }
+#ui .n-medal { background: var(--acid); box-shadow: none; }
+#ui .sheet { border-radius: 20px; background: #f3f3f0; }
+#ui .sheet::before { display: none; }
+#ui .sh-head { background: var(--coal); }
+#ui .sh-title h2, #ui .sh-title small { color: white; font-weight: 900; }
+#ui .seg { background: #f0f0eb; }
+#ui .gk b, #ui .seg button, #ui .n-txt b { font-weight: 900; }
+#ui .tcard { background: #fffdf2; border-radius: 12px; }
+#ui .tc-band { background: repeating-linear-gradient(-55deg, var(--ink) 0 12px, var(--acid) 12px 24px); height: 9px; }
+#ui .tc-fine { background: #fff0b3; border: 2px solid var(--ink); }
+#ui .q-h, #ui .q-row b, #ui .q-chip b, #ui .m-total b, #ui .spd b, #ui .sn b,
+#ui .tc-head h2, #ui .tc-amt { font-family: var(--sans); font-weight: 900; }
+#ui .quest.challenge .q-bar i { background: var(--acid); transition-duration: .15s; }
+#ui .q-h img { margin-block: -6px; }
+#ui .gbtn {
+  border-radius: 32px; font-family: var(--sans); font-weight: 900; border: 2px solid var(--ink);
+  --b-bg: #fff; --b-sh: 0 2px var(--ink); --b-sh-hover: 0 3px var(--ink); --b-sh-active: 0 1px var(--ink);
 }
-#ui .st-title .seal { /* 朱紅落款印章（尺寸以自身字級計算） */
-  position: absolute; top: .3em; right: -1.05em; width: 1.4em; height: 1.4em; border-radius: .24em;
-  display: grid; place-items: center; font-size: .32em; line-height: 1; letter-spacing: 0;
-  color: #F0F5FB; background: #C2402A;
-  box-shadow: inset 0 0 0 .07em rgba(240, 245, 251,.85), inset 0 0 0 .12em #C2402A, 0 4px 14px rgba(181,54,31,.35);
-  transform: rotate(9deg);
+#ui .gbtn::before { display: none; }
+#ui .gbtn.primary {
+  --b-bg: var(--acid); --b-sh: 0 0 0 2px var(--acid);
+  --b-sh-hover: 0 0 0 3px white; --b-sh-active: none;
 }
-#ui .st-title small { margin-top: 6px; padding-left: .8em; font: 400 18px/1 var(--head); font-synthesis: none; letter-spacing: .8em; color: var(--ink-2); }
-#ui .start .tag { margin: 18px 0 26px; font: 500 18px/1.7 var(--sans); color: var(--ink); text-shadow: 0 1px 0 rgba(255,255,255,.7), 0 0 16px rgba(240, 245, 251,.9); }
-#ui .start-btns { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; }
-#ui .btn-start { min-width: 200px; }
-#ui .btn-start::after { /* 呼吸光 */
-  content: ""; position: absolute; z-index: -2; inset: -4px; border-radius: inherit; pointer-events: none;
-  box-shadow: 0 0 30px 8px rgba(255, 197, 51,.6); opacity: .35; animation: breathe 2.4s ease-in-out infinite alternate;
-}
-@keyframes breathe { to { opacity: 1; } }
-#ui .start-keys {
-  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; max-width: 640px; margin: 26px auto 16px; padding: 14px 20px;
-  border-radius: 24px; font: 500 14px/1.6 var(--sans); color: var(--ink-2);
-  background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-hi), var(--glass-shadow);
-}
-#ui .start-keys span { display: inline-flex; align-items: center; gap: 4px; }
-#ui .start-keys em { font-style: normal; margin-left: 3px; color: var(--ink); }
-#ui .start-touch { max-width: 30em; margin: 22px auto 14px; padding: 12px 18px; border-radius: 20px; font: 500 15px/1.75 var(--sans); color: var(--ink); background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-hi), var(--glass-shadow); }
-#ui .start-nav { display: flex; justify-content: center; gap: 10px; margin-top: 6px; }
-#ui .start-nav { flex-wrap: wrap; }
-#ui .start-nav .gh svg { width: 14px; height: 14px; margin-right: 6px; color: #215FCA; flex: none; }
-#ui .start-credit { margin: 10px 0 0; font-size: 12px; letter-spacing: .06em; color: rgba(36, 48, 72, .72); }
-#ui .start-credit a { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(36, 48, 72, .35); }
 
 /* ================================================================ touch controls：控制中心風格的圓形玻璃按鈕 */
 #ui .touch {
@@ -1165,9 +1141,6 @@ body.fast #ui::before {
   #ui .codex-modal.garage .gk .sw button { width: 32px; height: 32px; }
   #ui .codex-modal.garage .gk .use, #ui .codex-modal.garage .gk .using { grid-row: 1; grid-column: 2; align-self: center; }
 
-  /* 開始畫面 */
-  #ui .gantry { width: min(52vw, 360px); }
-  #ui .start .tag { font-size: 16px; margin: 12px 0 20px; }
   #ui .gbtn.lg { min-height: 52px; padding: 0 28px; font-size: 18px; }
 }
 
@@ -1181,9 +1154,6 @@ body.is-touch #ui .phone-overlay.on { transform: translateY(-60%); }
   #ui .quest { max-width: calc(100vw - 2 * var(--m) - 140px); }
   #ui .m-count { display: none; }
   #ui .m-total b { font-size: 21px; }
-  #ui .start-keys { display: none; }
-  #ui .st-title small { font-size: 15px; }
-  #ui .gantry { width: 50vw; }
   #ui .radar-map { width: 92px; height: 92px; border-radius: 16px; }
   #ui .radar { border-radius: 22px; }
   #ui .st { width: 17px; height: 17px; }
@@ -1250,14 +1220,6 @@ body.is-touch #ui .phone-overlay.on { transform: translateY(-60%); }
   #ui .limit span { font-size: 14px; }
   #ui .minsp { width: 30px; height: 30px; }
   #ui .minsp span { font-size: 12px; }
-  #ui .start-inner { padding: 0; }
-  #ui .start .eyebrow { display: none; }
-  #ui .gantry { width: min(27vw, 230px); }
-  #ui .st-title .t { font-size: 58px; }
-  #ui .st-title small { font-size: 14px; }
-  #ui .start .tag { margin: 8px 0 14px; font-size: 15px; }
-  #ui .start-touch, #ui .start-keys { margin: 14px auto 10px; padding: 8px 14px; font-size: 14px; }
-  #ui .start-keys { display: none; }
   /* 罰單（橫向）：卡片在左、內容分兩欄；計數膠囊與按鈕在右側垂直置中 */
   #ui .tk-stage { padding: max(8px, var(--sat)) max(10px, var(--sar)) max(8px, var(--sab)) max(10px, var(--sal)); }
   #ui .tk { display: grid; width: auto; grid-template-columns: auto auto; grid-template-rows: 1fr auto auto 1fr; grid-template-areas: "card ." "card count" "card act" "card ."; align-items: center; justify-items: center; gap: 10px 16px; }
@@ -1306,16 +1268,14 @@ body.is-touch #ui .phone-overlay.on { transform: translateY(-60%); }
 
 /* ================================================================ fallbacks & accessibility */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  body.game { --hud-glass: var(--glass-strong); --pill-glass: var(--glass-strong); }
+  #ui .ticket-modal, #ui .codex-modal { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgba(37, 55, 91,.6); }
   #ui.night { --hud-glass: linear-gradient(180deg, rgba(28, 39, 62,.93), rgba(19, 27, 43,.9)); }
   #ui .ticket-modal, #ui .codex-modal { background-color: rgba(37, 55, 91,.55); }
-  #ui .start { background-color: rgba(203, 220, 242,.35); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  body.game { --hud-glass: var(--glass-strong); --pill-glass: var(--glass-strong); --glass: var(--glass-strong); --glass-blur: none; }
+  #ui .ticket-modal, #ui .codex-modal { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgba(37, 55, 91,.6); }
+  body.game { --hud-glass: var(--coal); --pill-glass: var(--coal); --glass: var(--glass-strong); --glass-blur: none; }
   #ui.night { --hud-glass: linear-gradient(180deg, rgba(28, 39, 62,.95), rgba(19, 27, 43,.93)); --pill-glass: var(--hud-glass); }
-  #ui .ticket-modal, #ui .codex-modal, #ui .start { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgba(37, 55, 91,.6); }
-  #ui .start { background-color: rgba(219, 231, 246,.7); }
 }
 @media (prefers-reduced-motion: reduce) {
   #ui *, #ui *::before, #ui *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .001ms !important; }
@@ -1359,11 +1319,6 @@ body.is-touch #ui .phone-overlay.on { transform: translateY(-60%); }
 #ui .st-m em { margin-top: 3px; font: 500 13.5px/1.6 var(--sans); font-style: normal; color: var(--ink-2); }
 #ui .st-all { margin: 18px 0 2px; text-align: center; }
 #ui .st-all .gbtn { pointer-events: auto; text-decoration: none; }
-/* 開始畫面：「也玩玩」SecTools 的其他遊戲 */
-#ui .start-more { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 12px; margin: 6px 0 0; font-size: 12.5px; letter-spacing: .04em; color: rgba(36, 48, 72, .72); }
-#ui .start-more span { font-weight: 700; }
-#ui .start-more a { color: #1A4A9E; font-weight: 600; text-decoration: none; border-bottom: 1px dashed rgba(255, 183, 0, .4); pointer-events: auto; }
-#ui .start-more a:hover { border-bottom-style: solid; }
 /* 四個分頁在窄螢幕直式：數量徽章收起，四顆按鈕平分一列 */
 @media (max-width: 520px) {
   #ui .seg button { padding: 0 4px; font-size: 14.5px; letter-spacing: .02em; }
@@ -1384,40 +1339,7 @@ body.is-touch #ui .phone-overlay.on { transform: translateY(-60%); }
 #ui .drive-ind.rev { color: #151C29; background: #fff; box-shadow: 0 0 0 2px rgba(21, 28, 41,.18), 0 0 14px rgba(255,255,255,.8); }
 #ui .cluster:has(.drive-ind.brake) .gauge .val { stroke: #E0533A; }
 
-/* ---------------------------------------------------------------- 觸控按鈕：液態玻璃（透明、強模糊、亮邊與高光） */
-#ui .touch {
-  --tb-bg: linear-gradient(160deg, rgba(255,255,255,.46), rgba(255,255,255,.14) 52%, rgba(255,255,255,.26));
-  --tb-edge: rgba(255,255,255,.66);
-  --tb-fg: #151C29;
-  --tb-sh: inset 0 1.5px 0 rgba(255,255,255,.95), inset 0 -1.5px 0 rgba(255,255,255,.32), inset 0 -14px 22px rgba(255,255,255,.14), 0 10px 26px rgba(12, 20, 38,.24), 0 2px 6px rgba(12, 20, 38,.14);
-}
-#ui.night .touch {
-  --tb-bg: linear-gradient(160deg, rgba(255,255,255,.24), rgba(255,255,255,.06) 52%, rgba(255,255,255,.12));
-  --tb-edge: rgba(255,255,255,.34);
-  --tb-fg: #F1F6FC;
-  --tb-sh: inset 0 1.5px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(255,255,255,.14), 0 10px 26px rgba(0,0,0,.4);
-}
-#ui .tb:not(.act) {
-  -webkit-backdrop-filter: blur(14px) saturate(190%) brightness(1.06); backdrop-filter: blur(14px) saturate(190%) brightness(1.06);
-}
-#ui .tb:not(.act)::before { left: 12%; right: 12%; top: 3px; height: 46%; background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,0)); opacity: .5; }
-#ui .tb:not(.act)::after {   /* 底部的折射亮光 */
-  content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none;
-  background: radial-gradient(80% 45% at 50% 104%, rgba(255,255,255,.42), transparent 70%), radial-gradient(60% 40% at 22% 8%, rgba(255,255,255,.3), transparent 70%);
-}
-#ui.night .tb:not(.act)::after { opacity: .35; }
-#ui .tb:not(.act) .ico { filter: drop-shadow(0 1px 0 rgba(255,255,255,.55)); }
-#ui.night .tb:not(.act) .ico { filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
-#ui .tb:not(.act) span { text-shadow: 0 1px 0 rgba(255,255,255,.55); }
-#ui.night .tb:not(.act) span { text-shadow: 0 1px 2px rgba(0,0,0,.5); }
-#ui .tb:not(.act).on {
-  transform: scale(.93); color: #151C29;
-  background: linear-gradient(160deg, rgba(187, 209, 238,.86), rgba(255, 190, 27,.62));
-  border-color: rgba(222, 233, 247,.95);
-  box-shadow: inset 0 1.5px 0 rgba(255,255,255,.9), inset 0 -8px 16px rgba(255, 183, 0,.25), 0 0 0 3px rgba(255, 197, 51,.32), 0 0 26px rgba(255, 197, 51,.55);
-}
-#ui .tb.brake.on, #ui .tb.hb.on { color: #fff; background: linear-gradient(160deg, rgba(255,160,140,.9), rgba(217,67,43,.75)); border-color: rgba(219, 231, 246,.95); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.7), 0 0 0 3px rgba(217,67,43,.3), 0 0 26px rgba(217,67,43,.55); }
-#ui .tb.brake.on span, #ui .tb.hb.on span { text-shadow: none; }
+/* 觸控按鈕尺寸 */
 #ui .tb.big { width: 80px; height: 80px; }
 #ui .tb.big .ico { width: 34px; height: 34px; }
 #ui .tb.hb { width: 58px; height: 58px; }
@@ -1453,4 +1375,55 @@ body.is-touch #ui .hud-br { bottom: calc(12px + var(--sab) + 116px + 10px + 54px
 @media (prefers-reduced-transparency: reduce) {
   #ui .tb:not(.act) { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(245, 248, 252,.94); }
   #ui.night .tb:not(.act) { background: rgba(23, 32, 50,.94); }
+}
+
+#loading {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; padding: 20px; text-align: center; font-weight: 700;
+  color: white; background: radial-gradient(#ffffff18 1px, transparent 1.4px) 0 0 / 7px 7px var(--coal);
+}
+#loading img { width: min(420px, 85vw); height: auto; }
+#loading a { color: var(--ink); background: var(--acid); border-radius: 12px; margin: 4px; padding: 10px 20px; }
+
+#ui .run-signal { color: var(--hud-fg); font-weight: 700; }
+#ui .run-signal[data-color=r] { color: var(--hud-red); }
+#ui .run-signal[data-color=g] { color: var(--hud-ok); }
+#ui .qc-a small, #ui .qc-b small { white-space: nowrap; }
+#ui .quest.challenge .qc-b b { font: 700 13px/1.3 var(--sans); }
+#ui .challenge .q-row.sub, #ui .tour .mileage, #ui .quest:not(.tour) .tour-route { display: none; }
+#ui .tour .q-row b, #ui .tour .qc-b small { color: var(--acid); }
+#ui .tour .tour-route b { font-size: 14px; color: var(--hud-fg); }
+#ui .tour .q-chip { gap: 6px; padding-inline: 8px; }
+#ui .sh-foot .run-change { flex: none; color: var(--ink); font-weight: 700; }
+#ui .tour-change[hidden], #ui .run-change[hidden] { display: none; }
+#ui .sh-foot { flex-wrap: wrap; }
+#ui .start :focus-visible { outline: 3px solid white; outline-offset: 4px; }
+#ui .touch .tb:not(.act), #ui .touch .t-acts {
+  border: 2px solid var(--coal); background: var(--hud-glass); color: white; box-shadow: var(--hud-hi), var(--hud-shadow);
+}
+#ui .touch .tb::before { display: none; }
+#ui .touch .tb.gas { background: var(--acid); color: var(--coal); }
+#ui .touch .tb.act.ok { color: var(--hud-ok); }
+#ui .touch .tb.act.armed { background: var(--acid); color: var(--coal); }
+#ui .touch .tb:not(.act).on { transform: translateY(3px); box-shadow: none; background: white; color: var(--coal); }
+@media (max-width: 440px) {
+  #ui .sh-foot { gap: 10px; justify-content: center; }
+  #ui .sh-foot .gbtn.sm { padding: 0 10px; font-size: 14px; }
+  #ui .challenge .q-chip { padding-inline: 9px; gap: 7px; }
+}
+@media (max-width: 440px) {
+  #ui .quest.open { max-width: calc(100vw - 2 * var(--m) - 124px); }
+  #ui .tour.open .q-full { padding: 0 8px 8px; }
+  #ui .tour.open .q-full .q-row { gap: 2px; font-size: 12px; }
+  #ui .tour.open .q-full .q-row b { font-size: 12px; white-space: nowrap; }
+}
+@media (max-width: 379px) and (orientation: portrait) {
+  body.is-touch #ui .touch { padding-inline: 6px; gap: 4px; }
+  body.is-touch #ui .tb.act { width: min(44px, 12.5vw); }
+  body.is-touch #ui .t-steer { gap: 6px; }
+  body.is-touch #ui .tb.big { width: 19vw; height: 19vw; }
+  body.is-touch #ui .t-pedals { grid-template-columns: 19vw 20vw; gap: 6px; }
+  body.is-touch #ui .tb.gas { width: 20vw; }
+  body.is-touch #ui .hud-bl { bottom: calc(78px + 19vw + var(--sab)); }
+  body.is-touch #ui .hud-br { bottom: calc(134px + 19vw + var(--sab)); }
 }

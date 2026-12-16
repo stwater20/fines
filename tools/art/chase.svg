@@ -1,0 +1,30 @@
+<svg class="chase" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1860 846" aria-hidden="true">
+  <!-- The light positions match the native coordinates of qingkong.webp. -->
+  <defs>
+    <radialGradient id="patrol-blue"><stop stop-color="#fff"/><stop offset=".3" stop-color="#23beff"/><stop offset="1" stop-color="#0065ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="patrol-red"><stop stop-color="#fff"/><stop offset=".3" stop-color="#ff8779"/><stop offset="1" stop-color="#ff1616" stop-opacity="0"/></radialGradient>
+    <g id="notice" stroke="#101018" stroke-width="3.5" stroke-linejoin="round">
+      <path fill="#fff8e9" d="M-52-52L-43-47L-35-54L-26-49L-18-55L-10-51L-2-57L6-53L14-59L23-55L30-61L38-57L48-64Q24-7 58 50L49 45L40 51L31 47L22 54L12 50L4 56L-5 52L-13 58L-22 54L-32 61L-41 57L-48 62Q-65 21-52-52Z"/>
+      <path fill="#c9c6cf" stroke="none" d="M-47 59L-35 50Q-55 17-42-44L-50-48Q-62 14-47 59Z"/>
+      <path stroke="#e12c2d" stroke-width="9" d="M-42-34L28-41"/>
+      <path stroke-width="4" d="M-45-20L26-26M-45-10L6-14M-44 0L-13-2M-41 18L-18 16M-37 28L-17 26M-36 38L-12 35"/>
+      <use href="#seal" x="-9" y="-5" width="47" height="47" transform="rotate(-14 15 19)"/>
+    </g>
+  </defs>
+  <g transform="translate(1380 225)">
+    <path class="glint" d="M0-24Q3-3 20 0Q3 3 0 24Q-3 3-20 0Q-3-3 0-24" fill="#fff" stroke="#ffdf37" stroke-width="2"/>
+  </g>
+  <g class="flash">
+    <circle cx="1706" cy="315" r="82" fill="url(#patrol-blue)"/>
+    <path fill="#bcf6ff" d="M1590 343L1704 312L1841 287L1707 319Z"/>
+  </g>
+  <g class="flash warm">
+    <circle cx="1788" cy="297" r="78" fill="url(#patrol-red)"/>
+    <path fill="#ffe0d7" d="M1640 329L1788 291L1860 282L1788 302Z"/>
+  </g>
+  <g class="far" transform="translate(755 140) rotate(18) scale(.72)"><use class="airborne" href="#notice"/></g>
+  <g transform="translate(1750 598) rotate(-24) scale(1.18)"><use class="airborne near" href="#notice"/></g>
+  <g class="streaks" fill="#fff">
+    <path d="M0 552L520 487L0 560ZM0 585L343 530L0 590ZM0 758L457 612L0 767ZM1860 703L1482 777L1860 694ZM1860 722L1658 748L1860 716Z"/>
+  </g>
+</svg>

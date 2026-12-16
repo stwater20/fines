@@ -178,7 +178,7 @@ export class Rules {
 
     this.prev = info;
     this.prevH = p.h;
-    return { info, zone };
+    return { info, zone, wrongWay, redEntry: !!this.entry?.red };
   }
 
   collision(x, z) {

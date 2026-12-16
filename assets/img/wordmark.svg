@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 144">
+  <title>罰單物語</title>
+  <defs>
+    <g id="fines" fill-rule="evenodd">
+      <!-- 罰 -->
+      <path d="M4 2H96V31H4ZM19 12V21H31V12ZM44 12V21H56V12ZM69 12V21H81V12ZM16 34H40L43 41H18ZM1 44H54V53H1ZM8 56H48V63H8ZM8 66H48V73H8ZM6 76H50V100H36V97H20V101H6ZM20 84V89H36V84ZM59 40H72V82H59ZM80 35H95V90Q95 100 85 100H67L64 86H80Z"/>
+      <!-- 單 -->
+      <path transform="translate(108)" d="M4 2H47V27H4ZM18 12V18H33V12ZM53 2H96V27H53ZM67 12V18H82V12ZM8 31H92V73H58V78H99V90H58V102H42V90H1V78H42V73H8ZM23 41V47H42V41ZM58 41V47H77V41ZM23 57V63H42V57ZM58 57V63H77V57Z"/>
+    </g>
+    <g id="story" fill-rule="evenodd" transform="translate(217)">
+      <!-- 物 -->
+      <path d="M6 8L17 9L16 22H20V1H34V22H42V30Q49 18 52 0L66 3L63 16H100L97 85Q96 100 82 100H70L67 86H78Q83 86 83 80L86 31H84Q79 77 51 101L40 91Q67 71 73 31H69Q62 60 47 75L38 66L34 68V101H20V73L4 78L1 63L20 58V37H14L10 53L0 46Q5 30 6 8ZM34 37V54L42 51L43 59Q53 47 58 31H57L46 49L36 40L39 37Z"/>
+      <!-- 語 -->
+      <path transform="translate(107)" d="M9 1H28L33 12H14ZM0 16H40V28H0ZM5 32H36V42H5ZM5 46H36V56H5ZM4 60H37V99H25V95H16V101H4ZM16 72V83H25V72ZM42 3H98V16H71L69 24H92V42H100V55H39V42H48L51 36H43V24H54L56 16H42ZM66 36L64 42H78V36ZM43 60H96V101H81V96H57V101H43ZM57 73V83H81V73Z"/>
+    </g>
+    <g id="type"><use href="#fines"/><use href="#story"/></g>
+  </defs>
+  <g transform="translate(46 19) skewX(-13) rotate(-3 210 50)">
+    <g fill="#09090e" stroke="#09090e" stroke-width="13">
+      <use href="#type" stroke="#09090e" stroke-width="17" transform="translate(-4 8)"/>
+      <use href="#type"/>
+    </g>
+    <use href="#fines" fill="white" stroke="#fff" stroke-width=".9"/>
+    <use href="#story" fill="#ffec17" stroke="#ffec17" stroke-width=".9"/>
+    <path d="M-9 91H55L-9 94ZM159 3L242 3L242 6ZM300 66L431 62L430 66Z" fill="#09090e"/>
+  </g>
+</svg>

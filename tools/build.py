@@ -5,14 +5,13 @@
 產生：index.html、play/、violations/、各違規獨立頁、sitemap.xml、robots.txt、404.html、
       assets/js/violations-data.js、assets/js/sectools-data.js、assets/img/og.png、assets/img/favicon.svg
 
-視覺：「號誌潮流 Signal Pop」：晴空藍、號誌黃、罰單紅與玻璃 UI。樣式在 assets/css/site.css；
-本檔負責結構、內嵌 SVG（紅綠燈、圓形標誌、印章、首頁城市天際線）與 OG 圖。
+網站配色與排版見 assets/css/site.css、home.css。
+本檔負責結構、內嵌 SVG（號誌、印章與追車動畫）與 OG 圖。
 """
 import datetime
 import html
 import json
 import os
-import random
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -27,7 +26,7 @@ SITE_NAME = "罰單物語"
 SITE_EN = "FINES"
 TODAY = datetime.date.today().isoformat()
 YEAR = datetime.date.today().year
-THEME_COLOR = "#F3F7FC"
+THEME_COLOR = "#101014"
 PUBLISHED = "2026-12-08"                     # 網站首次上線日（JSON-LD datePublished）
 GITHUB_REPO = "stwater20/fines"
 GITHUB_URL = f"https://github.com/{GITHUB_REPO}"
@@ -191,27 +190,32 @@ def head(*, title, desc, path, prefix, jsonld=None, extra_head="", robots="index
 """
 
 
+GAMEPAD = """<svg viewBox="0 0 28 24" width="25" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.3">
+<path d="M9 5h10c4 0 5 3 6 8l1 5c0 4-4 4-6 1l-2-3h-8l-2 3c-2 3-6 3-6-1l1-5c1-5 2-8 6-8Z"/><path d="M7 11h5m-2.5-2.5v5m8-1.5h.1m3-2.5h.1"/></svg>"""
+
+
 def nav(prefix, active=""):
-    def a(href, label, key, short, cls=""):
-        on = key == active
-        c = " ".join(x for x in (cls, "on" if on else "") if x)
-        attrs = (f' class="{c}"' if c else "") + (' aria-current="page"' if on else "")
-        dot = '<i class="play-dot" aria-hidden="true"></i>' if key == "play" else ""
-        return f'<a href="{prefix}{href}"{attrs}>{dot}<span class="nl">{label}</span><span class="ns" aria-hidden="true">{short}</span></a>'
+    def a(href, label, key):
+        attrs = ' aria-current="page"' if key == active else ""
+        return f'<a href="{prefix}{href}"{attrs}>{label}</a>'
     return f"""{SPRITE}
 <a class="skip" href="#main">跳到主要內容</a>
 <header class="topbar">
   <a class="brand" href="{prefix}./" aria-label="{SITE_NAME} 首頁">
-    <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#seal"/></svg>
-    <span class="brand-zh">{SITE_NAME}</span><span class="brand-en">{SITE_EN}</span>
+    <img src="{prefix}assets/img/orange.webp" alt="" width="46" height="46">
+    <span>{SITE_NAME}</span><small>{SITE_EN}</small>
   </a>
-  <nav class="nav" aria-label="主選單">
-    {a('violations/', '違規圖鑑', 'violations', '圖鑑')}
-    {a('learn/', '交通學院', 'learn', '學院')}
-    {a('stats/', '交通數據', 'stats', '數據')}
-    {a('guides/', '專題', 'guides', '專題')}
-    {a('play/', '開始遊戲', 'play', '開玩', 'nav-play')}
+  <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="主選單" hidden>
+    <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+  </button>
+  <nav id="main-nav" class="nav" aria-label="主選單">
+    {a('./', '首頁', 'home')}
+    {a('violations/', '違規圖鑑', 'violations')}
+    {a('learn/', '交通學院', 'learn')}
+    {a('stats/', '交通數據', 'stats')}
+    {a('guides/', '交通專題', 'guides')}
   </nav>
+  <a href="{prefix}play/" class="nav-play">{GAMEPAD}開始遊戲</a>
 </header>"""
 
 
@@ -260,9 +264,13 @@ def crumbs(items):
     return f'<nav class="crumbs" aria-label="麵包屑">{"".join(out)}</nav>'
 
 
-def card(v, prefix):
+def card(v, prefix, *, searchable=False):
     r = rarity(v)
-    return f"""<a class="vcard r{r}" href="{prefix}violations/{v['slug']}/">
+    search = ""
+    if searchable:
+        aliases = e(" ".join(SEARCH_ALIASES.get(v["slug"], [])))
+        search = f' data-slug="{v["slug"]}" data-aliases="{aliases}"'
+    return f"""<a class="vcard r{r}"{search} href="{prefix}violations/{v['slug']}/">
   <div class="vcard-top">{icon(v['category'])}<span class="vcard-cat">{CATEGORIES[v['category']]}</span>{stars(r)}</div>
   <h3>{phr(v['name'])}</h3>
   <p class="vcard-fine">{fine_html(v)}</p>
@@ -270,66 +278,10 @@ def card(v, prefix):
 </a>"""
 
 
-# ---------------------------------------------------------------- home hero
-# 晴空市白天：天空、遠方天際線（含號誌塔）、柏油路與斑馬線；右側是遊戲實際畫面，配上罰單、速限標誌等貼紙。
-
-def _n(v):
-    s = f"{v:.1f}"
-    return s[:-2] if s.endswith(".0") else s
-
-
-def skyline_svg():
-    """viewBox 1600×320 的城市天際線剪影（固定亂數，每次輸出相同）。"""
-    rnd = random.Random(7)
-    cols = ["#CFE0F5", "#C2D6F0", "#DAE7F8", "#B8CDEA"]
-    back, front = [], []
-    x = -20
-    while x < 1620:
-        w = rnd.randint(56, 130)
-        h = rnd.randint(90, 230)
-        col = rnd.choice(cols)
-        g = back if rnd.random() < 0.5 else front
-        g.append(f'<rect x="{x}" y="{320 - h}" width="{w}" height="{h}" fill="{col}"/>')
-        for wy in range(320 - h + 14, 300, 22):
-            for wx in range(x + 10, x + w - 12, 18):
-                if rnd.random() < 0.7:
-                    g.append(f'<rect x="{wx}" y="{wy}" width="8" height="10" rx="1" fill="#fff" fill-opacity=".55"/>')
-        if rnd.random() < 0.3:      # 頂樓水塔
-            g.append(f'<rect x="{x + w // 2 - 9}" y="{320 - h - 16}" width="18" height="16" rx="3" fill="{col}"/>')
-        x += w + rnd.randint(-8, 14)
-    tower = ('<g class="sky-tower"><rect x="1236" y="40" width="14" height="280" fill="#E9EFF8"/>'
-             '<rect x="1220" y="58" width="46" height="54" rx="8" fill="#2B3A55"/>'
-             '<rect x="1218" y="64" width="50" height="9" fill="#FF5A5F"/><rect x="1218" y="80" width="50" height="9" fill="#FFC21A"/>'
-             '<rect x="1218" y="96" width="50" height="9" fill="#21C07A"/><path d="M1243 4v36" stroke="#C9D5E6" stroke-width="3"/></g>')
-    return (f'<svg class="h-city" viewBox="0 0 1600 320" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">'
-            f'<g opacity=".75">{"".join(back)}</g>{tower}<g>{"".join(front)}</g></svg>')
-
-
-def hero_shot():
-    rl = BY_SLUG["red-light"]
-    return f"""<figure class="hero-shot">
-      <div class="shot-frame">
-        <div class="shot-bar" aria-hidden="true"><i class="r"></i><i class="y"></i><i class="g"></i><span>晴空市・中正路</span></div>
-        <img src="assets/img/hero-game.jpg" srcset="assets/img/hero-game-960.jpg 960w, assets/img/hero-game.jpg 1600w" sizes="(max-width: 900px) 92vw, 640px" width="1600" height="1000" alt="罰單物語遊戲畫面：粉紅小車開在晴空市中正路，左邊是星燈夜市牌樓，右邊是騎樓與直立招牌" fetchpriority="high" decoding="async">
-        <div class="shot-hud" aria-hidden="true"><b>47</b><small>km/h</small><span class="lim">50</span></div>
-      </div>
-      <div class="stk stk-ticket" aria-hidden="true">
-        <small>舉發違反道路交通管理事件通知單</small>
-        <b>{e(rl["name"])}</b>
-        <span>NT$ {money(rl["fine"][0])} – {money(rl["fine"][1])}</span>
-        <svg viewBox="0 0 64 64" focusable="false"><use href="#seal"/></svg>
-      </div>
-      <div class="stk stk-wanted" aria-hidden="true">通緝 <span>★★★</span><span class="off">★★</span></div>
-      <span class="stk stk-light" aria-hidden="true">{lantern("lt-svg")}</span>
-    </figure>"""
-
-
-def hero_scene():
-    return f"""<div class="h-bg" aria-hidden="true">
-  <div class="h-sky"></div>
-  {skyline_svg()}
-  <div class="h-road"><i class="h-zebra"></i></div>
-</div>"""
+def home_art(name):
+    """Inline the artwork so the page can pause individual SVG layers together."""
+    with open(os.path.join(ROOT, "tools", "art", name + ".svg"), encoding="utf-8") as art:
+        return art.read()
 
 
 # ---------------------------------------------------------------- pages
@@ -352,26 +304,21 @@ def build_home():
     }]
     top = sorted(VIOLATIONS, key=lambda v: -v["fine"][1])[:6]
     cards = "\n".join(card(v, prefix) for v in top)
-    feats = [
-        ("i-city", "開放世界城市", "紅綠燈、斑馬線、學區、夜市、騎樓商圈、紅磚老街、國道1號，一座會呼吸的台灣城市。"),
-        ("i-cam", "違規即時偵測", f"{len(VIOLATIONS)} 種真實台灣交通違規，越線、闖燈、手持手機，一個都逃不掉。"),
-        ("i-siren", "警車追緝", "鳴笛閃燈的警車會追上你。乖乖靠邊，或是……試試看逃跑的下場。"),
-        ("i-cards", "罰單圖鑑", "每張罰單都是一張收藏卡，三星到五星，收集全部違規解鎖完整圖鑑。"),
-    ]
-    feat_html = "\n".join(
-        f'<li><span class="f-ico">{use(ic)}</span><span class="f-no" aria-hidden="true">0{i+1}</span><h3>{t}</h3><p>{d}</p></li>'
-        for i, (ic, t, d) in enumerate(feats))
-
     def kc(*keys):
         return "".join(f'<span class="kc">{k}</span>' if k not in ("/",) else '<span class="kc-or">/</span>' for k in keys)
     keys = [
-        (kc("W", "A", "S", "D", "/", "方向鍵"), "油門、煞車、轉向"),
-        (kc("Space"), "手煞車（小心危險駕駛）"),
-        (kc("Q", "/", "E"), "左 / 右方向燈"),
+        (kc("W", "A", "S", "D"), "駕駛（也可用方向鍵）"),
+        (kc("Space"), "手煞車"),
+        (kc("Q", "/", "E"), "左／右方向燈"),
         (kc("B"), "繫上安全帶"),
-        (kc("P"), "拿起 / 放下手機"),
         (kc("C"), "切換視角"),
-        (kc("Tab"), "罰單圖鑑"),
+        (kc("N"), "切換日夜"),
+        (kc("P"), "拿起／放下手機"),
+        (kc("H"), "喇叭"),
+        (kc("R"), "檢舉三寶"),
+        (kc("F"), "互動"),
+        (kc("M"), "音效開關"),
+        (kc("Tab"), "圖鑑、成就、車庫"),
     ]
     keys_html = "\n    ".join(f'<div><dt>{k}</dt><dd>{d}</dd></div>' for k, d in keys)
 
@@ -384,36 +331,69 @@ def build_home():
         for t in S.TILES[:4])
 
     body = f"""<body class="site home">
-{nav(prefix)}
+{nav(prefix, "home")}
 <main id="main">
 <section class="hero">
-  {hero_scene()}
-  <div class="hero-grid">
+  <div class="scene" aria-hidden="true">
+    <img fetchpriority="high" src="assets/img/qingkong.webp" width="1859" height="846" alt="">
+    {home_art("chase")}
+  </div>
   <div class="hero-inner">
-    <p class="eyebrow hero-badge">3D 開放世界 × 台灣交通法規<span class="en"> · OPEN WORLD · TAIWAN TRAFFIC LAW</span></p>
-    <h1 class="title"><span class="title-zh">{SITE_NAME}</span><span class="title-en">{SITE_EN}</span></h1>
-    <p class="lead">一座守法就平安、違規就有警察的城市。<br>開著車在開放世界裡探索、收集罰單——然後順便搞懂台灣交通法規。</p>
+    <div class="overline"><span>FINES</span>台灣 3D 駕駛遊戲</div>
+    <h1><img src="assets/img/wordmark.svg" alt="{SITE_NAME}" width="488" height="144" fetchpriority="high"></h1>
+    <p class="lead">跟小橘開車去夜市，沿路撿星星！<br>等等，後面那台警車怎麼也跟來了？</p>
     <div class="cta">
-      <a class="btn-primary" href="play/">{use("i-play")}<span>開始遊戲</span></a>
-      <a class="btn-ghost" href="learn/"><span>交通學院</span></a>
+      <a class="drive-btn" href="play/">{use("i-play")}開始遊戲</a>
+      <a class="drive-btn guide-btn" href="#how" data-how>
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"><path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20"/></svg>玩法說明
+      </a>
     </div>
-    <ul class="hero-facts"><li>會追人的警察</li><li>三寶與檢舉魔人</li><li>手機也能玩</li></ul>
   </div>
-  {hero_shot()}
+  <button type="button" class="motion-toggle" aria-label="暫停動畫" title="暫停動畫" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>
+  </button>
+</section>
+
+<section class="band features">
+  {sec_head("駕駛模式", "DRIVE MODE")}
+  <div class="drive-modes">
+    <a href="play/?mode=stars" class="mode star-trip">
+      <img src="assets/img/orange.webp" width="384" height="384" loading="lazy" alt="">
+      <div><h3>小橘集星</h3><p>集滿三顆星，解鎖貓耳小車。</p></div>{use("i-arrow")}
+    </a>
+    <a href="play/" class="mode">
+      <img src="assets/img/explore.jpg" width="960" height="384" loading="lazy" alt="">
+      <div><h3>自由探索</h3><p>逛夜市、上國道，蒐集 {len(VIOLATIONS)} 種罰單。</p></div>{use("i-arrow")}
+    </a>
+    <a href="play/?mode=challenge" class="mode">
+      <img src="assets/img/clean-run.jpg" width="960" height="384" loading="lazy" alt="">
+      <div><h3>守法挑戰</h3><p>守法開滿 500 公尺，贏得晴空特仕版。</p></div>{use("i-arrow")}
+    </a>
   </div>
 </section>
 
-<section class="stats" aria-label="數據">
-  <div><b>{len(VIOLATIONS)}</b><small>種真實違規</small></div>
-  <div><b>NT$ {money(max(v["fine"][1] for v in VIOLATIONS))}</b><small>最高法定罰鍰</small></div>
-  <div><b>{len(GUIDES) + 1}</b><small>篇知識專題</small></div>
-  <div><b>0 元</b><small>免安裝・瀏覽器即玩</small></div>
-</section>
-
-<section class="band">
-  {sec_head("遊戲特色", "FEATURES")}
-  <ul class="feats">{feat_html}</ul>
-</section>
+<div id="how">
+  <div class="how-inner">
+    <h2 id="how-title">玩法說明</h2>
+    <button type="button" class="close-how" aria-label="關閉玩法說明" hidden>×</button>
+    <div class="how-intro">
+      <img src="assets/img/hero-game-960.jpg" width="960" height="600" alt="晴空市中正路的遊戲畫面">
+      <p>先繫上安全帶！第一次來，可以選「小橘集星」，照雷達上的星星走，依序開過夜市、商圈和號誌塔。小橘會幫忙控制油門，記得自己打方向燈、煞車停等紅燈。<br>想自己逛就選「自由探索」，也能挑戰連續守法駕駛 500 公尺。遇到警車攔停，依提示停車收單，再到<a href="violations/">違規圖鑑</a>查原因。</p>
+    </div>
+    <div class="modes" hidden>
+      <button type="button" aria-controls="keyboard">鍵盤操作</button>
+      <button type="button" aria-controls="touch">手機操作</button>
+    </div>
+    <dl class="keys" id="keyboard">
+      {keys_html}
+    </dl>
+    <div id="touch">
+      <p><b>左手轉向</b>　按住左右箭頭控制方向，上方按鈕可繫安全帶、打左轉燈及檢舉。</p>
+      <p><b>右手加減速</b>　按油門前進，按煞車減速，停穩後繼續按住就能倒車。上方有右轉燈、喇叭及互動鍵。</p>
+    </div>
+    <a class="drive-btn" href="play/">{use("i-play")}開始遊戲</a>
+  </div>
+</div>
 
 <section class="band">
   {sec_head("交通學院", "ACADEMY")}
@@ -462,18 +442,13 @@ def build_home():
   <p class="center more"><a class="btn-ghost" href="{SECTOOLS_ALL}" target="_blank" rel="noopener"><span>看 SecTools.tw 全部作品</span>{use("i-ext")}</a></p>
 </section>
 
-<section class="band howto">
-  {sec_head("操作方式", "CONTROLS")}
-  <dl class="keys">
-    {keys_html}
-  </dl>
-</section>
 </main>
 {footer(prefix)}
 </body>
 </html>
 """
-    write("index.html", head(title=title, desc=desc, path="/", prefix=prefix, jsonld=ld, theme="#CFE3FF") + body)
+    write("index.html", head(title=title, desc=desc, path="/", prefix=prefix, jsonld=ld, theme=THEME_COLOR,
+                              extra_head='<link rel="stylesheet" href="assets/css/home.css">\n') + body)
 
 
 def build_index():
@@ -487,7 +462,7 @@ def build_index():
             continue
         groups += f"""<section class="vgroup" id="{key}">
   <h2 class="vgroup-h">{icon(key, 26)}<span>{label}</span><small>{len(items)} 項</small></h2>
-  <div class="vgrid">{''.join(card(v, prefix) for v in items)}</div>
+  <div class="vgrid">{''.join(card(v, prefix, searchable=True) for v in items)}</div>
 </section>
 """
     rows = "\n".join(
@@ -509,6 +484,13 @@ def build_index():
     <p class="eyebrow">VIOLATION CODEX</p>
     <h1>{phr('台灣交通違規罰單圖鑑')}</h1>
     <p class="lead">{e(desc)}</p>
+    <div class="finder" hidden>
+      <label><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg>
+        <input type="search" autocomplete="off" aria-label="搜尋違規、關鍵字或法條" placeholder="搜尋違規、關鍵字或法條">
+      </label>
+      <button type="button" aria-pressed="false">遊戲收藏 <b></b></button>
+      <p role="status"></p>
+    </div>
     <nav class="chips" aria-label="違規分類">{chips}</nav>
   </header>
   {groups}
@@ -647,7 +629,7 @@ def build_violation(v, idx):
 def build_play():
     prefix = "../"
     title = f"開始遊戲｜{SITE_NAME} 3D 開放世界交通違規遊戲"
-    desc = "直接在瀏覽器遊玩的 3D 開放世界駕駛遊戲。違反台灣交通法規，警車就會鳴笛追上來開罰單。收集全部罰單卡，完成罰單圖鑑。"
+    desc = "跟貓娘小橘開車逛晴空市！沿路收集星星、挑戰連續守法駕駛 500 公尺，或是自由探索台灣街景。違規時警車會鳴笛追上來開罰單。"
     ld = [{
         "@context": "https://schema.org", "@type": "VideoGame", "name": SITE_NAME, "alternateName": SITE_EN,
         "url": BASE_URL + "/play/", "description": desc, "inLanguage": "zh-TW", "image": BASE_URL + "/assets/img/og.png",
@@ -657,6 +639,7 @@ def build_play():
         "publisher": PUBLISHER, "author": AUTHOR, "sameAs": [GITHUB_URL],
     }, breadcrumb([("首頁", "/"), ("開始遊戲", "/play/")])]
     importmap = """<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<link rel="preload" href="../assets/img/orange.webp" as="image">
 <link rel="stylesheet" href="../assets/css/game.css">
 """
     links = "".join(f'<a href="../violations/{v["slug"]}/">{e(v["name"])}</a>' for v in VIOLATIONS)
@@ -664,6 +647,11 @@ def build_play():
 <div id="app">
   <canvas id="scene" aria-label="3D 遊戲畫面"></canvas>
   <div id="ui"></div>
+  <div id="loading" role="status">
+    <img src="../assets/img/wordmark.svg" width="488" height="144" alt="罰單物語">
+    <p>正在載入晴空市…</p>
+    <a href="../">回首頁</a>
+  </div>
 </div>
 <noscript><div class="nojs">此遊戲需要啟用 JavaScript 與 WebGL。</div></noscript>
 <section class="sr-only">
@@ -672,7 +660,20 @@ def build_play():
   <h2>遊戲中可觸發的違規</h2>
   <nav>{links}</nav>
 </section>
-<script type="module" src="../assets/js/game/main.js"></script>
+<script type="module">
+const loading = document.getElementById("loading");
+try {{
+  await import("../assets/js/game/main.js");
+  loading.remove();
+}} catch (error) {{
+  console.error(error);
+  loading.querySelector("p").textContent = "遊戲載入失敗，請檢查網路連線和瀏覽器的 WebGL 支援。";
+  const retry = document.createElement("a");
+  retry.href = "./";
+  retry.textContent = "重新載入";
+  loading.append(retry);
+}}
+</script>
 </body>
 </html>
 """
@@ -1037,7 +1038,8 @@ def chart_figure(c, sources):
     insight = f'<p class="insight">{c["insight"]}</p>' if c.get("insight") else ""
     definition = f'{e(c["def"])}。' if c.get("def") else ""
     plot_cls = "chart-plot bars" if c["type"] == "bars" else "chart-plot"
-    return f"""<figure class="chart" id="{c['id']}" data-chart="{c['id']}">
+    anchor = c["id"] if c["id"] != c["section"] else c["id"] + "-chart"
+    return f"""<figure class="chart" id="{anchor}" data-chart="{c['id']}">
   <figcaption><h3>{phr(c['title'])}</h3><p>{e(c['sub'])}</p></figcaption>
   {legend}
   <div class="{plot_cls}" role="img" tabindex="0" aria-label="{e(aria)}（可用左右方向鍵逐年查看）"></div>
