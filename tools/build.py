@@ -291,6 +291,23 @@ def asset(path):
 
 # ---------------------------------------------------------------- pages
 
+SUPPORT_STYLE = """<style>
+/* Buy Me a Coffee */
+.st-support { display: flex; justify-content: center; align-items: center; box-sizing: border-box; width: 100%; padding: 16px 12px; }
+a.st-coffee {
+  display: inline-flex; align-items: center; justify-content: center;
+  box-sizing: border-box; max-width: 100%; width: fit-content; min-height: 44px;
+  padding: 10px 18px; gap: 8px; border: 0; border-radius: 24px;
+  background: #ffdd00; color: #202419; text-decoration: none; text-transform: none;
+  font: 700 15px/1.4 system-ui, sans-serif; letter-spacing: normal; white-space: nowrap;
+}
+a.st-coffee svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; }
+a.st-coffee span { font: inherit; color: inherit; letter-spacing: inherit; }
+a.st-coffee:hover { background: #ffcf00; color: #202419; text-decoration: underline; text-underline-offset: 3px; }
+a.st-coffee:focus-visible { outline: 3px solid #356c76; outline-offset: 4px; }
+@media print { .st-support, a.st-coffee { display: none; } }
+</style>"""
+
 def build_home():
     prefix = ""
     desc = "罰單物語是台灣 3D 交通教育遊戲。開車、騎機車，或當行人觀察違停，從模擬罰單學習交通安全。可查闖紅燈、超速、未禮讓行人等違規的法條與罰鍰。"
@@ -462,12 +479,13 @@ def build_home():
 </section>
 
 </main>
+<div class="st-support"><a class="st-coffee" href="https://buymeacoffee.com/stwater20" target="_blank" rel="noopener noreferrer" title="Buy Me a Coffee"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h14v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 10h2a3 3 0 0 1 0 6h-2M6 5V3m4 2V2m4 3V3"/></svg><span>請我喝杯咖啡</span></a></div>
 {footer(prefix)}
 </body>
 </html>
 """
     write("index.html", head(title=title, desc=desc, path="/", prefix=prefix, jsonld=ld, theme=THEME_COLOR,
-                              extra_head=f'<link rel="stylesheet" href="{asset("assets/css/home.css")}">\n') + body)
+                              extra_head=f'{SUPPORT_STYLE}<link rel="stylesheet" href="{asset("assets/css/home.css")}">\n') + body)
 
 
 def build_index():
