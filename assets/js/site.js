@@ -52,24 +52,6 @@
 })();
 
 (() => {
-  const hero = document.querySelector('.home .hero');
-  if (!hero) return;
-  const toggle = hero.querySelector('.motion-toggle');
-  const preference = matchMedia('(prefers-reduced-motion: reduce)');
-  const syncMotion = () => { toggle.hidden = preference.matches; };
-  syncMotion();
-  preference.addEventListener('change', syncMotion);
-  toggle.addEventListener('click', () => {
-    const paused = hero.classList.toggle('paused');
-    const label = paused ? '播放動畫' : '暫停動畫';
-    toggle.setAttribute('aria-label', label);
-    toggle.title = label;
-    toggle.querySelector('path').setAttribute('d', paused ? 'M6 4L20 12L6 20Z' : 'M6 4h4v16H6zm8 0h4v16h-4z');
-  });
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(([entry]) => hero.classList.toggle('offscreen', !entry.isIntersecting)).observe(hero);
-  }
-
   const guide = document.querySelector('#how');
   const dialog = document.createElement('dialog');
   if (!guide || !dialog.showModal) return;

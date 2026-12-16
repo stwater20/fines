@@ -1,28 +1,15 @@
-# 晴空市形象圖與遊戲實景
+# 首頁畫面與車輛來源
 
-首頁沿用遊戲裡的台灣街景與駕駛主題。寫實風格的宣傳圖由內建 imagegen 產生，並用 WebP 壓縮。
+[星燈夜市前的晴空小車](../assets/img/market.webp) 是從遊戲擷取的畫面。首頁沿用[遊戲字標](../assets/img/wordmark.svg)。三個模式都會讀取車庫存檔，第一次遊玩時使用紅色的晴空小車。
 
-- [雨後的台北街景](../assets/img/taipei-dusk.webp) 為 1921 × 819，使用 `cwebp -q 92`。路面倒影、警燈、煞車燈、號誌和雨絲由 [SVG](../tools/art/chase.svg) 疊在主視覺上，座標沿用同一個畫幅。
-- [三種駕駛模式](../assets/img/drives.webp) 為 1024 × 1536，使用 `cwebp -q 88`。三個入口依序取用上、中、下三段，瀏覽器只需載入一個檔案。
-- [白天](screenshots/game.jpg)、[夜晚](screenshots/night.jpg) 和 [車庫](screenshots/garage.jpg) 是遊戲執行中的截圖。三張截圖保留 1280 × 800 比例，會直接出現在首頁「遊戲實景」。
+## 取景方式
 
-## 首頁主視覺提示詞
+- 打開 `/play/?debug`，使用預設紅色塗裝，切換至白天。在中正路星燈夜市旁取景，車身朝向東方。車的位置為 `x = -22`、`z = 103`。
+- 暫停車流，隱藏操作介面，將鏡頭放在 `(x + 5.1, 1.55, z + 3.8)`，朝向 `(x, 1.2, z)`。垂直視角為 41 度，鏡頭繞自身 Z 軸轉動 -0.052 弧度。
+- 以 1920 × 1080 擷取畫面，用 `cwebp -q 90` 壓縮。首頁的深色漸層和網點由 [home.css](../assets/css/home.css) 加上。下方的[白天](screenshots/game.jpg)、[夜間](screenshots/night.jpg)和[車庫](screenshots/garage.jpg)截圖保留遊戲介面。
 
-```text
-Create a genuinely PHOTOGRAPHIC, ultra-wide cinematic ACTION PHOTOGRAPH, 2.35:1 horizontal aspect. A single, exceptional still from a high-end modern automotive commercial shot on location in Taipei, Taiwan. Not a drawing, NOT anime, NO stylization, NOT CGI, NOT a video game render, no composition panels. No humans or visible faces, no people in the photo. No text overlay. Full bleed.
-A sleek current-generation 2025 metallic crimson-red performance sport sedan, like a contemporary German M3 competition 4-door fastback, unbranded. Very contemporary and convincing narrow L-shaped LED red rear lights, sculpted modern bodywork, low stance, smoked back windows, gloss black ten-spoke sport wheels, quad exhaust, a discrete black lip on the trunk (no large wing), standard small white Taiwanese license plate with only "FINES" in black and no manufacturer emblems. We see an exciting low REAR THREE-QUARTER view, nose towards the LEFT pointing into the distance, its rear toward camera at the RIGHT. Panning shot from another moving vehicle, matching speed so that the car body is tack sharp. Make a truly beautiful clean new sport sedan with credible proportions and authentic optical highlights reflected in metallic paint. At modest speed after summer rain; just a whisper of fine wheel spray, realistic wheel motion blur, road markings streaking past the camera, NO drift, no tire smoke or fire.
-LOCATION: Taipei, after rain at dusk. Actual contemporary Taiwanese urban street, green traffic lights, double yellow lines, modern Taipei 101 visible in skyline against a peach-gold last sliver of dusk coming through natural layered blue-gray storm clouds. Apartment blocks with external AC units, stacked authentic vertical store signs and illuminated glass shops receding into bokeh on the right, a few parked scooters. Streetlights just warming up. Natural cool dusk daylight mixed with realistic warm tungsten lights. Wet tarmac catching red taillight reflections. One very small distant white Taiwanese police car with its little blue and red lights on in the background near vanishing point center. No crowds. Moody real film colors, like a real motorsport photographer, not a cyberpunk city or synthwave. Deep clean blacks and subtle highlights, not HDR, not oversaturated, not glossy artificial. Low 35mm lens, real live action road photography, convincing geometry.
-CRITICAL framing for website: the entire red car is on the RIGHT half, between 46% and 94% of the width, taking up almost half the image width and roughly 45% image height, its center at 70% x and 62% y of total picture. Leave space around tires, nothing cropped. Taipei 101 tower clearly recognizable above it at 62% x. The LEFT 35 percent should fall naturally into quite dark deep shadow with the side of a dark concrete overpass and shaded storefronts passing, defocused underexposed negative space to be used behind site copy later. Keep all parts of the photo authentic. Do not actually add any graphics, type, poster, logos, big writing, or watermark.
-```
+## 車款參考紀錄
 
-## 模式情境圖提示詞
+玩家預設車由 [vehicles.js](../assets/js/game/vehicles.js) 的 `hatchback()` 組裝。車身、車頂和後照鏡採用 Three.js 幾何體，車窗、輪圈和 FINES 車牌的紋理由程式產生。這次調整沿用該模型。
 
-以首頁主視覺為攝影光線與車型參考。
-
-```text
-Using the reference for photographic lighting, location, and contemporary vehicle type only, please generate a triptych of THREE distinct hyperreal live-action automotive PHOTOGRAPHS in Taipei. Portrait overall canvas with aspect ratio 2:3 composed of exactly THREE wide 2:1 horizontal landscape photos stacked one above another in a single column, three equal heights. Top photograph from y=0 to 33.33%, middle photograph 33.33 to 66.67%, bottom photograph 66.67 to 100%. Edge to edge. Absolutely no gaps and no margins. Naturalistic 35mm live action cinema film photography, subtle documentary realism and authentic colour. No graphics, letters, typography, no overlays, no border, no labels, no legible writing or license plate numbers. Three scenes are:
-TOP THIRD — night market exploration. A real busy Taiwan night market at NIGHT under rows of warm glowing traditional round red lanterns. A cinematic view down the street, in foreground RIGHT a recognizable metallic red modern sport sedan, beautiful elegant rear three quarter view, thin bright red LED tail lights, wet reflections. The sedan is parked at the periphery of the market. On the LEFT some out-of-focus pedestrians shopping naturally in market arcade. Friendly night life, food stalls, scooters, street lamps, hues of deep indigo blue, red and orange. Real candid photo.
-MIDDLE THIRD — urban driving trip. Authentic side-profile photo from front passenger seat of an elegant young adult Taiwanese woman in her late 20s, short black hair in a low ponytail with loose fringe, wearing a caramel jacket and her seatbelt. Her profile is seen at center left, looking toward the road on the right with a subtle natural smile as she drives. One hand gently on the steering wheel, golden-hour light across her face. Clean modern car interior. Warm sunlight and bokeh of Taipei outside the window. Close enough to see her eyes. Natural unretouched skin texture, a candid compelling human portrait. Not posed or a fashion shoot, not anime.
-BOTTOM THIRD — driving challenge. Stunning real action photograph of a metallic cobalt BLUE modern German high-performance sedan speeding down a raised freeway with Taipei skyline and distant mountains on a clear day. Low slightly side-facing FRONT THREE QUARTER VIEW, with bright white headlights, black wheels, natural dark glass. Sleek elegant aerodynamic front of the car CENTERED and in focus, right half of image, sky background and overhead concrete freeway with green road signs, feeling of movement. No car logos, no words or text.
-Three completely separate photos with a consistent cinematic photographic sensibility in three equal horizontal strips. NO cartoon, NO drawing, NO CGI.
-```
+[早期插畫製作紀錄](https://github.com/stwater20/fines/blob/849b0ad/docs/key-art.md) 提到復古 MINI。紅色車身、白色車頂和圓燈的組合與 [MINI 的品牌造型](https://www.press.bmwgroup.com/usa/article/detail/T0157784EN_US/introducing-the-new-mini-the-new-original?language=en_US) 有相似之處。[上一版寫實宣傳圖](https://github.com/stwater20/fines/blob/d318343/docs/key-art.md) 則提到 BMW M3。這兩版宣傳圖都已從首頁撤下。

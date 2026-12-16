@@ -6,9 +6,11 @@
       assets/js/violations-data.js、assets/js/sectools-data.js、assets/img/og.png、assets/img/favicon.svg
 
 網站配色與排版見 assets/css/site.css、home.css。
-本檔負責結構、內嵌 SVG（號誌、印章與追車動畫）與 OG 圖。
+本檔負責結構、內嵌 SVG（號誌與印章）與 OG 圖。
 """
 import datetime
+import hashlib
+from pathlib import Path
 import html
 import json
 import os
@@ -237,7 +239,7 @@ def footer(prefix):
   {foot_more()}
   <p class="foot-copy"><span>© {YEAR} <a href="{SECTOOLS_URL}" target="_blank" rel="noopener">SecTools.tw</a></span><span>{SITE_NAME} {SITE_EN}</span><span>Coded by <a href="{AUTHOR_URL}" target="_blank" rel="noopener">Sean S. Chen</a></span><span><a href="{GITHUB_URL}/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a></span></p>
 </footer>
-<script src="{prefix}assets/js/site.js" defer></script>"""
+<script src="{prefix}{asset('assets/js/site.js')}" defer></script>"""
 
 
 def foot_more():
@@ -278,10 +280,10 @@ def card(v, prefix, *, searchable=False):
 </a>"""
 
 
-def home_art(name):
-    """Inline the artwork so the page can pause individual SVG layers together."""
-    with open(os.path.join(ROOT, "tools", "art", name + ".svg"), encoding="utf-8") as art:
-        return art.read()
+def asset(path):
+    """Version browser-cached styles and scripts by their contents."""
+    digest = hashlib.sha256((Path(ROOT) / path).read_bytes()).hexdigest()[:12]
+    return f"{path}?v={digest}"
 
 
 # ---------------------------------------------------------------- pages
@@ -333,45 +335,31 @@ def build_home():
     body = f"""<body class="site home">
 {nav(prefix, "home")}
 <main id="main">
-<section class="hero">
-  <div class="scene" aria-hidden="true">
-    <img fetchpriority="high" src="assets/img/taipei-dusk.webp" width="1921" height="819" alt="">
-    {home_art("chase")}
+<section class="hero" aria-labelledby="game-name">
+  <div class="scene">
+    <img fetchpriority="high" src="assets/img/market.webp" width="1920" height="1080" alt="遊戲實景，紅色小車停在星燈夜市前">
   </div>
   <div class="hero-inner">
-    <div class="overline"><span>FINES</span>台灣開放世界駕駛遊戲</div>
-    <h1>{SITE_NAME}</h1>
-    <p class="lead">從夜市巷口到國道，整座晴空市任你開。<br>闖過一盞紅燈，後照鏡裡就多了兩道光。</p>
-    <div class="cta">
-      <a class="drive-btn" href="play/">{use("i-play")}開始遊戲</a>
-      <a class="drive-btn guide-btn" href="#how" data-how>
-        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"><path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20"/></svg>玩法說明
+    <div class="overline"><span>FINES</span>台灣 3D 開放世界駕駛遊戲</div>
+    <h1 id="game-name"><img src="assets/img/wordmark.svg" width="488" height="144" alt="{SITE_NAME}"></h1>
+    <p class="lead">從夜市巷口開上國道，今天想怎麼玩？</p>
+    <nav class="drive-modes" aria-label="選擇駕駛模式，直接開始遊戲">
+      <a href="play/?mode=free" class="mode free-drive">
+        {use("i-city")}<strong>自由探索</strong><span>收集 {len(VIOLATIONS)} 種違規罰單</span>{use("i-play")}
       </a>
+      <a href="play/?mode=stars" class="mode star-trip">
+        <i aria-hidden="true">★</i><strong>晴空集星</strong><span>跟著雷達集滿 3 顆星</span>{use("i-play")}
+      </a>
+      <a href="play/?mode=challenge" class="mode">
+        {use("i-shield")}<strong>守法挑戰</strong><span>連續守法駕駛 500 公尺</span>{use("i-play")}
+      </a>
+    </nav>
+    <div class="hero-links">
+      <a class="guide-btn" href="#how" data-how>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20"/></svg>玩法說明
+      </a>
+      <a href="#in-game" class="scene-link">{use("i-cam")}遊戲實景</a>
     </div>
-  </div>
-  <div class="film-controls">
-    <a href="#in-game" class="scene-link"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3Z"/><circle cx="12" cy="13.5" r="3.5"/></svg>遊戲實景</a>
-    <button type="button" class="motion-toggle" aria-label="暫停動畫" title="暫停動畫" hidden>
-    <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>
-    </button>
-  </div>
-</section>
-
-<section class="band features">
-  {sec_head("駕駛模式", "DRIVE MODES")}
-  <div class="drive-modes">
-    <a href="play/" class="mode">
-      <div class="mode-shot"><img src="assets/img/drives.webp" width="1024" height="1536" loading="lazy" alt=""></div>
-      <div class="mode-desc"><h3>自由探索</h3><p>逛夜市、上國道，收集 {len(VIOLATIONS)} 種罰單。</p>{use("i-arrow")}</div>
-    </a>
-    <a href="play/?mode=stars" class="mode star-trip">
-      <div class="mode-shot"><img src="assets/img/drives.webp" width="1024" height="1536" loading="lazy" alt=""></div>
-      <div class="mode-desc"><h3>晴空集星</h3><p>沿雷達走訪三站，解鎖橘子汽水號。</p>{use("i-arrow")}</div>
-    </a>
-    <a href="play/?mode=challenge" class="mode">
-      <div class="mode-shot"><img src="assets/img/drives.webp" width="1024" height="1536" loading="lazy" alt=""></div>
-      <div class="mode-desc"><h3>守法挑戰</h3><p>守法開滿 500 公尺，贏得晴空特仕版。</p>{use("i-arrow")}</div>
-    </a>
   </div>
 </section>
 
@@ -379,7 +367,7 @@ def build_home():
   <div class="gameplay-inner">
     <div>
       {sec_head("遊戲實景", "IN GAME")}
-      <p>進入 3D 晴空市，沿著中正路開到星燈夜市。想看看不同時段的街景，可以在遊戲中按 N 切換白天、黃昏和夜晚。</p>
+      <p>繫上安全帶，沿中正路開往星燈夜市。按 Tab 或點手機的「選單」就能換模式、進車庫。集滿三顆星可解鎖橘子汽水號，完成守法挑戰則可獲得晴空特仕版。</p>
       <div class="view-picker" role="group" aria-label="選擇遊戲實景" hidden>
         <button type="button" aria-pressed="true" data-shot="game">白天</button>
         <button type="button" aria-pressed="false" data-shot="night">夜晚</button>
@@ -466,7 +454,7 @@ def build_home():
 </html>
 """
     write("index.html", head(title=title, desc=desc, path="/", prefix=prefix, jsonld=ld, theme=THEME_COLOR,
-                              extra_head='<link rel="stylesheet" href="assets/css/home.css">\n') + body)
+                              extra_head=f'<link rel="stylesheet" href="{asset("assets/css/home.css")}">\n') + body)
 
 
 def build_index():
@@ -656,8 +644,15 @@ def build_play():
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "TWD"},
         "publisher": PUBLISHER, "author": AUTHOR, "sameAs": [GITHUB_URL],
     }, breadcrumb([("首頁", "/"), ("開始遊戲", "/play/")])]
-    importmap = """<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<link rel="stylesheet" href="../assets/css/game.css">
+    # A new entry URL alone would leave relative imports (including the HUD and car)
+    # cached independently. Map their fully resolved local URLs as well.
+    three = "https://cdn.jsdelivr.net/npm/three@0.160.0/"
+    imports = {"three": three + "build/three.module.js", "three/addons/": three + "examples/jsm/"}
+    modules = sorted((Path(ROOT) / "assets/js/game").glob("*.js"))
+    for path in [f"assets/js/game/{m.name}" for m in modules] + ["assets/js/violations-data.js", "assets/js/sectools-data.js"]:
+        imports["../" + path] = "../" + asset(path)
+    importmap = f"""<script type="importmap">{json.dumps({"imports": imports}, separators=(",", ":"))}</script>
+<link rel="stylesheet" href="../{asset("assets/css/game.css")}">
 """
     links = "".join(f'<a href="../violations/{v["slug"]}/">{e(v["name"])}</a>' for v in VIOLATIONS)
     body = f"""<body class="game">
@@ -686,7 +681,7 @@ try {{
   console.error(error);
   loading.querySelector("p").textContent = "遊戲載入失敗，請檢查網路連線和瀏覽器的 WebGL 支援。";
   const retry = document.createElement("a");
-  retry.href = "./";
+  retry.href = location.href;
   retry.textContent = "重新載入";
   loading.append(retry);
 }}
@@ -1150,6 +1145,7 @@ def build_stats():
 
 
 if __name__ == "__main__":
+    build_js_data()
     build_home()
     build_index()
     for i, v in enumerate(VIOLATIONS):
@@ -1160,7 +1156,6 @@ if __name__ == "__main__":
     build_stats()
     build_404()
     build_sitemap()
-    build_js_data()
     build_favicon()
     build_icons()
     build_og()

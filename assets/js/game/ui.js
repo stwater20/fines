@@ -1,4 +1,4 @@
-// DOM HUD, ticket gacha reveal, codex, start screen, touch controls
+// DOM HUD, ticket gacha reveal, codex, touch controls
 import { VIOLATIONS } from '../violations-data.js';
 import { SECTOOLS, SECTOOLS_CATS, SECTOOLS_ALL } from '../sectools-data.js';
 import * as W from './world.js'; // 命名空間匯入：world.js 少了某個匯出也不會讓整個遊戲載入失敗
@@ -166,7 +166,7 @@ export class UI {
           <small class="m-count" id="m-count">0 張罰單</small>
           <div class="wanted" id="wanted" role="img" aria-label="通緝等級 0"><span class="w-lab">通緝</span><span class="stars">${STAR.repeat(5)}</span></div>
         </div>
-        <div class="keys-hint"><span><kbd>Tab</kbd>選單</span><span><kbd>R</kbd>檢舉</span><span><kbd>H</kbd>喇叭</span><span><kbd>N</kbd>日夜</span><span><kbd>C</kbd>視角</span><span><kbd>M</kbd>音效</span></div>
+        <div class="keys-hint"><span><kbd>WASD</kbd>駕駛</span><span><kbd>Q E</kbd>方向燈</span><span><kbd>Tab</kbd>選單</span><span><kbd>R</kbd>檢舉</span><span><kbd>H</kbd>喇叭</span><span><kbd>N</kbd>日夜</span><span><kbd>C</kbd>視角</span><span><kbd>M</kbd>音效</span></div>
       </div>
       <div class="hud hud-bl">
         <p class="belt-tip" id="belt-tip"><i aria-hidden="true"></i><span>${'按 <kbd>B</kbd> 繫上安全帶'}</span></p>
@@ -219,7 +219,6 @@ export class UI {
       <div class="flash" id="flash"></div>
       <div class="modal ticket-modal" id="ticket-modal"></div>
       <div class="modal codex-modal" id="codex-modal"></div>
-      <div class="modal start" id="start"></div>
       <div class="touch" id="touch">
         <div class="t-side t-left">
           <div class="t-acts" role="group" aria-label="方向燈與功能">
@@ -255,7 +254,7 @@ export class UI {
       limit: $('#limit', root), limitV: $('#limit-v', root), minsp: $('#minsp', root), minspV: $('#minsp-v', root),
       street: $('#street', root), zone: $('#zone-card', root),
       lane: $('#lane', root), prompt: $('#prompt', root), flash: $('#flash', root),
-      ticket: $('#ticket-modal', root), codexM: $('#codex-modal', root), start: $('#start', root), phone: $('#phone-ov', root),
+      ticket: $('#ticket-modal', root), codexM: $('#codex-modal', root), phone: $('#phone-ov', root),
       beltTip: $('#belt-tip', root), radio: $('#radio', root), radioText: $('#radio-text', root), minimap: $('#minimap', root), hint: $('#hint', root),
     };
     this.el.pTitle = $('.p-txt b', this.el.prompt);
@@ -509,7 +508,7 @@ export class UI {
   }
 
   zoneBanner(zone) {
-    // 同一區域 3 秒內重複觸發（開場連呼兩次、在邊界來回）就不再跳出
+    // 同一區域 3 秒內重複觸發（在邊界來回）就不再跳出
     const now = performance.now();
     if (this._zLast === zone.name && now - this._zAt < 3000) return;
     this._zLast = zone.name; this._zAt = now;
@@ -760,7 +759,7 @@ export class UI {
         <button type="button" class="gbtn icon x" aria-label="關閉選單">${ICON.close}</button>
       </header>
       <div class="sh-body" id="menu-body"></div>
-      <footer class="sh-foot"><button type="button" class="gbtn sm tour-change" hidden>晴空集星</button><button type="button" class="gbtn primary sm run-change" hidden></button><button type="button" class="gbtn danger sm reset">清除紀錄</button><span class="sh-help"><span class="kb"><kbd>Tab</kbd> / <kbd>Esc</kbd> 關閉　·　</span><a href="../violations/" target="_blank" rel="noopener">完整違規圖鑑 ↗</a></span></footer>
+      <footer class="sh-foot"><button type="button" class="gbtn sm tour-change" hidden>晴空集星</button><button type="button" class="gbtn primary sm run-change"></button><button type="button" class="gbtn danger sm reset">清除紀錄</button><span class="sh-help"><a href="../">回首頁</a><a href="../#how" target="_blank" rel="noopener">玩法說明 ↗</a><a href="../violations/" target="_blank" rel="noopener">違規圖鑑 ↗</a></span></footer>
     </div>`;
     m.querySelector('.x').onclick = () => this.toggleMenu(null, false);
     m.querySelectorAll('.seg [data-tab]').forEach(b => (b.onclick = () => this.toggleMenu(b.dataset.tab, true)));
@@ -798,7 +797,6 @@ export class UI {
     this._gvo = null;
     if (!open) {
       m.classList.remove('show', 'garage');
-      this.root.classList.remove('garage-open');
       if (!this.el.ticket.classList.contains('show')) this.root.classList.remove('modal-open');
       if (wasOpen) { restoreFocus(this._menuFocus); this._menuFocus = null; }
       this.onMenu?.(false);
@@ -844,8 +842,6 @@ export class UI {
     bodyEl.innerHTML = body;
     if (prevTab !== this.menuTab) bodyEl.scrollTop = 0;
     m.classList.toggle('garage', this.menuTab === 'garage');
-    // 從開始畫面進車庫：先把開始畫面收起來，讓車子露出來（關閉時自動回來）
-    this.root.classList.toggle('garage-open', this.menuTab === 'garage');
     m.classList.add('show');
     this.root.classList.add('modal-open');
     this._segThumb(wasOpen && prevTab !== this.menuTab);
@@ -887,70 +883,11 @@ export class UI {
     return this._gvo;
   }
 
-  /* ------------------------------------------------------------ start screen */
-  startScreen() {
-    return new Promise((resolve) => {
-      const s = this.el.start;
-      const advice = isTouch()
-        ? '左手控制方向，右手踩油門和煞車。'
-        : '<kbd>W A S D</kbd> 駕駛　<kbd>B</kbd> 安全帶　<kbd>Q E</kbd> 方向燈';
-      s.innerHTML = `
-        <div class="start-inner">
-          <img class="start-logo" src="../assets/img/wordmark.svg" width="488" height="144" alt="罰單物語">
-          <div class="drive-panel">
-            <h2>駕駛模式 <small lang="en">DRIVE MODE</small></h2>
-            <div class="mode-choices" role="group" aria-label="駕駛模式">
-              <button type="button" value="free" aria-pressed="true">自由探索</button>
-              <button type="button" value="stars" aria-pressed="false">晴空集星</button>
-              <button type="button" value="challenge" aria-pressed="false">守法挑戰</button>
-            </div>
-            <p class="mode-info" aria-live="polite"></p>
-            <div class="start-btns">
-              <button type="button" class="gbtn primary btn-start"><svg width="19" height="20" viewBox="0 0 19 20" aria-hidden="true"><path fill="currentColor" d="M2 1L18 10L2 19Z"/></svg>開始駕駛</button>
-              <button type="button" class="gbtn btn-garage">車庫・成就</button>
-            </div>
-            <p class="drive-tips">${advice}</p>
-          </div>
-          <nav class="start-nav"><a href="../">回首頁</a><a href="../#how" target="_blank" rel="noopener">玩法說明</a><a href="../violations/" target="_blank" rel="noopener">違規圖鑑</a></nav>
-        </div>`;
-      const modes = {
-        free: '逛夜市、上國道，想去哪就去哪。聽到警笛，記得靠邊收單。',
-        stars: '跟著雷達集滿三顆星，解鎖貓耳小車。市區有油門輔助，記得煞車停等紅燈。',
-        challenge: `連續守法駕駛  ${GOAL} 公尺，贏得晴空特仕版！違規就得重新累積。`,
-      };
-      const initial = new URLSearchParams(location.search).get('mode');
-      let mode = Object.hasOwn(modes, initial) ? initial : 'free';
-      const choices = s.querySelectorAll('.mode-choices button');
-      const choose = value => {
-        mode = value;
-        choices.forEach(b => b.setAttribute('aria-pressed', String(b.value === mode)));
-        s.querySelector('.mode-info').textContent = modes[mode];
-      };
-      choices.forEach(b => b.addEventListener('click', () => choose(b.value)));
-      choose(mode);
-      s.classList.add('show');
-      this.root.classList.add('pre');
-      const go = () => {
-        window.removeEventListener('keydown', key);
-        s.classList.remove('show');
-        this.root.classList.remove('pre');
-        resolve(mode);
-      };
-      const key = e => {
-        if (e.code === 'Enter' && !this.isMenuOpen() && !e.target?.closest?.('a,button')) go();
-      };
-      s.querySelector('.btn-start').addEventListener('click', go);
-      s.querySelector('.btn-garage').addEventListener('click', () => this.toggleMenu('garage', true));
-      window.addEventListener('keydown', key);
-    });
-  }
-
-  syncModeButton(active, running, touring) {
+  syncModeButton(active, touring) {
     const button = $('.run-change', this.el.codexM);
-    button.hidden = !running;
     button.dataset.mode = active || touring ? 'free' : 'challenge';
     button.textContent = touring ? '結束集星' : active ? '結束挑戰' : '開始守法挑戰';
-    $('.tour-change', this.el.codexM).hidden = !running || active || touring;
+    $('.tour-change', this.el.codexM).hidden = active || touring;
   }
 
   setChallenge(run, signal = '') {

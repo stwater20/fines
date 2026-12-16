@@ -15,7 +15,7 @@
 [![Three.js](https://img.shields.io/badge/three.js-r160-14213D?style=flat-square)](https://threejs.org/)
 [![No build step](https://img.shields.io/badge/build-none%20%E2%80%94%20static-12A150?style=flat-square)](#本機開發)
 
-<img src="docs/screenshots/home.jpg" alt="罰單物語首頁，雨後的台北街景與紅色跑房車" width="100%">
+<img src="docs/screenshots/home.jpg" alt="罰單物語首頁，星燈夜市旁的晴空小車與三種駕駛模式" width="100%">
 
 </div>
 
@@ -44,7 +44,7 @@
 
 ## 三種駕駛模式
 
-<img src="docs/screenshots/start.jpg" alt="開場可選自由探索、晴空集星或守法挑戰，右側可預覽自己的車" width="100%">
+在首頁選一種模式就能直接上路。點「開始遊戲」或直接造訪 `/play/` 會進入自由探索。
 
 <details>
 <summary>車庫與夜間試駕畫面</summary>
@@ -81,7 +81,7 @@
 | `Q` / `E` | 左 / 右方向燈 | | `R` | 檢舉三寶 |
 | `B` | 繫上安全帶 | | `H` | 喇叭 |
 | `C` | 切換視角 | | `N` | 日夜切換 |
-| `Tab` | 選單（圖鑑、成就、車庫） | | `Enter` | 開始駕駛 |
+| `Tab` | 選單（圖鑑、成就、車庫） | | `M` | 音效開關 |
 
 手機：左手 ◀ ▶ 轉向，右手油門與煞車，拇指上方的小按鈕打方向燈、繫安全帶、按喇叭、檢舉三寶。
 
@@ -123,9 +123,9 @@ fines/
 │   └── guides_data.py          #   專題內容
 ├── assets/
 │   ├── css/site.css            # 網站樣式與設計變數（:root）
-│   ├── css/home.css            # 首頁插畫動畫、駕駛模式與玩法說明
+│   ├── css/home.css            # 首頁實景、駕駛模式與玩法說明
 │   ├── css/game.css            # 遊戲 HUD 樣式
-│   ├── js/site.js              # 選單、動畫暫停、玩法說明、圖鑑搜尋與收藏
+│   ├── js/site.js              # 選單、實景切換、玩法說明、圖鑑搜尋與收藏
 │   ├── js/stats.js             # 交通數據圖表（SVG，無外部函式庫）
 │   ├── js/learn.js             # 交通學院測驗與翻牌
 │   ├── js/violations-data.js   # 由 build.py 產生，遊戲讀這份
@@ -150,14 +150,14 @@ fines/
 | `knock.js` | 可撞倒的路邊物件（傾倒、彈飛、碎片、自動復原） |
 | `signage.js` / `roadsigns.js` | 國道設施與台灣路牌 |
 | `batches.js` / `kit.js` | 合併幾何、貼圖圖集（效能） |
-| `ui.js` | HUD、罰單卡、圖鑑、開始畫面、觸控按鈕 |
+| `ui.js` | HUD、罰單卡、圖鑑、模式切換、觸控按鈕 |
 | `vehicles.js` / `toon.js` | 車輛模型與卡通材質 |
 | `showroom.js` | 車庫的 3D 旋轉展示台與燈光 |
 | `progress.js` / `radio.js` / `audio.js` | 成就與塗裝、廣播跑馬燈、合成音效 |
 
-首頁主視覺和三個模式的封面是寫實風格的宣傳圖，製作方式見 [美術來源與提示詞](docs/key-art.md)。雨絲、號誌、警燈和煞車燈在 `tools/art/chase.svg`，修改後請重跑 `python3 tools/build.py`。動畫可暫停，也會遵循裝置的「減少動態效果」設定。首頁「遊戲實景」使用 `docs/screenshots/` 的白天、夜晚和車庫截圖，遊戲內沿用原本的 3D 卡通渲染。
+首頁使用遊戲中星燈夜市旁的實景，詳見[取景方式與車輛來源](docs/key-art.md)。`?mode=stars` 直接進入晴空集星，`?mode=challenge` 直接進入守法挑戰。其他值或省略參數都會進入自由探索。
 
-首頁的三個模式入口都會先開啟模式選擇畫面。網址加上 `?mode=stars` 可預選晴空集星，加上 `?mode=challenge` 可預選守法挑戰，按「開始駕駛」後才會上路。
+修改遊戲模組、首頁樣式或網站腳本後，請執行 `python3 tools/build.py`。產生器會依檔案內容更新資源網址，包含遊戲透過 import map 載入的相依模組。
 
 若已安裝 Node.js 22.7 以上版本，可用 `node --test tools/*.test.mjs` 檢查挑戰計分和獎勵。網站本身仍是純靜態檔案。
 

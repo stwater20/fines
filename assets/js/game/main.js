@@ -92,8 +92,8 @@ const input = {
 };
 const KEYMAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'space' };
 addEventListener('keydown', (e) => {
-  if (state.finish || (!state.running && !ui.isMenuOpen())) return;
-  if (KEYMAP[e.code]) { input.keys[KEYMAP[e.code]] = true; if (state.running) e.preventDefault(); }
+  if (state.finish) return;
+  if (KEYMAP[e.code]) { input.keys[KEYMAP[e.code]] = true; e.preventDefault(); }
   else if (!e.repeat) input.tap(e.code);
   if (e.code === 'Tab') e.preventDefault();
 });
@@ -104,8 +104,17 @@ const ui = new UI(document.getElementById('ui'), input);
 const save = () => ui.save;
 const stats = () => ui.save.stats;
 const sound = new Sound();
+// The first control input on this page can unlock audio even on a direct visit.
+function unlockAudio() {
+  sound.init();
+  if (sound.ctx?.state === 'running') {
+    for (const event of audioEvents) removeEventListener(event, unlockAudio, true);
+  }
+}
+const audioEvents = ['keydown', 'pointerdown', 'pointerup'];
+for (const event of audioEvents) addEventListener(event, unlockAudio, true);
 
-const state = { running: false, paused: false, menu: false, garageCam: false, camMode: 0, clean: 0, shake: 0, zoneId: null, pending: [], dispatchAt: 0, tod: 0, hornElise: 0, sessionDrive: 0, pullStart: 0, achT: 0 };
+const state = { paused: false, menu: false, garageCam: false, camMode: 0, clean: 0, shake: 0, zoneId: null, pending: [], dispatchAt: 0, tod: 0, hornElise: 0, sessionDrive: 0, pullStart: 0, achT: 0 };
 
 /* ---------------- player ---------------- */
 const player = {
@@ -156,13 +165,17 @@ function selectMode(mode) {
 }
 ui.onChangeMode = mode => {
   selectMode(mode);
+  const url = new URL(location.href);
+  if (mode === 'free') url.searchParams.delete('mode');
+  else url.searchParams.set('mode', mode);
+  history.replaceState(null, '', url);
   ui.toggleMenu(null, false);
   if (tour.active) ui.info('先去星燈夜市！跟著地圖上的星星走。');
   else ui.info(challenge.active ? '守法挑戰開始！繫好安全帶，在速限內前進。' : '已切換為自由探索。');
 };
 ui.onSkin = (id, color) => { setSkin(id, color); sound.tick(); };
 ui.onMenu = (open, tab) => {
-  if (open) ui.syncModeButton(challenge.active, state.running, tour.active);
+  if (open) ui.syncModeButton(challenge.active, tour.active);
   state.menu = open; state.paused = open || police.state === 'ticket'; state.garageCam = open && tab === 'garage';
 };
 
@@ -467,7 +480,8 @@ applyTod(0, true);
 
 /* ---------------- camera ---------------- */
 let showroom, orbit = 0;
-const camPos = new THREE.Vector3(player.x - 12, 6, player.z), camLook = new THREE.Vector3();
+const camPos = new THREE.Vector3(player.x - 10.5, 4.6, player.z);
+const camLook = new THREE.Vector3(player.x + 4, 1.4, player.z);
 function updateCamera(dt) {
   const p = player, fx = Math.sin(p.h), fz = Math.cos(p.h);
   if (state.garageCam) {
@@ -509,11 +523,9 @@ const viewOff = { x: 0, y: 0 };
 function frameCamera(dt) {
   const W = innerWidth, H = innerHeight;
   const g = state.garageCam ? ui.garageViewOffset?.() : null; // {x,y} px or null
-  const intro = !state.running && !state.garageCam;
-  const vertical = W / H <= 1;
-  const tx = intro ? (vertical ? 0 : -W * .205) : g?.x || 0;
-  const ty = intro ? (vertical ? H * .23 : -H * .04) : g ? g.y || 0 : (state.camMode !== 2 && W / H < 0.8 ? H * .12 : 0);
-  const k = intro ? 1 : 1 - Math.exp(-dt * 6);
+  const tx = g?.x || 0;
+  const ty = g ? g.y || 0 : (state.camMode !== 2 && W / H < 0.8 ? H * .12 : 0);
+  const k = 1 - Math.exp(-dt * 6);
   viewOff.x += (tx - viewOff.x) * k; viewOff.y += (ty - viewOff.y) * k;
   if (!tx && !ty && Math.abs(viewOff.x) < 0.5 && Math.abs(viewOff.y) < 0.5) {
     viewOff.x = viewOff.y = 0;
@@ -530,7 +542,7 @@ function handleTaps() {
     if (state.finish || (state.paused && !state.menu)) continue;
     if (code === 'Tab') { ui.toggleMenu(null); continue; }
     if (code === 'Escape' && ui.isMenuOpen()) { ui.toggleMenu(null, false); continue; }
-    if (!state.running || state.paused) continue;
+    if (state.paused) continue;
     if (code === 'KeyB') {
       player.belt = !player.belt; sound.tick();
       ui.info(player.belt ? '已繫上安全帶 ✔' : '解開了安全帶');
@@ -643,7 +655,7 @@ function frame(now) {
     camera.layers.set(0);
     orbit = 0;
   }
-  if (state.running && !state.paused) {
+  if (!state.paused) {
     updatePlayer(dt);
     traffic.update(dt, world.time, [player, police.active ? police : { x: 1e5, z: 1e5 }], player);
     const suppress = police.state === 'pull' || police.state === 'ticket';
@@ -691,17 +703,9 @@ function frame(now) {
         }
       }
     }
-  } else if (!state.running && !state.garageCam) {
-    // Place the actual selected vehicle beside the mode chooser, or above it on phones.
-    const sway = reducedMotion.matches ? 0 : Math.sin(world.time * .38) * .46;
-    const distance = Math.max(5.7, (camera.aspect <= 1 ? 6.1 : 8.15) / camera.aspect) * (player.r / 2);
-    // Pull back along the street on portrait screens, clear of the treetops.
-    const side = 3 + sway;
-    camera.position.set(player.x + Math.sqrt(distance ** 2 - side ** 2), 1 + distance * .205, player.z + side);
-    camera.lookAt(player.x, 1, player.z);
   }
   if (state.camOverride) state.camOverride(camera, dt); // debug / key-art camera (window.__fines)
-  else if (state.running || state.garageCam) updateCamera(dt);
+  else updateCamera(dt);
   frameCamera(dt);
   const p = player;
   sunL.position.set(p.x - 60, 110, p.z - 50);
@@ -717,7 +721,7 @@ function frame(now) {
   ui.setStatus({ belt: player.belt, phone: player.phone, sigL: player.sigL, sigR: player.sigR, blink, drunk: player.drunk });
   ui.setDrunk(Math.max(0, player.drunk));
   mmT -= dt;
-  if (mmT <= 0 && state.running) {
+  if (mmT <= 0) {
     mmT = 0.1;
     ui.drawMinimap(player, police.active ? police : null, traffic.cars, world.drinkSpot, { tour, amb: chaos.amb.active ? chaos.amb.mesh.position : null, temple: world.temple, reporters: chaos.reporters, districts: worldMod.DISTRICTS });
   }
@@ -729,19 +733,8 @@ window.__fines = { player, police, state, world, traffic, rules, chaos, ui, came
 setInterval(() => storeSave(save()), 5000);
 addEventListener('pagehide', () => storeSave(save()));
 
-ui.startScreen().then(mode => {
-  selectMode(mode);
-  sound.init();
-  if (ui.isMenuOpen()) ui.toggleMenu(null, false);
-  state.running = true;
-  state.paused = false;
-  state.garageCam = false;
-  camPos.set(player.x - 12, 5, player.z);
-  camLook.set(player.x + 4, 1.4, player.z);
-  viewOff.x = viewOff.y = 0;
-  state.zoneId = zoneAt(player.x, player.z).id;
-  ui.zoneBanner(zoneAt(player.x, player.z));
-});
+// A missing or unrecognized mode leaves both missions off (free drive).
+selectMode(new URLSearchParams(location.search).get('mode'));
 
 // 開發用：?debug 可從主控台觸發事件
 if (new URLSearchParams(location.search).has('debug')) window.__game = { ui, state, challenge, tour, onViolation, issueTickets, police, radioLine, player, camera, scene, renderer, world, traffic, composer };

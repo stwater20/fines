@@ -1,79 +1,71 @@
-/* The photograph and the light positions share one 1921 × 819 frame. */
-.home { --edge: max(5.7vw, (100vw - 1510px)/2); }
+/* Use the in-game camera, wordmark and colour scheme for the mode selector. */
+.site.home { --acid: #ffe137; --coal: #111117; --edge: max(5.7vw, (100vw - 1510px)/2); }
 .home .hero {
   position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center;
-  min-height: 42.6vw; color: white; background: var(--coal);
+  min-height: 46vw; padding-block: clamp(40px, 4.5vw, 86px); color: white; background: var(--coal);
 }
-.home .scene {
-  width: 100%; position: absolute; top: 50%; right: 0; transform: translateY(-50%);
-  pointer-events: none; z-index: -3;
-}
-.home .scene img, .home .chase { display: block; width: 100%; height: auto; }
-.home .chase { position: absolute; inset: 0; }
+.home .scene { position: absolute; inset: 0 -9% 0 auto; width: 84%; z-index: -3; }
+.home .scene img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 54% 50%; }
+.home .hero::before, .home .hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
 .home .hero::before {
-  content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none;
-  background: linear-gradient(90deg,#05070aa1,transparent 46%),linear-gradient(0deg,var(--coal) 0%,transparent 17%);
+  z-index: -2; background: linear-gradient(0deg,var(--coal),transparent 17%),
+    linear-gradient(101deg,var(--coal) 29%, #111117ec 35%, #1111178a 43%, transparent 54%);
 }
-.home .hero-inner { margin-left: 5.7vw; padding-bottom: 1.2vw; }
+.home .hero::after {
+  z-index: -1; background: radial-gradient(#fff1 1.4px, transparent 1.6px) 0 0/9px 9px;
+  mask-image: linear-gradient(105deg, black, transparent 50%);
+}
+.home .hero-inner { width: min(38vw, 660px); margin-left: 5.7vw; }
 .home .overline {
-  display: flex; align-items: center; gap: 1em; font: 700 max(13px, 1.03vw)/1.3 var(--sans);
-  letter-spacing: .19em; width: fit-content; color: var(--acid);
+  display: flex; align-items: center; gap: .85em; font: 700 clamp(13px,1.03vw,18px)/1.4 var(--sans);
+  letter-spacing: .15em; color: var(--acid);
 }
-.home .overline span { font: italic 900 1.3em/1 Arial, sans-serif; letter-spacing: .08em; }
-.home .overline span::after { content: ""; display: inline-block; margin-left: .8em; height: 2px; width: 2.3em; background: currentColor; vertical-align: middle; }
-.home .hero h1 {
-  margin: .9vw 0 1.75vw -.045em; font: 900 8.25vw/1.12 var(--sans); color: white;
-  letter-spacing: -.04em; transform: skew(-8deg); width: fit-content;
+.home .overline span { font: italic 900 1.32em/1 Arial, sans-serif; letter-spacing: .08em; }
+.home .overline span::after { content: ""; display: inline-block; margin-left: .8em; height: 2px; width: 2em; background: currentColor; vertical-align: middle; }
+.home .hero h1 { margin: .8vw -3% .7vw -4%; }
+.home .hero h1 img { display: block; width: 100%; height: auto; }
+.home .hero .lead { margin: 0; color: #f0f0f4; font-size: clamp(15px,1.28vw,21px); font-weight: 500; letter-spacing: .055em; }
+.home .drive-modes { display: grid; gap: clamp(10px,.85vw,16px); margin-block: clamp(20px,1.8vw,34px) 12px; }
+.home .mode {
+  display: grid; grid-template-columns: 1.3em auto 1fr 1em; align-items: center; column-gap: .64em;
+  padding: .78em .95em; color: white; isolation: isolate; position: relative;
+  font: 700 clamp(18px,1.5vw,26px)/1.3 var(--sans); transition: transform .18s;
 }
-.home .hero .lead {
-  margin: 0; font-size: max(15px, 1.28vw); font-weight: 500; line-height: 1.86; color: #f4f4f4;
-  letter-spacing: .055em; text-shadow: 0 2px 5px #000;
+.home .mode::before {
+  content: ""; position: absolute; inset: 0; transform: skewX(-7deg); border: 1px solid #ffffff57;
+  background: #27272ff2; border-radius: 6px; z-index: -1; transition: background-color .18s;
 }
-.home .cta { align-items: center; margin-top: 2.2vw; gap: 1.1vw; }
-.home .drive-btn {
-  display: inline-flex; justify-content: center; align-items: center; gap: .5em;
-  font: 900 max(17px, 1.41vw)/1.15 var(--sans); letter-spacing: .065em;
-  min-height: 3.05em; padding: 0 1.65em; color: var(--coal); background: var(--acid);
-  border-radius: 3px; transition: background-color .18s, transform .18s; white-space: nowrap;
+.home .mode strong { font-weight: 900; letter-spacing: .045em; transform: skewX(-6deg); }
+.home .mode span {
+  margin-left: .2em; padding-left: .95em; border-left: 1px solid #fff5; color: #d3d3dc;
+  font: 500 clamp(14px,1.05vw,18px)/1.35 var(--sans);
 }
-.home .drive-btn svg { width: 1.12em; height: 1.12em; }
-.home .drive-btn .i { width: 1.4em; height: 1.4em; margin-left: -.5em; }
-.home .guide-btn { color: white; background: #090a0c85; border: 1px solid #fffc; font-weight: 700; }
-.home .drive-btn:hover { background: white; color: var(--coal); transform: translateY(-2px); }
-.home .film-controls {
-  position: absolute; right: 4.5vw; bottom: 1.5vw; display: flex; align-items: center;
-  gap: 16px; color: #fff;
-}
-.home .scene-link, .home .motion-toggle {
-  cursor: pointer; color: inherit; background: none; border: none; padding: 6px 0;
-  font: 700 15px/1.2 var(--sans); text-shadow: 0 1px 4px #000;
-}
-.home .scene-link { display: flex; align-items: center; gap: .55em; }
-.home .motion-toggle { width: 40px; height: 40px; padding: 9px; border: 1px solid #fff8; border-radius: 50%; background: #0c0e1099; }
-.home .motion-toggle svg { display: block; width: 100%; height: 100%; }
-.home .film-controls > :hover { color: var(--acid); border-color: var(--acid); }
+.home .mode .i { width: 1.17em; height: 1.17em; }
+.home .mode > :first-child { justify-self: center; color: var(--acid); }
+.home .mode i { font: normal 1.15em/1 Arial,sans-serif; }
+.home .mode > :last-child { justify-self: end; }
+.home .mode:is(.free-drive,:hover,:focus-visible) { color: var(--coal); }
+.home .mode:is(.free-drive,:hover,:focus-visible)::before { background: var(--acid); border-color: transparent; }
+.home .mode:is(.free-drive,:hover,:focus-visible) > :is(:first-child,span) { color: inherit; border-color: #15151a57; }
+.home .mode:is(:hover,:focus-visible) { transform: translateX(5px); }
+.home .free-drive:is(:hover,:focus-visible)::before { background: white; }
+.home .hero-links { display: flex; gap: 26px; }
+.home .hero-links a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; font-weight: 700; color: #ececf1; }
+.home .hero-links a:hover { color: var(--acid); }
 .home .hero :focus-visible { outline-color: white; outline-offset: 5px; }
-.chase :is(.drizzle,.stoplight,.brake-lights,.beacon) { opacity: 0; }
-@media (prefers-reduced-motion: no-preference) {
-  .chase .beacon { animation: beacon 1.9s ease-out infinite; }
-  .chase .red { animation-delay: -.95s; }
-  .chase .stoplight { animation: signal 10s linear infinite; }
-  .chase .brake-lights { animation: brake 10s ease-in-out infinite; }
-  .chase .drizzle { opacity: .16; animation: rain .94s linear infinite; }
-  .chase .near { opacity: .1; animation-duration: .72s; }
-  .home :is(.paused, .offscreen) .chase * { animation-play-state: paused; }
+.home .drive-btn {
+  display: inline-flex; justify-content: center; align-items: center; gap: .5em; font-weight: 900;
+  min-height: 3em; padding: 0 1.65em; color: var(--coal); background: var(--acid);
+  border: 2px solid; border-radius: 6px; transition: background-color .18s;
 }
-@keyframes rain { to { transform: translateY(258px); } }
-@keyframes beacon { 0%, 50%, 100% { opacity: 0; } 16%, 22% { opacity: 1; } }
-@keyframes signal { 0%, 56%, 94%, 100% { opacity: 0; } 57%, 93% { opacity: 1; } }
-@keyframes brake { 0%, 58%, 99%, 100% { opacity: 0; } 62%, 93% { opacity: .96; } }
+.home .drive-btn:hover { background: white; }
+.home .drive-btn .i { width: 1.4em; height: 1.4em; margin-left: -.5em; }
 
-/* Driving modes and in-game photography */
+/* In-game screenshots and traffic resources */
 .home .band { width: min(1510px, 88.6%); padding: clamp(44px,5.2vw,84px) 0 8px; }
-.home .features, .home .gameplay {
+.home .gameplay {
   width: 100%; padding-inline: var(--edge); background: var(--coal); color: white;
 }
-.home .features { padding-top: clamp(18px,1.85vw,38px); }
 .home .sec-head {
   flex-direction: row; gap: 18px; align-items: baseline; margin-bottom: clamp(20px, 1.85vw, 32px);
   text-align: left;
@@ -86,27 +78,11 @@
 .home .sec-head h2::before {
   content: ""; width: .15em; height: .96em; transform: skewX(-12deg); background: #e17700;
 }
-.home :is(.features,.gameplay) h2::before { background: var(--acid); }
+.home .gameplay h2::before { background: var(--acid); }
 .home .sec-head p {
   margin: 0; font: 700 clamp(12px,.95vw,16px)/1 Arial, sans-serif; color: inherit;
   letter-spacing: .13em; opacity: .66;
 }
-.home .drive-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(16px, 1.85vw, 36px); }
-.home .mode { display: block; color: white; }
-.home .mode-shot { position: relative; overflow: hidden; aspect-ratio: 2.04; border-radius: 3px; background: #14181b; }
-.home .mode-shot img {
-  position: absolute; left: 0; top: 0; width: 100%; height: auto; transition: scale .45s;
-  translate: 0 -.3%; transform-origin: center 16.67%;
-}
-.home .star-trip img { translate: 0 -33.69%; transform-origin: center; }
-.home .mode:last-child img { translate: 0 -67.05%; transform-origin: center 83.33%; }
-.home .mode-desc { position: relative; padding: 18px 32px 20px 0; border-bottom: 1px solid #fff3; }
-.home .mode h3 { margin: 0 0 .25em; color: inherit; font-size: clamp(22px,1.78vw,32px); }
-.home .mode p { margin: 0; font-size: clamp(14px,1.06vw,18px); line-height: 1.6; color: #c6c7c9; }
-.home .mode .i { position: absolute; right: 2px; top: 23px; width: 25px; height: 25px; transform: rotate(-42deg); }
-.home .mode:hover { color: var(--acid); }
-.home .mode:hover .mode-desc { border-color: currentColor; }
-.home .mode:hover img { scale: 1.04; }
 .home .gameplay { padding-block: clamp(40px,5.2vw,84px); scroll-margin-top: 66px; }
 .home .gameplay-inner { display: grid; grid-template-columns: 4fr 6fr; align-items: center; gap: 6vw; }
 .home .gameplay-inner > div > p { margin: 0; color: #cecfd2; line-height: 1.95; }
@@ -154,33 +130,34 @@ html:has(dialog[open]) { overflow: hidden; }
 }
 .home #touch p { text-align: left; margin-top: 15px; }
 .home #how .drive-btn { margin-top: 22px; font-size: 18px; }
-@media (min-width: 761px) and (max-width: 1060px) {
-  .home .hero .lead { font-size: 1.63vw; }
-  .home .drive-btn { padding: 0 1.35em; font-size: 1.95vw; }
-  .home .film-controls { bottom: 1vw; }
+@media (min-width: 761px) and (max-width: 1120px) {
+  .home .hero-inner { width: 42%; margin-left: 4.5%; }
+  .home .mode { padding-inline: .8em; column-gap: .45em; font-size: 17px; }
+  .home .mode span { font-size: 13px; padding-left: .6em; margin: 0; }
+  .home .scene { right: -12%; height: min(100%, 49vw); mask-image: linear-gradient(black 80%, transparent); }
+  .home .hero::before { background: linear-gradient(101deg,var(--coal) 32%, #111117eb 40%, transparent 55%); }
   .home .gameplay-inner { grid-template-columns: 1fr 1.3fr; gap: 3vw; }
   .home .gameplay-inner > div > p { font-size: 15px; }
 }
 @media (max-width: 760px) {
-  .home .hero { display: block; padding: 69vw 0 34px; }
-  .home .scene { width: 184%; right: -4%; top: 0; transform: none; }
-  .home .hero::before { background: linear-gradient(transparent 51vw,var(--coal) 77vw); }
-  .home .hero-inner { margin-inline: 6vw; padding: 0; }
-  .home .overline { font-size: 11px; }
-  .home .hero h1 { font-size: clamp(54px,15.2vw,86px); margin-block: 9px 16px; }
-  .home .hero .lead { font-size: clamp(14px,3.6vw,17px); letter-spacing: .015em; }
-  .home .cta { margin-top: 21px; gap: 12px; }
-  .home .drive-btn { font-size: clamp(16px, 4.25vw, 19px); padding: 0 1.25em; }
-  .home .film-controls { top: 12px; right: 4vw; bottom: auto; }
-  .home .scene-link { font-size: 13px; text-shadow: 0 1px 3px #000, 0 0 10px #000; }
-  .home .motion-toggle { width: 35px; height: 35px; padding: 7px; }
-  .home .features { padding-block: 16px 0; }
+  .home .hero { display: block; padding: min(62vw, 342px) 0 14px; }
+  .home .scene { inset: 0 0 auto; width: 100%; height: min(79vw,440px); }
+  .home .scene img { object-position: 64% 46%; }
+  .home .hero::before { height: min(79vw, 440px); background: linear-gradient(transparent 56%,var(--coal) 99%); }
+  .home .hero::after { mask-image: linear-gradient(transparent 30%, black); }
+  .home .hero-inner { width: min(88%, 435px); margin: auto; text-align: center; }
+  .home .overline { display: none; }
+  .home .hero h1 { width: 95%; margin: 0 auto 10px; }
+  .home .hero .lead { font-size: clamp(14px, 3.6vw, 17px); letter-spacing: .02em; }
+  .home .drive-modes { margin: 18px 0 8px; text-align: left; }
+  .home .mode { padding: .9em .8em; column-gap: .55em; }
+  .home .mode span { font-size: 13px; padding-left: .75em; margin: 0; }
+  .home .hero-links { justify-content: center; gap: 32px; }
   .home .sec-head { gap: 14px; margin-bottom: 16px; }
   .home .sec-head h2 { font-size: 24px; }
   .home .sec-head p { font-size: 11px; }
-  .home .drive-modes, .home .gameplay-inner { grid-template-columns: 1fr; gap: 24px; }
-  .home .mode-desc { padding: 13px 28px 16px 0; }
-  .home .mode .i { top: 14px; }
+  .home .gameplay { padding-top: 26px; }
+  .home .gameplay-inner { grid-template-columns: 1fr; gap: 18px; }
   .home .gameplay-inner > div > p { font-size: 15px; }
   .home .home-stats .s-tile { padding: 14px 10px; }
   .home .how-inner { padding: 18px 14px 24px; }
@@ -188,15 +165,10 @@ html:has(dialog[open]) { overflow: hidden; }
   .home .how-intro img { width: min(100%, 260px); }
   .home .keys:not([hidden]) { grid-template-columns: 1fr; }
 }
-@media (min-width: 590px) and (max-width: 760px) {
-  .home .scene { width: 147%; right: 0; }
-  .home .hero::before { background: linear-gradient(transparent 42vw,var(--coal) 62vw); }
-  .home .hero { padding-top: 56vw; }
-}
-@media (max-width: 360px) {
-  .home .drive-btn { padding: 0 1em; font-size: 15px; }
+@media (max-width: 369px) {
+  .home .mode { font-size: 16px; padding-inline: .62em; gap: .32em; }
+  .home .mode span { padding-left: .45em; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .home .motion-toggle { display: none; }
-  .home .mode:hover img { scale: 1; }
+  .home .mode:is(:hover,:focus-visible) { transform: none; }
 }

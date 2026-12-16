@@ -37,7 +37,7 @@
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "罰單物語", "alternateName": "FINES", "url": "https://fines.sectools.tw/", "inLanguage": "zh-TW", "description": "罰單物語是一款 3D 開放世界駕駛遊戲：在城市裡只要違反台灣交通法規，警察就會出現開罰單。同時收錄闖紅燈、超速、未禮讓行人等違規的法條、罰鍰與情境解說。", "publisher": {"@type": "Organization", "name": "SecTools.tw", "url": "https://sectools.tw/", "description": "第一個繁體中文開源資安推廣網站", "sameAs": ["https://github.com/stwater20"]}, "author": {"@type": "Person", "name": "Sean S. Chen", "url": "https://sectools.tw/about/sean"}, "datePublished": "2026-12-08", "dateModified": "2026-12-16"}</script>
 <script type="application/ld+json">{"@type": "Organization", "name": "SecTools.tw", "url": "https://sectools.tw/", "description": "第一個繁體中文開源資安推廣網站", "sameAs": ["https://github.com/stwater20"], "@context": "https://schema.org"}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "罰單物語", "url": "https://fines.sectools.tw/play/", "genre": ["Driving", "Open world", "Educational"], "gamePlatform": "Web browser", "applicationCategory": "Game", "operatingSystem": "Any", "inLanguage": "zh-TW", "description": "罰單物語是一款 3D 開放世界駕駛遊戲：在城市裡只要違反台灣交通法規，警察就會出現開罰單。同時收錄闖紅燈、超速、未禮讓行人等違規的法條、罰鍰與情境解說。", "image": "https://fines.sectools.tw/assets/img/og.png", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "TWD"}, "publisher": {"@type": "Organization", "name": "SecTools.tw", "url": "https://sectools.tw/", "description": "第一個繁體中文開源資安推廣網站", "sameAs": ["https://github.com/stwater20"]}, "author": {"@type": "Person", "name": "Sean S. Chen", "url": "https://sectools.tw/about/sean"}, "sameAs": ["https://github.com/stwater20/fines"], "isAccessibleForFree": true}</script>
-<link rel="stylesheet" href="assets/css/home.css">
+<link rel="stylesheet" href="assets/css/home.css?v=ab315c475fea">
 </head>
 <body class="site home">
 <svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false"><defs>
@@ -75,90 +75,31 @@
 <path d="M9 5h10c4 0 5 3 6 8l1 5c0 4-4 4-6 1l-2-3h-8l-2 3c-2 3-6 3-6-1l1-5c1-5 2-8 6-8Z"/><path d="M7 11h5m-2.5-2.5v5m8-1.5h.1m3-2.5h.1"/></svg>開始遊戲</a>
 </header>
 <main id="main">
-<section class="hero">
-  <div class="scene" aria-hidden="true">
-    <img fetchpriority="high" src="assets/img/taipei-dusk.webp" width="1921" height="819" alt="">
-    <svg class="chase" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1921 819" aria-hidden="true">
-  <!-- Positions follow taipei-dusk.webp. Keep the actual photograph still. -->
-  <defs>
-    <radialGradient id="blue-light">
-      <stop stop-color="white"/><stop offset=".14" stop-color="#50cbff"/><stop offset=".34" stop-color="#0355ff" stop-opacity=".8"/><stop offset="1" stop-color="#162bff" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="red-light">
-      <stop stop-color="#fff9d5"/><stop offset=".11" stop-color="#ff926e"/><stop offset=".32" stop-color="#ff1a0b" stop-opacity=".8"/><stop offset="1" stop-color="#ff0019" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="braking">
-      <stop stop-color="#ff2913" stop-opacity=".7"/><stop offset=".28" stop-color="#ff1218" stop-opacity=".45"/><stop offset="1" stop-color="#fb0011" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="rain-lines" width="325" height="258" patternUnits="userSpaceOnUse">
-      <path d="M10 36l-2 10M61 223l-3 13M142 88l-3 11M190 187l-1 6M259 63l-3 14M296 118l-2 9M43 156l-3 13M182 12l-2 8M112 78l-1 6M131 149l-1 5M266 214l-2 10M229 24l-2 12M20 86l-1 4M94 177l-3 11" stroke="#dbe9ff" stroke-linecap="round" stroke-width="1.1"/>
-    </pattern>
-  </defs>
-  <g class="beacon blue">
-    <circle fill="url(#blue-light)" cx="870" cy="506" r="40"/>
-    <ellipse fill="url(#blue-light)" cx="869" cy="506" rx="59" ry="3"/>
-    <ellipse fill="url(#blue-light)" cx="870" cy="564" rx="22" ry="44" opacity=".52"/>
-    <ellipse fill="#176bff" cx="870" cy="598" rx="12" ry="1.6"/>
-  </g>
-  <g class="beacon red">
-    <circle fill="url(#red-light)" cx="884" cy="506" r="40"/>
-    <ellipse fill="url(#red-light)" cx="885" cy="506" rx="60" ry="3"/>
-    <ellipse fill="url(#red-light)" cx="886" cy="567" rx="23" ry="47" opacity=".56"/>
-    <ellipse fill="#ff3333" cx="886" cy="590" rx="11" ry="1.4"/>
-  </g>
-  <g class="stoplight">
-    <circle fill="url(#red-light)" cx="1014" cy="359" r="31"/>
-    <circle fill="#ff3021" cx="1014" cy="359" r="7.5"/>
-    <ellipse fill="url(#braking)" cx="1006" cy="682" rx="43" ry="110" opacity=".75"/>
-  </g>
-  <g class="brake-lights" fill="url(#braking)">
-    <ellipse cx="1443" cy="477" rx="145" ry="71"/>
-    <ellipse cx="1741" cy="478" rx="99" ry="57"/>
-    <ellipse cx="1494" cy="766" rx="232" ry="46" transform="rotate(12 1494 766)"/>
-    <ellipse cx="1771" cy="738" rx="144" ry="33" transform="rotate(12 1771 738)"/>
-    <path fill="none" stroke="#ffed9c" stroke-width="4" stroke-linecap="round" d="M1379 462l5 18h64m14 0h59m187 0h37m7 2h18"/>
-  </g>
-  <g fill="url(#rain-lines)">
-    <rect class="drizzle" x="-100" y="-258" width="2200" height="1080"/>
-    <g transform="translate(113 -61) scale(1.6)"><rect class="drizzle near" x="-160" y="-258" width="1470" height="840"/></g>
-  </g>
-</svg>
-
+<section class="hero" aria-labelledby="game-name">
+  <div class="scene">
+    <img fetchpriority="high" src="assets/img/market.webp" width="1920" height="1080" alt="遊戲實景，紅色小車停在星燈夜市前">
   </div>
   <div class="hero-inner">
-    <div class="overline"><span>FINES</span>台灣開放世界駕駛遊戲</div>
-    <h1>罰單物語</h1>
-    <p class="lead">從夜市巷口到國道，整座晴空市任你開。<br>闖過一盞紅燈，後照鏡裡就多了兩道光。</p>
-    <div class="cta">
-      <a class="drive-btn" href="play/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>開始遊戲</a>
-      <a class="drive-btn guide-btn" href="#how" data-how>
-        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"><path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20"/></svg>玩法說明
+    <div class="overline"><span>FINES</span>台灣 3D 開放世界駕駛遊戲</div>
+    <h1 id="game-name"><img src="assets/img/wordmark.svg" width="488" height="144" alt="罰單物語"></h1>
+    <p class="lead">從夜市巷口開上國道，今天想怎麼玩？</p>
+    <nav class="drive-modes" aria-label="選擇駕駛模式，直接開始遊戲">
+      <a href="play/?mode=free" class="mode free-drive">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-city"/></svg><strong>自由探索</strong><span>收集 22 種違規罰單</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>
       </a>
+      <a href="play/?mode=stars" class="mode star-trip">
+        <i aria-hidden="true">★</i><strong>晴空集星</strong><span>跟著雷達集滿 3 顆星</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>
+      </a>
+      <a href="play/?mode=challenge" class="mode">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-shield"/></svg><strong>守法挑戰</strong><span>連續守法駕駛 500 公尺</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>
+      </a>
+    </nav>
+    <div class="hero-links">
+      <a class="guide-btn" href="#how" data-how>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20"/></svg>玩法說明
+      </a>
+      <a href="#in-game" class="scene-link"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-cam"/></svg>遊戲實景</a>
     </div>
-  </div>
-  <div class="film-controls">
-    <a href="#in-game" class="scene-link"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3Z"/><circle cx="12" cy="13.5" r="3.5"/></svg>遊戲實景</a>
-    <button type="button" class="motion-toggle" aria-label="暫停動畫" title="暫停動畫" hidden>
-    <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>
-    </button>
-  </div>
-</section>
-
-<section class="band features">
-  <div class="sec-head"><span class="sec-orn" aria-hidden="true"><svg viewBox="0 0 60 100" focusable="false"><use href="#lt"/></svg></span><h2>駕駛模式</h2><p>DRIVE MODES</p></div>
-  <div class="drive-modes">
-    <a href="play/" class="mode">
-      <div class="mode-shot"><img src="assets/img/drives.webp" width="1024" height="1536" loading="lazy" alt=""></div>
-      <div class="mode-desc"><h3>自由探索</h3><p>逛夜市、上國道，收集 22 種罰單。</p><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></div>
-    </a>
-    <a href="play/?mode=stars" class="mode star-trip">
-      <div class="mode-shot"><img src="assets/img/drives.webp" width="1024" height="1536" loading="lazy" alt=""></div>
-      <div class="mode-desc"><h3>晴空集星</h3><p>沿雷達走訪三站，解鎖橘子汽水號。</p><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></div>
-    </a>
-    <a href="play/?mode=challenge" class="mode">
-      <div class="mode-shot"><img src="assets/img/drives.webp" width="1024" height="1536" loading="lazy" alt=""></div>
-      <div class="mode-desc"><h3>守法挑戰</h3><p>守法開滿 500 公尺，贏得晴空特仕版。</p><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></div>
-    </a>
   </div>
 </section>
 
@@ -166,7 +107,7 @@
   <div class="gameplay-inner">
     <div>
       <div class="sec-head"><span class="sec-orn" aria-hidden="true"><svg viewBox="0 0 60 100" focusable="false"><use href="#lt"/></svg></span><h2>遊戲實景</h2><p>IN GAME</p></div>
-      <p>進入 3D 晴空市，沿著中正路開到星燈夜市。想看看不同時段的街景，可以在遊戲中按 N 切換白天、黃昏和夜晚。</p>
+      <p>繫上安全帶，沿中正路開往星燈夜市。按 Tab 或點手機的「選單」就能換模式、進車庫。集滿三顆星可解鎖橘子汽水號，完成守法挑戰則可獲得晴空特仕版。</p>
       <div class="view-picker" role="group" aria-label="選擇遊戲實景" hidden>
         <button type="button" aria-pressed="true" data-shot="game">白天</button>
         <button type="button" aria-pressed="false" data-shot="night">夜晚</button>
@@ -310,6 +251,6 @@
   <nav class="foot-more" aria-label="SecTools.tw 其他作品"><span class="fm-h">SecTools 其他作品</span><a href="https://train.sectools.tw/" target="_blank" rel="noopener">火車駕駛模擬</a><a href="https://car.sectools.tw/" target="_blank" rel="noopener">停好停滿</a><a href="https://airplane.sectools.tw/" target="_blank" rel="noopener">資安航空</a><a href="https://taxi.sectools.tw/" target="_blank" rel="noopener">計程車跳表估算</a><a href="https://oil-price.sectools.tw/" target="_blank" rel="noopener">台灣油價預測</a><a href="https://password.sectools.tw/" target="_blank" rel="noopener">密碼外洩查詢</a><a class="all" href="https://sectools.tw/tools" target="_blank" rel="noopener">全部作品<svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a></nav>
   <p class="foot-copy"><span>© 2026 <a href="https://sectools.tw/" target="_blank" rel="noopener">SecTools.tw</a></span><span>罰單物語 FINES</span><span>Coded by <a href="https://sectools.tw/about/sean" target="_blank" rel="noopener">Sean S. Chen</a></span><span><a href="https://github.com/stwater20/fines/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a></span></p>
 </footer>
-<script src="assets/js/site.js" defer></script>
+<script src="assets/js/site.js?v=05ac6ca0ecb4" defer></script>
 </body>
 </html>

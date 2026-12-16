@@ -139,7 +139,6 @@ body.fast #ui::before {
 #ui .hud-bl { left: calc(var(--m) + var(--sal)); bottom: calc(var(--m) + var(--sab)); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 #ui .hud-br { right: calc(var(--m) + var(--sar)); bottom: calc(var(--m) + var(--sab)); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 #ui.quest-open .hud-tl { z-index: 4; } /* 展開的任務面板蓋在通知膠囊之上 */
-#ui.pre .hud, #ui.pre .topstack, #ui.pre .touch,
 #ui.modal-open .hud, #ui.modal-open .topstack, #ui.modal-open .touch { opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s .3s; }
 
 /* ---------------------------------------------------------------- quest */
@@ -176,7 +175,7 @@ body.fast #ui::before {
 #ui .money.is-wanted .w-lab { color: var(--hud-red); font-weight: 700; }
 
 #ui .keys-hint {
-  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; max-width: 300px;
+  display: grid; grid-template-columns: repeat(4, max-content); gap: 6px 14px;
   padding: 6px 12px; border-radius: 16px; font: 500 13px/1.6 var(--sans); color: var(--hud-fg2);
   background: var(--hud-glass);
 }
@@ -732,7 +731,7 @@ body.fast #ui::before {
 #ui .sh-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px 12px 24px; border-top: 1px solid rgba(57, 85, 134,.14); font: 500 14px/1.5 var(--sans); color: var(--ink-2); }
 #ui .sh-help a { color: #1A4A9E; font-weight: 600; text-decoration: none; pointer-events: auto; }
 #ui .sh-help a:hover { text-decoration: underline; }
-#ui .sh-help kbd { font-size: 12px; }
+#ui .sh-help { display: flex; gap: 16px; align-items: center; }
 
 /* 圖鑑卡 */
 #ui .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 12px; }
@@ -806,85 +805,14 @@ body.fast #ui::before {
 #ui .codex-modal.garage .seg { order: 3; width: 100%; }
 #ui .codex-modal.garage .seg button { flex: 1; justify-content: center; padding: 0 8px; }
 
-/* The opening camera frames the car in the space beside this panel. */
-#ui .start {
-  z-index: 9; isolation: isolate; overflow: auto; padding: max(16px, var(--sat)) max(5vw, var(--sal)) max(16px, var(--sab));
-  background: linear-gradient(102deg, #0b0b10 12%, #0b0b10ed 29%, #0b0b1099 41%, transparent 53%);
-}
-#ui .start::before {
-  content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
-  background: radial-gradient(#cecdff30 1px, transparent 1.4px) 0 0 / 6px 6px;
-  mask-image: linear-gradient(110deg, black, transparent 40%);
-}
-#ui.garage-open .start { visibility: hidden; }
-#ui .start-inner { margin: auto 0; width: clamp(330px, 34vw, 490px); }
-#ui .start-logo { display: block; width: 112%; height: auto; margin: 0 -6% 5%; }
-#ui .drive-panel h2, #ui .finish-panel h2 { margin: 0 0 18px; font: 900 clamp(21px, 2vw, 28px)/1.3 var(--sans); transform: skew(-9deg); }
-#ui .drive-panel h2 small { font: 900 13px Arial,sans-serif; color: var(--acid); margin-left: .4em; }
-#ui .mode-choices, #ui .start-btns, #ui .finish-panel form { display: flex; gap: 12px; }
-#ui .mode-choices { gap: 8px; }
-#ui .mode-choices button {
-  white-space: nowrap;
-  cursor: pointer; flex: 1; font-weight: 900; padding: 11px 4px; border: 2px solid #ffffff5c;
-  border-radius: 6px; background: #27272df2; transition: background .18s, border-color .18s;
-  transform: skew(-8deg); font-size: clamp(15px,1.35vw,20px); letter-spacing: .025em;
-}
-#ui .mode-choices button[aria-pressed=true] { background: white; color: var(--ink); border-color: white; }
-#ui .mode-choices button[aria-pressed=true]::before { content: ""; display: inline-block; margin-right: .5em; width: .49em; height: .72em; background: currentColor; clip-path: polygon(0 0,100% 50%,0 100%); }
-#ui .mode-choices button:hover, #ui .mode-choices button:focus-visible { border-color: var(--acid); }
-#ui .mode-info {
-  text-align: left; margin: 20px 0 26px; color: #fff; line-height: 1.65; text-wrap: balance;
-  font-size: clamp(15px, 1.2vw, 18px); font-weight: 600; min-height: 3.3em;
-  padding-left: 14px; border-left: 4px solid var(--acid); text-shadow: 0 1px 4px #111;
-}
-#ui .start-btns .gbtn { padding: 0 8px; min-height: 54px; font-size: clamp(16px, 1.4vw, 20px); flex: 1; }
-#ui .start-btns .btn-start { flex: 1.2; }
-#ui .start-btns .btn-garage { --b-bg: #121217cc; color: white; border-color: #fff; --b-sh: none; }
-#ui .start-btns .btn-garage:hover { border-color: var(--acid); color: var(--acid); }
-#ui .drive-tips { margin-top: 24px; font-weight: 600; font-size: clamp(12px, 1.03vw, 15px); letter-spacing: 0; }
-#ui .drive-tips kbd { background: #33343a; padding: 2px 4px; border: 1px solid #666; color: white; }
-#ui .start-nav { display: flex; margin: 24px 0 0; padding-block: 8px; font-size: 14px; }
-#ui .start-nav a { color: #dddde8; font-weight: 700; line-height: 1.1; padding: 0 14px; }
-#ui .start-nav a:first-child { padding-left: 0; }
-#ui .start-nav a + a { border-left: 1px solid #a1a1ac; }
-#ui .start-nav a:hover { color: var(--acid); }
 #ui .finish-panel {
   width: min(440px, 93vw); text-align: center; padding: 24px; background: #f6f6ef; color: var(--ink);
   pointer-events: auto; font-family: var(--sans); border-radius: 16px; border: 3px solid; box-shadow: 0 5px;
 }
 #ui .finish-panel::backdrop { background: #101014b5; }
-#ui .finish-panel form { justify-content: center; margin-top: 22px; }
+#ui .finish-panel form { display: flex; gap: 12px; justify-content: center; margin-top: 22px; }
 #ui .finish-panel .gbtn { padding: 0 12px; }
 #ui .finish-mark { display: inline-block; font: italic 900 22px/1.5 var(--sans); padding: 0 16px; color: var(--acid); background: var(--coal); transform: skew(-9deg); margin-bottom: 12px; }
-@media (max-aspect-ratio: 1/1) {
-  #ui .start {
-    padding: 25vh 6vw max(22px, var(--sab)); padding-top: 25dvh;
-    background: linear-gradient(transparent 29%, #101014e8 48%, var(--coal) 68%);
-  }
-  #ui .start::before { mask-image: linear-gradient(transparent 42%, black); }
-  #ui .start-inner { width: min(440px, 100%); margin: auto auto 0; }
-  #ui .start-logo { width: 96%; margin: 0 auto 4%; }
-  #ui .drive-panel h2 { display: none; }
-  #ui .mode-info { margin: 12px 0 18px; }
-  #ui .start-btns .gbtn { min-height: 48px; }
-  #ui .drive-tips, #ui .start-nav { margin-top: 18px; justify-content: center; text-align: center; }
-  #ui .start-nav a:last-child { padding-right: 0; }
-}
-@media (max-height: 620px), (max-width: 360px) {
-  #ui .start-inner { width: min(335px, 100%); }
-  #ui .start-logo { width: 75%; margin: 0 auto 10px; }
-  #ui .drive-panel h2 { display: none; }
-  #ui .mode-choices button { padding: 8px 0; font-size: 14px; }
-  #ui .mode-info { font-size: 14px; margin: 10px 0 14px; padding-left: 10px; }
-  #ui .mode-choices button[aria-pressed=true]::before { display: none; }
-  #ui .start-btns .gbtn { min-height: 42px; font-size: 14px; }
-  #ui .drive-tips { margin-top: 14px; }
-  #ui .start-nav { margin-top: 12px; font-size: 13px; }
-}
-@media (max-height: 360px) and (orientation: landscape) {
-  #ui .drive-tips { display: none; }
-  #ui .start { padding-block: 6px; }
-}
 
 /* High-contrast instruments and printed tickets. */
 #ui .plate, #ui .sheet, #ui .tcard, #ui .zone-card, #ui .gl.note {
@@ -1121,7 +1049,6 @@ body.fast #ui::before {
   #ui .cgrid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   #ui .agrid, #ui .ggrid2 { grid-template-columns: 1fr; }
   #ui .sh-foot { padding: 8px 12px 10px 16px; font-size: 14px; }
-  #ui .sh-help .kb { display: none; }
   /* 車庫（精簡版）：標題收起，分段控制與關閉鈕同一列，頁尾隱藏，空間留給車子與造型卡 */
   #ui .codex-modal.garage .sh-title, #ui .codex-modal.garage .sh-foot, #ui .codex-modal.garage .menu-sum { display: none; }
   #ui .codex-modal.garage .sh-head { flex-wrap: nowrap; gap: 8px; padding: 8px 8px 8px 10px; }
@@ -1392,7 +1319,6 @@ body.is-touch #ui .hud-br { bottom: calc(12px + var(--sab) + 116px + 10px + 54px
 #ui .sh-foot .run-change { flex: none; color: var(--ink); font-weight: 700; }
 #ui .tour-change[hidden], #ui .run-change[hidden] { display: none; }
 #ui .sh-foot { flex-wrap: wrap; }
-#ui .start :focus-visible { outline: 3px solid white; outline-offset: 4px; }
 #ui .touch .tb:not(.act), #ui .touch .t-acts {
   border: 2px solid var(--coal); background: var(--hud-glass); color: white; box-shadow: var(--hud-hi), var(--hud-shadow);
 }
