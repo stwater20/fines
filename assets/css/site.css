@@ -1265,3 +1265,21 @@ html:has(> body.site) {
   .site .finder label { flex-basis: 100%; }
   .site .finder button { width: 100%; justify-content: center; height: 44px; }
 }
+
+/* 說明與法規查詢 */
+.site .notice-page { max-width: 810px; padding-bottom: 44px; overflow-wrap: anywhere; }
+.site .notice-page .page-head { text-align: left; }
+.site .notice-page .page-head .lead { max-width: none; text-wrap: pretty; margin-block: 18px; }
+.site .notice-page .page-head small { color: var(--ink-2); }
+.site .notice-page section { padding: 24px 0; border-top: 1px solid #14213d33; }
+.site .notice-page h2 { font-size: clamp(21px, 2.2vw, 28px); margin: 0 0 10px; }
+.site .notice-page section p, .site .quick-answer p { margin: 0; line-height: 1.95; }
+.site .notice-page code { font-size: .94em; background: #14213d0e; padding: .1em .2em; }
+.site .notice-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 20px; margin: 16px auto; font-weight: 700; font-size: 15px; }
+.site .notice-links a { display: inline-flex; align-items: center; min-height: 38px; }
+.site :is(.notice-page, .quick-answer, .notice-links) a { text-decoration: underline; text-underline-offset: .25em; }
+.site .quick-answer p + p { margin-top: 12px; }
+.site .fine-split { margin: 20px 0; border-block: 2px solid var(--ink); }
+.site .fine-split div { display: flex; align-items: center; justify-content: space-between; padding: 12px 8px; gap: 16px; }
+.site .fine-split div + div { border-top: 1px dashed #14213d4a; }
+.site .fine-split dd { margin: 0; flex: none; font: 900 20px/1.5 var(--sans); }

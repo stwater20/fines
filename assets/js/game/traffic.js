@@ -183,7 +183,7 @@ export class Traffic {
       for (const w of car.mesh.userData.wheels) w.rotation.x += car.v * dt / (scooter ? 0.26 : 0.44);
     }
     this.updateGarbage(t);
-    this.updateSanbao(dt, player);
+    if (player.role !== 'walk') this.updateSanbao(dt, player);
     this.updatePeds(dt, t, player);
   }
 

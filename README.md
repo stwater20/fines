@@ -4,7 +4,7 @@
 
 # 罰單物語 FINES
 
-**在瀏覽器裡開車，違規就有警察。**<br>
+**在晴空市開車、騎機車，或當行人觀察違停。**<br>
 一款搞笑的 3D 開放世界交通違規遊戲，加上一座認真的台灣交通知識網站。
 
 [**▶ 線上試玩**](https://fines.sectools.tw/play/) ・ [網站首頁](https://fines.sectools.tw/) ・ [違規圖鑑](https://fines.sectools.tw/violations/) ・ [交通學院](https://fines.sectools.tw/learn/) ・ [交通數據](https://fines.sectools.tw/stats/)
@@ -15,7 +15,7 @@
 [![Three.js](https://img.shields.io/badge/three.js-r160-14213D?style=flat-square)](https://threejs.org/)
 [![No build step](https://img.shields.io/badge/build-none%20%E2%80%94%20static-12A150?style=flat-square)](#本機開發)
 
-<img src="docs/screenshots/home.jpg" alt="罰單物語首頁，星燈夜市旁的晴空小車與三種駕駛模式" width="100%">
+<img src="docs/screenshots/home.jpg" alt="罰單物語首頁，星燈夜市旁的晴空小車與遊戲入口" width="100%">
 
 </div>
 
@@ -26,7 +26,7 @@
 | | 遊戲 `/play/` | 網站 |
 |---|---|---|
 | 調性 | 搞笑、爽快 | 清楚、正確、好讀 |
-| 內容 | 在「晴空市」開車：闖紅燈、超速、不禮讓行人……警車馬上鳴笛追上來，當場開出一張扭蛋風格的罰單卡 | 22 種常見違規的法條與罰鍰、一張罰單從舉發到申訴的完整流程、歷年交通事故與取締數據圖表 |
+| 內容 | 在「晴空市」開車：闖紅燈、超速、不禮讓行人……警車馬上鳴笛追上來，當場開出一張扭蛋風格的罰單卡 | 26 種常見違規的法條與罰鍰、一張罰單從舉發到申訴的完整流程、歷年交通事故與取締數據圖表 |
 | 目的 | 讓人笑著記住「這樣會被罰」 | 讓人真的看懂台灣交通法規 |
 
 全部是靜態檔案，不需要後端、不需要帳號，打開網址就能玩。
@@ -41,6 +41,16 @@
 <td><img src="docs/screenshots/phone.jpg" alt="手機直式遊玩：通知縮成頂端小膠囊，不擋路"></td>
 </tr>
 </table>
+
+## 機車與行人
+
+- [機車上路](https://fines.sectools.tw/play/?role=scooter)以普通重型機車為例。按 `B` 戴安全帽，`P` 切換手機，`Space` 急煞。手機版有對應按鈕。[機車專區](https://fines.sectools.tw/violations/#scooter)整理安全帽、手持使用手機、禁行高速公路和酒駕四項罰則。
+- [行人檢舉](https://fines.sectools.tw/play/?role=walk)用 `W / S` 前後移動，`A / D` 轉向，`Space` 快走。走近紅標車並面向它，按 `R` 或點「檢舉」。完成三個情境可解鎖「街角觀察員」。遊戲不啟用相機，不受理或傳送真實檢舉。
+- 在「選單 → 罰單圖鑑」可以切換身分。每次切換會重新出發，保留本機收藏。
+
+| 機車上路 | 街角觀察員 |
+| --- | --- |
+| ![機車上路](docs/screenshots/scooter.jpg) | ![行人檢舉](docs/screenshots/walk.jpg) |
 
 ## 三種駕駛模式
 
@@ -65,7 +75,7 @@
 
 - **一座台灣城市**：紅綠燈、斑馬線、學區、夜市、騎樓商圈、紅磚老街（亭仔腳、牌樓、燈籠串），以及繞城的國道1號晴空環線（綠底指示牌、ETC 門架、隔音牆、100/60 速限）。
 - **照法規畫的號誌標線**：依《道路交通標誌標線號誌設置規則》繪製：綠底路名牌、枕木紋行人穿越道、停止線、機車停等區、兩段左轉待轉區、紅綠燈倒數、會走路的小綠人、警 52 測速取締三角牌。教育用途，所以盡量不畫錯。
-- **22 種真實違規即時判定**：闖紅燈、紅燈右轉、超速、逆向、跨越雙黃線、未禮讓行人、手持手機、未繫安全帶、酒駕……規則與網站圖鑑共用同一份資料。
+- **26 種違規模擬**：闖紅燈、紅燈右轉、超速、逆向、跨越雙黃線、未禮讓行人、手持手機、未繫安全帶、酒駕……規則與網站圖鑑共用同一份資料。
 - **撞了會倒**：三角錐、路牌、路燈、行道樹、路邊機車都撞得倒（太慢撞不倒），車子不會卡住；過一陣子沒人看時會自己扶正。
 - **警車追緝**：五顆通緝星、雷達小地圖、街名顯示。乖乖靠邊，或是試試看逃跑的下場。
 - **罰單卡收藏**：每張罰單都是三到五星的收藏卡，集滿解鎖完整圖鑑；另有成就與車庫塗裝。
@@ -89,12 +99,14 @@
 
 | 頁面 | 內容 |
 |---|---|
-| [違規圖鑑](https://fines.sectools.tw/violations/) | 22 種違規，各自一頁：法條、罰鍰範圍、記點與吊扣、真實情境、常見問題 |
+| [違規圖鑑](https://fines.sectools.tw/violations/) | 26 種違規，各自一頁：法條、罰鍰範圍、記點與吊扣、真實情境、常見問題 |
 | [交通學院](https://fines.sectools.tw/learn/) | 一張罰單的旅程、罰鍰 vs 罰金、迷思破解翻牌卡、「罰多少？」快問快答 |
 | [交通數據](https://fines.sectools.tw/stats/) | 歷年交通事故、死亡、行人與酒駕、取締件數的互動圖表與分析，每張圖都附數據表與出處 |
 | [交通專題](https://fines.sectools.tw/guides/) | 民眾檢舉、台灣三寶、機車停等區與兩段式左轉、行人優先 |
 
-SEO：每頁都有 canonical、Open Graph、Twitter Card 與 JSON-LD（`Article`、`FAQPage`、`BreadcrumbList`、`VideoGame`、`Dataset`），另有 `sitemap.xml`、`robots.txt` 與 `site.webmanifest`。
+[未禮讓行人罰多少？](https://fines.sectools.tw/violations/pedestrian-yield/)的金額、車種、再犯條件及政府附表頁碼由 `tools/build.py` 的 `build_violation` 產生。更動裁罰基準時請同步檢查 `tools/violations_data.py`、遊戲模擬金額及測試，並在實際查核後調整 `tools/notices.py` 的 `REVIEWED` 日期。
+
+每頁都有 canonical、Open Graph、Twitter Card 與 JSON-LD（`Article`、`FAQPage`、`BreadcrumbList`、`VideoGame`、`Dataset`），另有 `sitemap.xml`、`robots.txt` 與 `site.webmanifest`。
 
 ## 本機開發
 
@@ -117,6 +129,7 @@ python3 -m http.server 8000     # 打開 http://localhost:8000/
 fines/
 ├── tools/                      # 靜態網站產生器（Python）
 │   ├── build.py                #   主程式：所有頁面、sitemap、OG 圖、圖示
+│   ├── notices.py              #   遊戲判定說明、隱私權政策、免責聲明與更新日期
 │   ├── violations_data.py      #   ★ 違規資料單一來源（法條、罰鍰、情境、FAQ）
 │   ├── stats_data.py           #   交通數據頁的數字、定義與出處
 │   ├── learn_page.py           #   交通學院內容
@@ -143,6 +156,7 @@ fines/
 | `challenge.js` | 守法挑戰的里程計算與共用駕駛條件 |
 | `tour.js`、`star-marker.js` | 晴空集星的路線、油門輔助、轉彎指示及 3D 星星 |
 | `rules.js` | 違規判定，每條規則對應 `violations-data.js` 的一個 slug |
+| `patrol.js` | 行人觀察目標、距離、朝向與重複檢舉判斷 |
 | `traffic.js` | NPC 車流、機車海、國道車流、三寶、行人 |
 | `chaos.js` | 檢舉魔人、救護車等街頭事件 |
 | `streets.js` | 街名與分區（純資料） |
@@ -159,11 +173,12 @@ fines/
 
 修改遊戲模組、首頁樣式或網站腳本後，請執行 `python3 tools/build.py`。產生器會依檔案內容更新資源網址，包含遊戲透過 import map 載入的相依模組。
 
-若已安裝 Node.js 22.7 以上版本，可用 `node --test tools/*.test.mjs` 檢查挑戰計分和獎勵。網站本身仍是純靜態檔案。
+若已安裝 Node.js 22.7 以上版本，可用 `node --test tools/*.test.mjs` 檢查挑戰計分、行人任務、機車資料和獎勵。網站本身仍是純靜態檔案。
 
 ## 資料來源與正確性
 
-- 罰鍰、記點、吊扣依《[道路交通管理處罰條例](https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=K0040012)》整理。法規可能修正，實際金額以全國法規資料庫最新條文與各地裁罰基準為準。
+- 罰鍰、記點、吊扣依《[道路交通管理處罰條例](https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=K0040012)》整理。參考[統一裁罰基準表](https://laws.gov.taipei/Law/LawSearch/LawFileList/FL004456)。實際處罰以適用法規與主管機關裁決為準。
+- [遊戲判定與真實法規](https://fines.sectools.tw/game-rules/) · [隱私權政策](https://fines.sectools.tw/privacy/) · [免責聲明](https://fines.sectools.tw/disclaimer/)
 - 交通數據頁的數字來自交通部、內政部警政署公開的統計資料，每張圖下方都標了出處連結與資料定義（例如 30 日死亡與 24 小時死亡是不同的數字）。政府開放資料依[政府資料開放授權條款](https://data.gov.tw/license)使用。
 - 遊戲裡的城市、街道、店名全部是虛構的。
 

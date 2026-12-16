@@ -17,6 +17,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
+from notices import NOTICES, REVIEWED, TABLE
 from violations_data import VIOLATIONS, CATEGORIES, LAW_PCODE, SEARCH_ALIASES, REAL_LIFE, rarity  # noqa: E402
 from guides_data import GUIDES  # noqa: E402
 from sectools_data import SECTOOLS, SECTOOLS_ALL, SECTOOLS_BY_ID, SECTOOLS_CATS, SECTOOLS_FEATURED, SECTOOLS_FOOTER, SECTOOLS_FOR_VIOLATION  # noqa: E402
@@ -92,6 +93,7 @@ def write(rel, content):
 
 
 ICONS = {
+    "scooter": '<circle cx="5" cy="17" r="3"/><circle cx="19" cy="17" r="3"/><path d="M4 11h6l2 5h3l3-6-2-5h-3M5 14l2-3m11-1 1 4"/>',
     "signal": '<rect x="8" y="2" width="8" height="20" rx="3"/><circle cx="12" cy="7" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="17" r="1.6"/>',
     "speed": '<path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/><circle cx="12" cy="16" r="1.2"/>',
     "pedestrian": '<circle cx="13" cy="4" r="2"/><path d="M10 22l2-7 3 3v6M9 12l3-4 3 3 3 1M12 8l-1 7"/>',
@@ -187,7 +189,7 @@ def head(*, title, desc, path, prefix, jsonld=None, extra_head="", robots="index
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{prefix}assets/css/site.css">
+<link rel="stylesheet" href="{prefix}{asset('assets/css/site.css')}">
 {ld}{extra_head}</head>
 """
 
@@ -227,7 +229,8 @@ def footer(prefix):
   <div class="foot-lts" aria-hidden="true">{lts}</div>
   <a class="foot-brand" href="{prefix}./"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#seal"/></svg><span>{SITE_NAME}</span><small>{SITE_EN}</small></a>
   <p>本站內容依《道路交通管理處罰條例》整理，僅供交通安全教育與遊戲參考，不構成法律意見。
-  罰鍰為法定範圍，實際金額以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" rel="noopener" target="_blank">全國法規資料庫</a>最新條文與各地裁罰基準為準。</p>
+  實際處罰以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" rel="noopener" target="_blank">全國法規資料庫</a>適用法規與主管機關裁決為準。</p>
+  <nav class="notice-links" aria-label="網站說明">{"".join(f'<a href="{prefix}{slug}/">{info[0]}</a>' for slug, info in NOTICES.items())}</nav>
   <nav class="foot-links" aria-label="頁尾選單"><a href="{prefix}./">首頁</a><a href="{prefix}violations/">違規圖鑑</a><a href="{prefix}learn/">交通學院</a><a href="{prefix}stats/">交通數據</a><a href="{prefix}guides/">專題</a><a href="{prefix}play/">開始遊戲</a></nav>
   <div class="foot-made">
     <a class="foot-st" href="{SECTOOLS_URL}" target="_blank" rel="noopener">
@@ -290,12 +293,12 @@ def asset(path):
 
 def build_home():
     prefix = ""
-    desc = "罰單物語是一款 3D 開放世界駕駛遊戲：在城市裡只要違反台灣交通法規，警察就會出現開罰單。同時收錄闖紅燈、超速、未禮讓行人等違規的法條、罰鍰與情境解說。"
+    desc = "罰單物語是台灣 3D 交通教育遊戲。開車、騎機車，或當行人觀察違停，從模擬罰單學習交通安全。可查闖紅燈、超速、未禮讓行人等違規的法條與罰鍰。"
     title = f"{SITE_NAME}｜3D 開放世界交通違規遊戲 × 台灣罰單圖鑑"
     ld = [{
         "@context": "https://schema.org", "@type": "WebSite", "name": SITE_NAME, "alternateName": SITE_EN,
         "url": BASE_URL + "/", "inLanguage": "zh-TW", "description": desc,
-        "publisher": PUBLISHER, "author": AUTHOR, "datePublished": PUBLISHED, "dateModified": TODAY,
+        "publisher": PUBLISHER, "author": AUTHOR, "datePublished": PUBLISHED, "dateModified": REVIEWED,
     }, dict(PUBLISHER, **{"@context": "https://schema.org"}), {
         "@context": "https://schema.org", "@type": "VideoGame", "name": SITE_NAME, "url": BASE_URL + "/play/",
         "genre": ["Driving", "Open world", "Educational"], "gamePlatform": "Web browser",
@@ -312,12 +315,12 @@ def build_home():
         (kc("W", "A", "S", "D"), "駕駛（也可用方向鍵）"),
         (kc("Space"), "手煞車"),
         (kc("Q", "/", "E"), "左／右方向燈"),
-        (kc("B"), "繫上安全帶"),
+        (kc("B"), "安全帶／安全帽"),
         (kc("C"), "切換視角"),
         (kc("N"), "切換日夜"),
         (kc("P"), "拿起／放下手機"),
         (kc("H"), "喇叭"),
-        (kc("R"), "檢舉三寶"),
+        (kc("R"), "模擬檢舉"),
         (kc("F"), "互動"),
         (kc("M"), "音效開關"),
         (kc("Tab"), "圖鑑、成就、車庫"),
@@ -345,7 +348,7 @@ def build_home():
     <p class="lead">從夜市巷口開上國道，今天想怎麼玩？</p>
     <nav class="drive-modes" aria-label="選擇駕駛模式，直接開始遊戲">
       <a href="play/?mode=free" class="mode free-drive">
-        {use("i-city")}<strong>自由探索</strong><span>收集 {len(VIOLATIONS)} 種違規罰單</span>{use("i-play")}
+        {use("i-city")}<strong>自由探索</strong><span>開車走遍晴空市</span>{use("i-play")}
       </a>
       <a href="play/?mode=stars" class="mode star-trip">
         <i aria-hidden="true">★</i><strong>晴空集星</strong><span>跟著雷達集滿 3 顆星</span>{use("i-play")}
@@ -354,12 +357,17 @@ def build_home():
         {use("i-shield")}<strong>守法挑戰</strong><span>連續守法駕駛 500 公尺</span>{use("i-play")}
       </a>
     </nav>
+    <nav class="role-links" aria-label="其他玩法">
+      <a href="play/?role=scooter">{icon("scooter", 24)}機車上路</a>
+      <a href="play/?role=walk">{icon("pedestrian", 24)}行人檢舉</a>
+    </nav>
     <div class="hero-links">
       <a class="guide-btn" href="#how" data-how>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20"/></svg>玩法說明
       </a>
       <a href="#in-game" class="scene-link">{use("i-cam")}遊戲實景</a>
     </div>
+    <a class="game-note" href="game-rules/">遊戲僅供學習，實際處罰以政府法規為準。<b>看說明 →</b></a>
   </div>
 </section>
 
@@ -367,10 +375,12 @@ def build_home():
   <div class="gameplay-inner">
     <div>
       {sec_head("遊戲實景", "IN GAME")}
-      <p>繫上安全帶，沿中正路開往星燈夜市。按 Tab 或點手機的「選單」就能換模式、進車庫。集滿三顆星可解鎖橘子汽水號，完成守法挑戰則可獲得晴空特仕版。</p>
+      <p>開車沿中正路收集星星，騎機車前記得戴好安全帽。也能揹起背包走到街角，找出三輛違停車。按 Tab 或點「選單」可切換身分。</p>
       <div class="view-picker" role="group" aria-label="選擇遊戲實景" hidden>
         <button type="button" aria-pressed="true" data-shot="game">白天</button>
         <button type="button" aria-pressed="false" data-shot="night">夜晚</button>
+        <button type="button" aria-pressed="false" data-shot="scooter">機車</button>
+        <button type="button" aria-pressed="false" data-shot="walk">行人</button>
         <button type="button" aria-pressed="false" data-shot="garage">車庫</button>
       </div>
     </div>
@@ -386,6 +396,7 @@ def build_home():
       <img src="assets/img/hero-game-960.jpg" width="960" height="600" alt="晴空市中正路的遊戲畫面">
       <p>先繫上安全帶！第一次來，可以選「晴空集星」，照雷達上的星星走，依序開過夜市、商圈和號誌塔。市區有油門輔助，記得自己打方向燈、煞車停等紅燈。<br>想自己逛就選「自由探索」，也能挑戰連續守法駕駛 500 公尺。遇到警車攔停，依提示停車收單，再到<a href="violations/">違規圖鑑</a>查原因。</p>
     </div>
+    <p class="role-how"><a href="play/?role=scooter">機車上路</a>　按 B 或點「安全帽」戴好再出發。<a href="violations/#scooter">看機車罰單</a><br><a href="play/?role=walk">行人檢舉</a>　W／S 前後走，A／D 轉向。靠近紅標車，面向目標按 R 或點「檢舉」。只記錄遊戲成績。</p>
     <div class="modes" hidden>
       <button type="button" aria-controls="keyboard">鍵盤操作</button>
       <button type="button" aria-controls="touch">手機操作</button>
@@ -414,6 +425,7 @@ def build_home():
       <li><a href="learn/#glossary"><b>02</b>罰鍰 vs 罰金・吊扣 vs 吊銷</a></li>
       <li><a href="learn/#myths"><b>03</b>迷思破解：黃燈可以衝嗎？</a></li>
       <li><a href="learn/#quiz"><b>04</b>罰多少？快問快答</a></li>
+      <li><a href="violations/pedestrian-yield/"><b>05</b>未禮讓行人罰多少？</a></li>
     </ol>
   </div>
 </section>
@@ -525,20 +537,40 @@ def build_violation(v, idx):
     aliases = SEARCH_ALIASES.get(v["slug"], [v["short"]])
     q0 = aliases[0]                              # 最常被搜尋的口語說法，例如「開車滑手機」
     if q0 == v["name"]:
-        title = f"{q0}罰多少？罰鍰 {money_str}・{v['article']}情境解說｜{SITE_NAME}"
+        title = f"{q0}罰多少？罰鍰 {money_str}・{v['article']}｜{SITE_NAME}"
     else:
         title = f"{q0}罰多少？{v['name']}罰鍰 {money_str}・{v['article']}｜{SITE_NAME}"
-    answer = f"依道路交通管理處罰條例{v['article']}，{v['name']}處{fine_text(v)}罰鍰。" + (f"另{v['extra']}。" if v["extra"] else "")
+    answer = f"依道路交通管理處罰條例{v['article']}，{v['name']}處{fine_text(v)}罰鍰。" + (f"{v['extra']}。" if v["extra"] else "")
     desc = f"{q0}罰多少？{answer}{v['summary']}"[:150]
+    is_yield = v["slug"] == "pedestrian-yield"
+    is_scooter = v["category"] == "scooter"
+    if is_yield:
+        title = "未禮讓行人罰多少？汽車、機車罰鍰與停讓規定｜罰單物語"
+        answer = ("未停讓行人的法定罰鍰為新臺幣 1,200 至 6,000 元。依第 44 條第 2 項的一般情形，"
+                  "期限內繳納或到案，汽車為 6,000 元，普通重型機車為 1,200 元。機車 1 年內有 2 次以上本項行為則為 6,000 元。")
+        desc = f"{q0}罰多少？{answer}"
     path = f"/violations/{v['slug']}/"
     faq = [(f"{q0}罰多少錢？", answer)] + v["faq"]
     if q0 != v["name"]:
         faq.append((f"{v['name']}是什麼？", v["summary"]))
+    quick = f"<p>{e(answer)}</p>"
+    if is_yield:
+        quick = f"""<p>依第 44 條第 2 項，未停讓行人的法定罰鍰是<b>新臺幣 1,200 至 6,000 元</b>。下列為在期限內繳納或到案的一般裁罰基準。</p>
+      <dl class="fine-split">
+        <div><dt>汽車</dt><dd>6,000 元</dd></div>
+        <div><dt>普通重型機車</dt><dd>1,200 元</dd></div>
+        <div><dt>機車 1 年內有 2 次以上本項行為</dt><dd>6,000 元</dd></div>
+      </dl>
+      <p>本項應接受道安講習。若經當場舉發並符合第 63 條等記點條件，依基準表記 3 點。大型重型機車原則上比照小型車。涉及視障者特別規定或肇事致人傷亡，另見第 44 條第 3、4 項。</p>
+      <p>查核來源　<a href="https://laws.gov.taipei/Law/File/0000427700#page=89">統一裁罰基準表第 89 頁（PDF）</a> · <a href="{TABLE}">查最新附表</a></p>"""
     aka = "".join(f"<span>{e(x)}</span>" for x in aliases)
+    detail = ('<p class="ticket-sum">一般情形在期限內繳納或到案，<b>汽車 6,000 元、普通重型機車 1,200 元</b>。'
+              '<a href="#qa-h">查看再犯與其他情形</a></p>' if is_yield else
+              f'<p class="ticket-aka"><b>也就是常說的</b>{aka}</p>')
     ld = [{
-        "@context": "https://schema.org", "@type": "Article", "headline": f"{v['name']}罰多少？法條、罰鍰與情境解說",
+        "@context": "https://schema.org", "@type": "Article", "headline": title.split("｜")[0],
         "alternativeHeadline": f"{q0}罰多少？", "keywords": ", ".join(aliases + [v["name"], v["article"], "罰鍰", "交通罰單"]),
-        "description": desc, "inLanguage": "zh-TW", "url": BASE_URL + path, "dateModified": TODAY,
+        "description": desc, "inLanguage": "zh-TW", "url": BASE_URL + path, "dateModified": REVIEWED,
         "image": BASE_URL + "/assets/img/og.png",
         "author": AUTHOR, "publisher": PUBLISHER, "datePublished": PUBLISHED,
         "mainEntityOfPage": {"@type": "WebPage", "@id": BASE_URL + path},
@@ -560,8 +592,8 @@ def build_violation(v, idx):
     prev_v = VIOLATIONS[idx - 1]
     next_v = VIOLATIONS[(idx + 1) % len(VIOLATIONS)]
     gl = [g for g in GUIDES if any(v['slug'] in sec[2] for sec in g['sections'])]
-    rel_guides = (f'<section class="vgroup"><h2 class="vgroup-h"><span>相關專題</span></h2><div class="ggrid">{guide_cards(prefix, gl)}</div></section>' if gl else '')
-    extra = f'<div><dt>附加處分</dt><dd>{e(v["extra"])}</dd></div>' if v["extra"] else ""
+    rel_guides = (f'  <section class="vgroup"><h2 class="vgroup-h"><span>相關專題</span></h2><div class="ggrid">{guide_cards(prefix, gl)}</div></section>' if gl else '')
+    extra = f'          <div><dt>附加處分</dt><dd>{e(v["extra"])}</dd></div>' if v["extra"] else ""
     body = f"""<body class="site page">
 {nav(prefix, 'violations')}
 <main class="wrap" id="main">
@@ -571,22 +603,22 @@ def build_violation(v, idx):
       <div class="ticket-in">
         <div class="ticket-l">
           <p class="ticket-cat">{icon(v['category'], 18)}<span>{CATEGORIES[v['category']]}</span><span class="ticket-no">No.{idx+1:02d}</span></p>
-          <h1>{phr(v['name'])}</h1>
+          <h1>{phr(q0 + '罰多少？' if is_yield else v['name'])}</h1>
           {stars(r)}
           <p class="ticket-sum">{e(v['summary'])}</p>
-          <p class="ticket-aka"><b>也就是常說的</b>{aka}</p>
+          {detail}
         </div>
         <dl class="ticket-r">
-          <div><dt>罰鍰</dt><dd class="big">{fine_html(v)}<svg class="hanko" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#seal"/></svg></dd></div>
+          <div><dt>法定罰鍰</dt><dd class="big">{fine_html(v)}<svg class="hanko" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#seal"/></svg></dd></div>
           <div><dt>法條依據</dt><dd><a href="{law_url(v)}" target="_blank" rel="noopener">道路交通管理處罰條例 {e(v['article'])}</a></dd></div>
-          {extra}
+{extra}
         </dl>
       </div>
     </header>
 
     <section class="block quick-answer" aria-labelledby="qa-h">
-      <h2 id="qa-h">{ORN}{phr(q0)}罰多少？</h2>
-      <p><b>{fine_text(v)}。</b>{e(answer)}</p>
+      <h2 id="qa-h">{ORN}{'汽車與機車各罰多少？' if is_yield else phr(q0) + '罰多少？'}</h2>
+      {quick}
     </section>
 
     <section class="block">
@@ -597,7 +629,8 @@ def build_violation(v, idx):
     <section class="block game-block">
       <h2>{ORN}{phr('在遊戲中會怎麼觸發？')}</h2>
       <p>{e(v['game'])}</p>
-      <a class="btn-primary sm" href="../../play/">{use("i-play")}<span>進入城市試試看</span></a>
+      <p>以上是遊戲判定，實際執法以政府法規為準。<a href="../../game-rules/">看完整說明</a></p>
+      <a class="btn-primary sm" href="../../play/{'?role=scooter' if is_scooter else ''}">{use("i-play")}<span>{'進入機車模式' if is_scooter else '進入城市試試看'}</span></a>
     </section>
 
     <section class="block">
@@ -610,7 +643,7 @@ def build_violation(v, idx):
       <div class="faq">{faq_html}</div>
     </section>
 
-    <p class="note">罰鍰金額為法定範圍，實際依「違反道路交通管理事件統一裁罰基準」、車種、是否於期限內到案等因素決定。法規可能修正，請以<a href="{law_url(v)}" target="_blank" rel="noopener">全國法規資料庫</a>為準。最後更新：<time datetime="{TODAY}">{TODAY}</time></p>
+    <p class="note">罰鍰金額為法定範圍，實際依「違反道路交通管理事件統一裁罰基準」、車種、是否於期限內到案等因素決定。法規可能修正，請以<a href="{law_url(v)}" target="_blank" rel="noopener">全國法規資料庫</a>為準。最後更新：<time datetime="{REVIEWED}">{REVIEWED}</time></p>
 
     <nav class="pager" aria-label="上一則與下一則">
       <a class="prev" href="../{prev_v['slug']}/"><small>上一則</small>{e(prev_v['name'])}</a>
@@ -622,7 +655,7 @@ def build_violation(v, idx):
     <h2 class="vgroup-h"><span>相關違規</span></h2>
     <div class="vgrid">{rel_html}</div>
   </section>
-  {rel_guides}
+{rel_guides}
 </main>
 {footer(prefix)}
 </body>
@@ -662,6 +695,7 @@ def build_play():
   <div id="loading" role="status">
     <img src="../assets/img/wordmark.svg" width="488" height="144" alt="罰單物語">
     <p>正在載入晴空市…</p>
+    <small>交通教育模擬，實際處罰依政府法規為準。</small>
     <a href="../">回首頁</a>
   </div>
 </div>
@@ -736,12 +770,20 @@ def build_guides():
         secs = ""
         for h, text, rel in g["sections"]:
             links = "".join(f'<a class="chip-v" href="../../violations/{r}/">{e(BY_SLUG[r]["short"])} · {fine_text(BY_SLUG[r]).replace("新臺幣 ", "NT$ ")}</a>' for r in rel)
+            if g["slug"] == "pedestrian-first" and h == "怎樣才算停讓？":
+                links = '<a class="chip-v" href="../../violations/pedestrian-yield/">未禮讓行人罰多少？查汽車與機車金額</a>'
             secs += f'<section class="block"><h2>{ORN}{phr(h)}</h2><p>{e(text)}</p>{f"<div class=chips-v>{links}</div>" if links else ""}</section>'
         faq_html = "".join(f'<details><summary>{e(q)}</summary><p>{e(a)}</p></details>' for q, a in g["faq"])
         others = [x for x in GUIDES if x is not g]
+        source = ""
+        if g["slug"] == "scooter-box-and-hook-turn":
+            source = '另見<a href="https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=K0040013&amp;flno=99">道路交通安全規則第 99 條</a>。'
+        elif g["slug"] == "citizen-reporting":
+            source = '可檢舉項目請核對<a href="https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=K0040012&amp;flno=7-1">第 7 條之 1</a>。'
+        role_query = {"citizen-reporting": "?role=walk", "scooter-box-and-hook-turn": "?role=scooter"}.get(g["slug"], "")
         ld2 = [{
             "@context": "https://schema.org", "@type": "Article", "headline": g["title"], "description": g["desc"],
-            "inLanguage": "zh-TW", "url": BASE_URL + path, "dateModified": TODAY, "image": BASE_URL + "/assets/img/og.png",
+            "inLanguage": "zh-TW", "url": BASE_URL + path, "dateModified": REVIEWED, "image": BASE_URL + "/assets/img/og.png",
             "author": AUTHOR, "publisher": PUBLISHER, "datePublished": PUBLISHED,
         "mainEntityOfPage": {"@type": "WebPage", "@id": BASE_URL + path},
         }, {
@@ -755,9 +797,9 @@ def build_guides():
   <article class="guide">
     <header class="page-head left"><p class="eyebrow">{e(g['kicker'])}</p><h1>{phr(g['title'])}</h1><p class="lead">{e(g['desc'])}</p></header>
     {secs}
-    <section class="block game-block"><h2>{ORN}{phr('到晴空市親身體驗')}</h2><p>在 3D 開放世界裡遇見三寶、檢舉魔人與機車海，違規就會有警察來開罰單。</p><a class="btn-primary sm" href="../../play/">{use("i-play")}<span>開始遊戲</span></a></section>
+    <section class="block game-block"><h2>{ORN}{phr('到晴空市親身體驗')}</h2><p>從駕駛、騎士與行人的角度認識道路風險。遊戲採簡化判定，實際處罰請以政府法規為準。<a href="../../game-rules/">看完整說明</a></p><a class="btn-primary sm" href="../../play/{role_query}">{use("i-play")}<span>開始遊戲</span></a></section>
     <section class="block"><h2>{ORN}常見問題</h2><div class="faq">{faq_html}</div></section>
-    <p class="note">本文為交通安全教育整理，不構成法律意見；法規可能修正，請以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" target="_blank" rel="noopener">全國法規資料庫</a>為準。最後更新：<time datetime="{TODAY}">{TODAY}</time></p>
+    <p class="note">本文供交通安全學習參考。{source}法規可能修正，請以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" target="_blank" rel="noopener">全國法規資料庫</a>為準。最後更新：<time datetime="{REVIEWED}">{REVIEWED}</time></p>
   </article>
   <section class="vgroup"><h2 class="vgroup-h"><span>其他專題</span></h2><div class="ggrid">{guide_cards(p2, others)}</div></section>
 </main>
@@ -785,9 +827,35 @@ def build_404():
     write("404.html", head(title=f"找不到頁面｜{SITE_NAME}", desc="找不到這個頁面。", path="/404.html", prefix="/", robots="noindex") + body)
 
 
+def build_notices():
+    for slug, (name, kicker, intro, sections) in NOTICES.items():
+        path = f"/{slug}/"
+        related = "".join(f'<a href="../{key}/">{info[0]}</a>' for key, info in NOTICES.items() if key != slug)
+        copy = "".join(f'<section><h2>{e(heading)}</h2><p>{text}</p></section>' for heading, text in sections)
+        body = f"""<body class="site page">
+{nav("../", "")}
+<main class="wrap notice-page" id="main">
+  {crumbs([("首頁", "../"), (name, None)])}
+  <article>
+    <header class="page-head"><p class="eyebrow">{kicker}</p><h1>{name}</h1>
+      <p class="lead">{e(intro)}</p>
+      <small>更新日期 <time datetime="{REVIEWED}">{REVIEWED}</time></small>
+    </header>
+    {copy}
+  </article>
+  <nav class="notice-links" aria-label="相關說明">{related}<a href="../violations/">查違規圖鑑</a></nav>
+</main>
+{footer("../")}
+</body></html>
+"""
+        write(slug + "/index.html", head(title=f"{name}｜{SITE_NAME}", desc=intro, path=path, prefix="../",
+              jsonld=[breadcrumb([("首頁", "/"), (name, path)])]) + body)
+
+
 def build_sitemap():
     urls = ["/", "/play/", "/violations/", "/learn/", "/stats/", "/guides/"] + [f"/violations/{v['slug']}/" for v in VIOLATIONS] + [f"/guides/{g['slug']}/" for g in GUIDES]
-    items = "\n".join(f"  <url><loc>{BASE_URL}{u}</loc><lastmod>{TODAY}</lastmod></url>" for u in urls)
+    urls += [f"/{slug}/" for slug in NOTICES]
+    items = "\n".join(f"  <url><loc>{BASE_URL}{u}</loc></url>" for u in urls)
     write("sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{items}\n</urlset>\n')
     write("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {BASE_URL}/sitemap.xml\n")
     write(".nojekyll", "")
@@ -955,7 +1023,7 @@ def build_learn():
     path = "/learn/"
     ld = [{
         "@context": "https://schema.org", "@type": "Article", "headline": "一張罰單的旅程：台灣交通罰單完整知識", "description": desc,
-        "inLanguage": "zh-TW", "url": BASE_URL + path, "dateModified": TODAY, "image": BASE_URL + "/assets/img/og.png",
+        "inLanguage": "zh-TW", "url": BASE_URL + path, "dateModified": REVIEWED, "image": BASE_URL + "/assets/img/og.png",
         "author": AUTHOR, "publisher": PUBLISHER, "datePublished": PUBLISHED,
         "mainEntityOfPage": {"@type": "WebPage", "@id": BASE_URL + path},
     }, {
@@ -1009,11 +1077,12 @@ def build_learn():
   </section>
 
   <section class="block"><h2>{ORN}常見問題</h2><div class="faq">{L.faq_html()}</div></section>
-  <p class="note">本頁為交通安全教育整理，不構成法律意見。罰鍰與程序依《道路交通管理處罰條例》及「違反道路交通管理事件統一裁罰基準及處理細則」，法規可能修正，請以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" target="_blank" rel="noopener">全國法規資料庫</a>為準。最後更新：<time datetime="{TODAY}">{TODAY}</time></p>
+  <p class="note">本頁為交通安全教育整理，不構成法律意見。罰鍰與程序依《道路交通管理處罰條例》及「違反道路交通管理事件統一裁罰基準及處理細則」，法規可能修正，請以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" target="_blank" rel="noopener">全國法規資料庫</a>為準。最後更新：<time datetime="{REVIEWED}">{REVIEWED}</time></p>
   </div>
 </main>
 {footer(prefix)}
-<script type="module" src="../assets/js/learn.js"></script>
+<script type="importmap">{{"imports":{{"../assets/js/violations-data.js":"../{asset('assets/js/violations-data.js')}"}}}}</script>
+<script type="module" src="../{asset('assets/js/learn.js')}"></script>
 </body>
 </html>
 """
@@ -1155,6 +1224,7 @@ if __name__ == "__main__":
     build_learn()
     build_stats()
     build_404()
+    build_notices()
     build_sitemap()
     build_favicon()
     build_icons()

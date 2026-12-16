@@ -1348,3 +1348,18 @@ body.is-touch #ui .hud-br { bottom: calc(12px + var(--sab) + 116px + 10px + 54px
   body.is-touch #ui .hud-bl { bottom: calc(78px + 19vw + var(--sab)); }
   body.is-touch #ui .hud-br { bottom: calc(134px + 19vw + var(--sab)); }
 }
+
+/* 共用角色選單與行人任務 */
+#ui .sh-help { flex-wrap: wrap; justify-content: center; gap: 6px 15px; }
+#ui .sh-help a { white-space: nowrap; }
+#ui .switch-role { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0 14px; }
+#ui .switch-role :is(a,strong) { padding: 8px 14px; font: 800 15px/1.4 var(--sans); color: var(--ink); text-decoration: none; border: 1px solid; border-radius: 5px; }
+#ui .switch-role :is(a:hover,a:focus-visible,strong) { background: #ffe137; }
+#ui .switch-role small { font-size: 13px; }
+#ui .tc-remind a { color: inherit; pointer-events: auto; text-underline-offset: .18em; }
+#ui .seg [hidden], #ui .sh-foot [hidden], #ui.role-walk :is(.money,.status,.hud-br,.q-row.sub) { display: none; }
+@media (max-width: 500px) {
+  #ui .switch-role { justify-content: center; gap: 6px; }
+  #ui .switch-role :is(a,strong) { padding-inline: 10px; }
+  #ui .sh-help { gap: 4px 10px; }
+}

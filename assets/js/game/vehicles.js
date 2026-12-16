@@ -336,9 +336,9 @@ export function makeAmbulance() {
 const RIDER = [0xff8a8a, 0x7cc4ff, 0xffd36b, 0x9be39b, 0xc8a6ff, 0xffffff, 0x5b6b9a];
 const HELMET = [0xffffff, 0xff6b6b, 0x5ec7ff, 0xffd36b, 0x2b2b38, 0x9b7bff];
 const rp = (a) => a[Math.floor(Math.random() * a.length)];
-export function makeScooter({ delivery = false } = {}) {
+export function makeScooter({ delivery = false, player = false } = {}) {
   const g = new THREE.Group();
-  const col = rp([0xffffff, 0xff9fb8, 0x9ed8ff, 0xd0d4de, 0x2b2b38, 0xffe08a]);
+  const col = player ? 0x098dcc : rp([0xffffff, 0xff9fb8, 0x9ed8ff, 0xd0d4de, 0x2b2b38, 0xffe08a]);
   const deck = box(0.5, 0.28, 1.5, col, { t: 0.05 }); deck.position.set(0, 0.42, 0); g.add(deck);
   const shield = box(0.56, 0.85, 0.22, col, { t: 0.05 }); shield.position.set(0, 0.8, 0.62); shield.rotation.x = -0.25; g.add(shield);
   const seat = box(0.42, 0.2, 0.75, 0x2b2b38, { t: 0.04 }); seat.position.set(0, 0.78, -0.25); g.add(seat);
@@ -346,9 +346,20 @@ export function makeScooter({ delivery = false } = {}) {
   const wgeo = new THREE.CylinderGeometry(0.26, 0.26, 0.12, 12).rotateZ(Math.PI / 2);
   const wheels = [];
   for (const z of [0.6, -0.55]) { const w = new THREE.Mesh(wgeo, toon(0x2b2b38)); w.position.set(0, 0.26, z); outline(w, 1.1); g.add(w); wheels.push(w); }
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.42, 4, 8), toon(rp(RIDER))); torso.position.set(0, 1.25, -0.15); torso.rotation.x = 0.2; outline(torso, 1.1); g.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), toon(rp(HELMET))); head.position.set(0, 1.8, -0.05); outline(head, 1.08); g.add(head);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.42, 4, 8), toon(player ? 0xffb82d : rp(RIDER))); torso.position.set(0, 1.25, -0.15); torso.rotation.x = 0.2; outline(torso, 1.1); g.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), toon(player ? 0xff453c : rp(HELMET))); head.position.set(0, 1.8, -0.05); outline(head, 1.08); g.add(head);
   const visor = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.08), toon(0x3d5a8c)); visor.position.set(0, 1.8, 0.18); g.add(visor);
+  if (player) {
+    const face = new THREE.Mesh(new THREE.SphereGeometry(.201, 16, 10), toon(0xffcca6));
+    face.position.copy(head.position); g.add(face);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(.218, 16, 10, 0, Math.PI * 2, 0, 1.6), toon(0x292437));
+    hair.position.copy(head.position); hair.rotation.x = -.23; g.add(hair);
+    g.userData.setHelmet = on => {
+      head.visible = visor.visible = on;
+      hair.visible = face.visible = !on;
+    };
+    g.userData.setHelmet(false);
+  }
   if (delivery) {
     const bx = box(0.6, 0.55, 0.55, 0xff8a1f, { t: 0.05 }); bx.position.set(0, 1.25, -0.75); g.add(bx);
     const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.3), new THREE.MeshBasicMaterial({ map: textTex('外送', '#ff8a1f', '#fff', 128, 64, 44) }));
@@ -406,4 +417,45 @@ export function makeLabel(text, bg = '#ff4f6d', fg = '#fff', scale = 1) {
   s.scale.set(3.2 * scale, 1 * scale, 1);
   s.renderOrder = 5;
   return s;
+}
+
+// Player variants use the same scale and silhouette as the city's other road users.
+export function makeRider() {
+  const g = makeScooter({ player: true });
+  const indicators = { left: [], right: [] };
+  for (const side of [-1, 1]) {
+    const stem = box(.028, .27, .028, 0x28304b, { outline: false });
+    stem.position.set(side * .38, 1.32, .59); stem.rotation.z = -side * .36; g.add(stem);
+    const mirror = box(.19, .12, .05, 0xc9f1ff, { t: .015 });
+    mirror.position.set(side * .45, 1.46, .59); g.add(mirror);
+    const leg = box(.16, .45, .21, 0x28304b, { t: .02 });
+    leg.position.set(side * .22, .76, .11); leg.rotation.x = -.24; g.add(leg);
+    const arm = box(.14, .14, .63, 0xffb82d, { t: .02 });
+    arm.position.set(side * .235, 1.32, .22); arm.rotation.x = .34; g.add(arm);
+    for (const z of [.76, -.76]) {
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(.11, .09, .055), IND_OFF);
+      lamp.position.set(side * .195, z > 0 ? .85 : .59, z);
+      g.add(lamp);
+      indicators[side > 0 ? 'left' : 'right'].push(lamp);
+    }
+  }
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(.37, .15),
+    new THREE.MeshBasicMaterial({ map: textTex('FINES', '#fff', '#171d2b', 128, 48, 34) }));
+  plate.position.set(0, .44, -.79); plate.rotation.y = Math.PI; g.add(plate);
+  g.userData.indicators = indicators;
+  g.userData.radius = .83;
+  return g;
+}
+
+export function makeWalker() {
+  const g = makePed({ cloth: 0xffca27, hair: 0x352e3d, phone: true });
+  const bag = box(.49, .56, .2, 0x1769bd, { t: .028 });
+  bag.position.set(0, .92, -.29); g.add(bag);
+  const stripe = box(.39, .055, .02, 0xe4faff, { outline: false });
+  stripe.position.set(0, .85, -.397); g.add(stripe);
+  const arm = new THREE.Mesh(new THREE.CapsuleGeometry(.085, .39, 3, 6), toon(0xffca27));
+  arm.position.set(-.31, .91, 0); g.add(arm);
+  g.userData.arm = arm;
+  g.userData.radius = .38;
+  return g;
 }

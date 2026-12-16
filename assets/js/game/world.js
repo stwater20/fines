@@ -130,7 +130,7 @@ export function roadNameAt(x, z, h, opts) {
 }
 
 /* ------------------------------------------------------------------ build */
-export function buildWorld(scene) {
+export function buildWorld(scene, { walking = false } = {}) {
   const colliders = { boxes: [], circles: [] };
   const crosswalks = [];
   const redCurbs = [];
@@ -760,6 +760,8 @@ export function buildWorld(scene) {
         const isTree = ((t / 12) | 0) % 2 === 0;
         for (const [x, z] of [v, h]) {
           if (Math.abs(x) > CITY + SW || Math.abs(z) > CITY + SW) continue;
+          // Keep the sightline down the market sidewalk clear for the three parking examples.
+          if (walking && z === G + HALF + 2.6 && x >= -160 && x <= -115) continue;
           if (inOld(x, z)) continue;
           if (isTree && arcadeTree(x, z)) continue;
           if (isTree) world.trees.push([x, z, 0.75 + R() * 0.25]); else lamps.push([x, z]);

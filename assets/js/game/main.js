@@ -6,7 +6,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildWorld, roadInfo, zoneAt, G } from './world.js';
 import * as worldMod from './world.js'; // optional exports: roadNameAt, DISTRICTS
-import { makeCar, makeSkin, setIndicators, TAIL } from './vehicles.js';
+import { Patrol } from './patrol.js';
+import { makeCar, makeRider, makeWalker, makeLabel, makeSkin, setIndicators, TAIL } from './vehicles.js';
 import { Traffic } from './traffic.js';
 import { makeShowroom, SHOWROOM } from './showroom.js';
 import { Rules } from './rules.js';
@@ -22,6 +23,9 @@ import { makeStarMarker } from './star-marker.js';
 import { HEAVY } from './knock.js';
 
 /* ---------------- renderer ---------------- */
+const params = new URLSearchParams(location.search);
+const riding = params.get('role') === 'scooter', walking = params.get('role') === 'walk';
+const role = walking ? 'walk' : riding ? 'scooter' : 'car';
 const challenge = new DriveChallenge();
 const tour = new StarTour();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -59,7 +63,7 @@ addEventListener('resize', () => {
 });
 
 /* ---------------- world ---------------- */
-const world = buildWorld(scene);
+const world = buildWorld(scene, { walking });
 const starMarker = makeStarMarker();
 scene.add(starMarker);
 // knocked-over street furniture: the car loses some speed, the camera shakes, chips fly; leaving a
@@ -100,7 +104,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { if (KEYMAP[e.code]) input.keys[KEYMAP[e.code]] = false; });
 addEventListener('blur', () => { for (const k in input.keys) input.keys[k] = false; });
 
-const ui = new UI(document.getElementById('ui'), input);
+const ui = new UI(document.getElementById('ui'), input, role);
 const save = () => ui.save;
 const stats = () => ui.save.stats;
 const sound = new Sound();
@@ -118,7 +122,8 @@ const state = { paused: false, menu: false, garageCam: false, camMode: 0, clean:
 
 /* ---------------- player ---------------- */
 const player = {
-  x: -1.5 * G, z: G + 3, h: Math.PI / 2, vf: 0, vl: 0, steer: 0, steerIn: 0,
+  role, helmet: false,
+  x: -1.5 * G, z: G + (walking ? 9.35 : 3), h: Math.PI / 2, vf: 0, vl: 0, steer: 0, steerIn: 0,
   kmh: 0, speed: 0, vx: 0, vz: 0, r: 2.0,
   belt: false, phone: false, sigL: false, sigR: false, drunk: 0, duiReported: false, handbrake: false,
 };
@@ -134,20 +139,22 @@ function setSkin(id, color) {
   const skin = SKINS.find(k => k.id === id);
   if (!skin || !isUnlocked(save(), skin)) id = 'sakura';
   if (car) { car.remove(headlight, headlight.target); scene.remove(car); }
-  car = makeSkin(id, color);
+  car = riding ? makeRider() : walking ? makeWalker() : makeSkin(id, color);
   car.rotation.order = 'YXZ'; // yaw, then pitch (brake dive) and roll in the car's own frame
   const tails = [];
   car.traverse(o => { if (o.isMesh && o.material === TAIL) { o.material = PLAYER_TAIL; tails.push(o); } });
-  car.userData.revLamps = tails.slice(0, 2).map(t => {
+  if (role === 'car') car.userData.revLamps = tails.slice(0, 2).map(t => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.13, 0.05), REV_LAMP);
     m.position.copy(t.position); m.position.x *= 0.5; m.visible = false; t.parent.add(m); return m;
   });
   car.traverse(part => part.layers.enable(SHOWROOM));
-  car.add(headlight, headlight.target);
+  if (!walking) car.add(headlight, headlight.target);
   scene.add(car);
   player.r = car.userData.radius || 2.0;
-  save().skin = id; save().color = color;
-  storeSave(save());
+  if (role === 'car') {
+    save().skin = id; save().color = color;
+    storeSave(save());
+  }
   car.position.set(player.x, 0, player.z); car.rotation.y = player.h;
 }
 setSkin(save().skin, save().color);
@@ -173,7 +180,14 @@ ui.onChangeMode = mode => {
   if (tour.active) ui.info('先去星燈夜市！跟著地圖上的星星走。');
   else ui.info(challenge.active ? '守法挑戰開始！繫好安全帶，在速限內前進。' : '已切換為自由探索。');
 };
-ui.onSkin = (id, color) => { setSkin(id, color); sound.tick(); };
+ui.onSkin = (id, color) => {
+  if (walking) {
+    patrol.count = 0;
+    for (const c of patrol.cases) { c.reported = false; c.marker.visible = true; }
+  }
+  if (role !== 'car') return;
+  setSkin(id, color); sound.tick();
+};
 ui.onMenu = (open, tab) => {
   if (open) ui.syncModeButton(challenge.active, tour.active);
   state.menu = open; state.paused = open || police.state === 'ticket'; state.garageCam = open && tab === 'garage';
@@ -187,6 +201,7 @@ const traffic = new Traffic(scene, world, {
 const nowStr = () => { const d = new Date(); return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`; };
 function chargeFor(v, data) {
   const [a, b] = v.fine;
+  if (v.slug === 'pedestrian-yield') return riding ? a : b; // Ordinary first case in the simulation.
   let k = 0;
   if (data.excess != null) {
     if (v.slug === 'speeding') k = data.excess < 10 ? 0 : data.excess < 20 ? 0.4 : 0.8;
@@ -250,11 +265,92 @@ function collide(o, boxes, circles, onHit) {
     const d2 = dx * dx + dz * dz;
     if (d2 < rr * rr) {
       const d = Math.sqrt(d2) || 0.001;
-      if (c.prop && world.knock.hit(c.prop, o, dx / d, dz / d)) continue; // knocked over: drive through
+      if (!walking && c.prop && world.knock.hit(c.prop, o, dx / d, dz / d)) continue; // knocked over: drive through
       o.x += dx / d * (rr - d); o.z += dz / d * (rr - d);
       onHit && onHit(dx / d, dz / d, c);
     }
   }
+}
+
+/* ---------------- walking mission ---------------- */
+const patrol = walking ? new Patrol() : null;
+const parked = [], parkingBoxes = [];
+if (walking) {
+  for (const c of [...patrol.cases, { x: -125, z: 104.8, color: 0xe9edf5 }]) {
+    const mesh = makeCar(c.color);
+    mesh.position.set(c.x, c.z > 106 ? .2 : 0, c.z);
+    mesh.rotation.y = Math.PI / 2;
+    if (c.label) {
+      c.marker = makeLabel(c.label, '#c12835');
+      c.marker.position.y = 3.15;
+      mesh.add(c.marker);
+    }
+    scene.add(mesh);
+    parked.push({ x: c.x, z: c.z, r: 2.1 });
+    parkingBoxes.push({ x0: c.x - 2.2, x1: c.x + 2.2, z0: c.z - 1, z1: c.z + 1 });
+  }
+  for (const c of traffic.cars) {
+    if (parked.some(o => Math.hypot(c.x - o.x, c.z - o.z) < 5)) {
+      c.s += 100;
+      traffic.place(c);
+    }
+  }
+}
+
+const targetPoint = new THREE.Vector3();
+function walkingTarget() {
+  return patrol.focus(player, .74, c => {
+    targetPoint.set(c.x, 1.4, c.z).project(camera);
+    return Math.abs(targetPoint.x) < .96 && Math.abs(targetPoint.y) < .95 && targetPoint.z < 1;
+  });
+}
+
+function reportParking() {
+  const focus = walkingTarget();
+  if (!patrol.report(focus)) {
+    ui.info(focus ? '靠近紅標車，面向車輛再檢舉。' : '本輪已完成！可從選單切換身分。');
+    return;
+  }
+  focus.c.marker.visible = false;
+  stats().walkReports++;
+  flashEl.classList.remove('go'); void flashEl.offsetWidth; flashEl.classList.add('go');
+  sound.shutter();
+  ui.info('模擬檢舉成功！' + focus.c.lesson);
+  if (patrol.count === patrol.cases.length) {
+    stats().patrols++;
+    checkAchievements();
+  }
+  storeSave(save());
+}
+
+let stride = 0;
+function updateWalker(dt) {
+  const p = player, k = input.keys;
+  const step = ((k.up ? 1 : 0) - (k.down ? 1 : 0)) * (k.space ? 5 : 3) * dt;
+  p.h += ((k.left ? 1 : 0) - (k.right ? 1 : 0)) * 1.9 * dt;
+  p.x += Math.sin(p.h) * step;
+  p.z += Math.cos(p.h) * step;
+  collide(p, world.colliders.boxes, world.colliders.circles);
+  collide(p, parkingBoxes, traffic.cars);
+  const edge = worldMod.CITY + 3.5;
+  p.x = THREE.MathUtils.clamp(p.x, -edge, edge);
+  p.z = THREE.MathUtils.clamp(p.z, -edge, edge);
+  stride += step * 4;
+  const swing = step ? Math.sin(stride) * .52 : 0;
+  car.userData.legs[0].rotation.x = swing;
+  car.userData.legs[1].rotation.x = car.userData.arm.rotation.x = -swing;
+  car.position.set(p.x, roadInfo(p.x, p.z).type === 'sidewalk' ? .2 : 0, p.z);
+  car.rotation.y = p.h;
+}
+
+function walkingHint() {
+  const focus = walkingTarget();
+  for (const c of patrol.cases) c.marker.visible = c === focus?.c;
+  ui.setPatrol(patrol);
+  if (!focus) return ui.hint('巡查完成！按 <kbd>Tab</kbd> 換身分');
+  if (focus.ready) return ui.hint('按 <kbd>R</kbd> · ' + focus.c.label);
+  const dir = Math.abs(focus.angle) < .25 ? '往前走' : focus.angle > 0 ? '向左轉' : '向右轉';
+  ui.hint(dir + ' · 紅標車距離 ' + focus.distance + ' m');
 }
 
 /* ---------------- player physics ---------------- */
@@ -269,7 +365,7 @@ function updatePlayer(dt) {
   if (p.drunk > 0) steerT += Math.sin(world.time * 1.7) * 0.45 + Math.sin(world.time * 3.1) * 0.15;
   p.steer += (steerT - p.steer) * Math.min(1, dt * 7);
   const spd = Math.abs(p.vf);
-  const heavy = save().skin === 'garbage' ? 0.7 : save().skin === 'pickup' ? 0.85 : 1;
+  const heavy = riding ? .85 : save().skin === 'garbage' ? 0.7 : save().skin === 'pickup' ? 0.85 : 1;
   if (up) {
     const delta = (p.vf < -0.5 ? 26 : 11 * heavy * Math.max(0.12, 1 - p.vf / (54 * heavy))) * dt;
     p.vf = tour.active ? tour.accelerate(p, delta, zoneAt(p.x, p.z)) : p.vf + delta;
@@ -280,17 +376,18 @@ function updatePlayer(dt) {
     else if (p.vf < -0.3 || (p.revHold = (p.revHold || 0) + dt) > 0.4) p.vf -= 8 * dt;
     else p.vf -= Math.sign(p.vf) * Math.min(Math.abs(p.vf), 28 * dt);
   } else p.revHold = 0;
-  p.vf = Math.max(-9, p.vf);
+  p.vf = Math.max(riding ? -1.3 : -9, p.vf);
   p.vf -= p.vf * 0.16 * dt;
   if (!up && !down) p.vf -= Math.sign(p.vf) * Math.min(Math.abs(p.vf), 2.2 * dt);
-  if (p.handbrake) p.vf -= Math.sign(p.vf) * Math.min(Math.abs(p.vf), 7 * dt);
+  if (p.handbrake) p.vf -= Math.sign(p.vf) * Math.min(Math.abs(p.vf), (riding ? 26 : 7) * dt);
   if (frozen) p.vf -= Math.sign(p.vf) * Math.min(Math.abs(p.vf), 30 * dt);
   const maxSteer = 0.62 - 0.44 * Math.min(1, spd / 42);
-  let yaw = p.vf * Math.tan(p.steer * maxSteer) / (2.7 / Math.sqrt(heavy));
-  if (p.handbrake) yaw *= 1.6;
+  let yaw = p.vf * Math.tan(p.steer * maxSteer) / (riding ? 2.3 : 2.7 / Math.sqrt(heavy));
+  if (p.handbrake && !riding) yaw *= 1.6;
   p.h += yaw * dt;
-  p.vl += -yaw * p.vf * (p.handbrake ? 0.35 : 0.05) * dt;
-  p.vl *= Math.exp(-(p.handbrake ? 1.4 : 8) * dt);
+  const sliding = !riding && p.handbrake;
+  p.vl += -yaw * p.vf * (sliding ? 0.35 : 0.05) * dt;
+  p.vl *= Math.exp(-(sliding ? 1.4 : 8) * dt);
   const fx = Math.sin(p.h), fz = Math.cos(p.h), rx = -Math.cos(p.h), rz = Math.sin(p.h);
   p.vx = fx * p.vf + rx * p.vl; p.vz = fz * p.vf + rz * p.vl;
   const ox = p.x, oz = p.z;
@@ -316,7 +413,7 @@ function updatePlayer(dt) {
 
   car.position.set(p.x, 0, p.z);
   car.rotation.y = p.h;
-  car.rotation.z = -p.steer * Math.min(1, spd / 30) * 0.05;
+  car.rotation.z = -p.steer * Math.min(1, spd / 30) * (riding ? .32 : .05);
   // 煞車燈、倒車燈、車頭下沉，加上 HUD 與倒車提示音，讓煞車和倒車一眼就看得出來
   const braking = !frozen && ((down && p.vf > 0.3) || (up && p.vf < -0.3) || (p.handbrake && spd > 0.5));
   const reversing = p.vf < -0.3;
@@ -327,9 +424,10 @@ function updatePlayer(dt) {
   car.rotation.x = p.pitch;
   ui.setDrive?.(braking, reversing, spd < 0.5);
   p.revBeep = reversing ? (p.revBeep ?? 0) - dt : 0;
-  if (reversing && p.revBeep <= 0) { sound.beep(); p.revBeep = 0.8; }
-  for (const w of car.userData.wheels) w.rotation.x += p.vf * dt / 0.44;
-  car.userData.wheels[0].rotation.y = car.userData.wheels[1].rotation.y = p.steer * 0.4;
+  if (!riding && reversing && p.revBeep <= 0) { sound.beep(); p.revBeep = 0.8; }
+  for (const w of car.userData.wheels) w.rotation.x += p.vf * dt / (riding ? .26 : .44);
+  car.userData.wheels[0].rotation.y = p.steer * .4;
+  if (!riding) car.userData.wheels[1].rotation.y = p.steer * .4;
 }
 
 /* ---------------- police AI ---------------- */
@@ -444,7 +542,11 @@ function checkAchievements() {
     if (a.id === 'clean-run' || a.id === 'star-tour') continue; // Saved and announced in finishRun.
     ui.achievement(a);
     sound.fanfare();
-    if (a.reward) { const sk = SKINS.find(k => k.id === a.reward); setTimeout(() => ui.info(`🎁 解鎖新造型「${sk.name}」！按 Tab 到車庫換車`), 1200); }
+    if (a.reward) {
+      const sk = SKINS.find(k => k.id === a.reward);
+      const hint = role === 'car' ? '按 Tab 到車庫換車' : '開車時可至車庫換車';
+      setTimeout(() => ui.info(`🎁 解鎖新造型「${sk.name}」！${hint}`), 1200);
+    }
     storeSave(s);
   }
 }
@@ -499,14 +601,17 @@ function updateCamera(dt) {
     camera.lookAt(p.x, 1.1, p.z);
     return;
   }
-  const modes = [[10.5, 4.6, 4], [6.5, 2.6, 6], [0.01, 42, 0]];
+  const modes = walking ? [[4.6, 3.1, 3.5]]
+    : riding ? [[6, 3.25, 4.5], [3.5, 2.55, 5], [.01, 36, 0]]
+    : [[10.5, 4.6, 4], [6.5, 2.6, 6], [0.01, 42, 0]];
   let [back, up, ahead] = modes[state.camMode];
   const narrow = camera.aspect < 0.8 && state.camMode !== 2; // 直向手機：鏡頭拉高拉遠
   if (narrow) { back *= 1.3; up *= 1.25; }
   const want = new THREE.Vector3(p.x - fx * back, up, p.z - fz * back);
   const k = 1 - Math.exp(-dt * (state.camMode === 2 ? 8 : 5));
   camPos.lerp(want, k);
-  camLook.lerp(new THREE.Vector3(p.x + fx * ahead, 1.4, p.z + fz * ahead), 1 - Math.exp(-dt * 10));
+  const offset = walking ? (narrow ? .84 : .55) : 0;
+  camLook.lerp(new THREE.Vector3(p.x + fx * ahead + fz * offset, 1.4, p.z + fz * ahead - fx * offset), 1 - Math.exp(-dt * 10));
   camera.position.copy(camPos);
   if (state.shake > 0) {
     camera.position.x += (Math.random() - 0.5) * state.shake;
@@ -543,6 +648,17 @@ function handleTaps() {
     if (code === 'Tab') { ui.toggleMenu(null); continue; }
     if (code === 'Escape' && ui.isMenuOpen()) { ui.toggleMenu(null, false); continue; }
     if (state.paused) continue;
+    if (walking && code !== 'KeyM' && code !== 'KeyN') {
+      if (code === 'KeyR') reportParking();
+      continue;
+    }
+    if (riding && code === 'KeyB') {
+      player.helmet = !player.helmet;
+      car.userData.setHelmet(player.helmet);
+      sound.tick();
+      ui.info(player.helmet ? '已戴好安全帽' : '已取下安全帽，上路前記得戴好。');
+      continue;
+    }
     if (code === 'KeyB') {
       player.belt = !player.belt; sound.tick();
       ui.info(player.belt ? '已繫上安全帶 ✔' : '解開了安全帶');
@@ -554,12 +670,12 @@ function handleTaps() {
     if (code === 'KeyC') state.camMode = (state.camMode + 1) % 3;
     if (code === 'KeyM') { sound.setMuted(!sound.muted); ui.info(sound.muted ? '音效已關閉' : '音效已開啟'); }
     if (code === 'KeyN') { state.tod = (state.tod + 1) % TOD.length; ui.info(`🕒 切換為${TOD[state.tod].name}`); }
-    if (code === 'KeyH') { if (save().skin === 'garbage') state.hornElise = 6; else sound.horn(); }
+    if (code === 'KeyH') { if (!riding && save().skin === 'garbage') state.hornElise = 6; else sound.horn(); }
     if (code === 'KeyR') {
       const r = traffic.report(player);
       if (r === 'none') ui.info('📹 附近沒有可以檢舉的三寶');
       else if (r === 'dup') ui.info('📹 這位三寶你已經檢舉過了');
-      else { stats().reports++; sound.shutter(); ui.info(`📹 檢舉成功！行車紀錄器影像已上傳（累計 ${stats().reports} 件）`); }
+      else { stats().reports++; sound.shutter(); ui.info(`📹 模擬檢舉成功（累計 ${stats().reports} 件）`); }
     }
     if (code === 'KeyF' && nearDrink()) {
       player.drunk = 45; player.duiReported = false;
@@ -655,7 +771,10 @@ function frame(now) {
     camera.layers.set(0);
     orbit = 0;
   }
-  if (!state.paused) {
+  if (walking && !state.paused) {
+    updateWalker(dt);
+    traffic.update(dt, world.time, [player, ...parked], player);
+  } else if (!state.paused) {
     updatePlayer(dt);
     traffic.update(dt, world.time, [player, police.active ? police : { x: 1e5, z: 1e5 }], player);
     const suppress = police.state === 'pull' || police.state === 'ticket';
@@ -678,7 +797,7 @@ function frame(now) {
     track(dt, res);
     if (!policePrompt) {
       if (ambPrompt) ui.prompt(ambPrompt.title, ambPrompt.sub, null, 'amb');
-      else if (police.state === 'idle' && nearDrink()) ui.prompt('夜市啤酒攤', '按 F 喝一杯（之後開車就是酒駕）', null, 'interact');
+      else if (police.state === 'idle' && nearDrink()) ui.prompt('夜市啤酒攤', '按 F 模擬飲酒，酒後勿駕車', null, 'interact');
       else ui.hidePrompt();
     }
     const sb = traffic.cars.find(c => c.sanbao && !c.sanbao.reported && Math.hypot(c.x - player.x, c.z - player.z) < 40);
@@ -718,12 +837,13 @@ function frame(now) {
   const blink = (blinkT % 0.8) < 0.4;
   setIndicators(car, player.sigL, player.sigR, blink);
   if (car.userData.underglow) car.userData.underglow.material.color.setHSL((performance.now() / 5000) % 1, 1, 0.75);
-  ui.setStatus({ belt: player.belt, phone: player.phone, sigL: player.sigL, sigR: player.sigR, blink, drunk: player.drunk });
+  if (walking) walkingHint();
+  else ui.setStatus({ belt: riding ? player.helmet : player.belt, phone: player.phone, sigL: player.sigL, sigR: player.sigR, blink, drunk: player.drunk });
   ui.setDrunk(Math.max(0, player.drunk));
   mmT -= dt;
   if (mmT <= 0) {
     mmT = 0.1;
-    ui.drawMinimap(player, police.active ? police : null, traffic.cars, world.drinkSpot, { tour, amb: chaos.amb.active ? chaos.amb.mesh.position : null, temple: world.temple, reporters: chaos.reporters, districts: worldMod.DISTRICTS });
+    ui.drawMinimap(player, police.active ? police : null, traffic.cars, walking ? null : world.drinkSpot, { tour, cases: patrol?.cases, amb: chaos.amb.active ? chaos.amb.mesh.position : null, temple: world.temple, reporters: chaos.reporters, districts: worldMod.DISTRICTS });
   }
   composer.render();
 }
@@ -734,7 +854,7 @@ setInterval(() => storeSave(save()), 5000);
 addEventListener('pagehide', () => storeSave(save()));
 
 // A missing or unrecognized mode leaves both missions off (free drive).
-selectMode(new URLSearchParams(location.search).get('mode'));
+if (role === 'car') selectMode(params.get('mode'));
 
 // 開發用：?debug 可從主控台觸發事件
-if (new URLSearchParams(location.search).has('debug')) window.__game = { ui, state, challenge, tour, onViolation, issueTickets, police, radioLine, player, camera, scene, renderer, world, traffic, composer };
+if (params.has('debug')) window.__game = { patrol, rules, ui, state, challenge, tour, onViolation, issueTickets, police, radioLine, player, camera, scene, renderer, world, traffic, composer };

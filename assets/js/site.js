@@ -102,7 +102,7 @@
   }));
 
   function update() {
-    const query = normalize(field.value);
+    const query = normalize(field.value).replace(/罰多少(?:錢)?[?]?$/, '');
     const collected = filter.getAttribute('aria-pressed') === 'true';
     chips.hidden = table.hidden = collected || !!query;
     let count = 0;
@@ -149,7 +149,7 @@
   const picker = document.querySelector('.view-picker');
   if (!picker) return;
   const image = document.querySelector('.game-still');
-  const captions = { game: '白天的晴空市', night: '夜晚的晴空市', garage: '車庫與車輛選擇' };
+  const captions = { game: '白天的晴空市', night: '夜晚的晴空市', garage: '車庫與車輛選擇', scooter: '機車上路', walk: '行人檢舉違停' };
   picker.hidden = false;
   for (const button of picker.querySelectorAll('button')) {
     button.addEventListener('click', () => {

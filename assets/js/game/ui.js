@@ -72,6 +72,7 @@ function inkHTML() {
 /* ---------------------------------------------------------------- icons (inline SVG, 24×24, stroke = currentColor) */
 const svg = (body) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
 const ICON = {
+  helmet: svg('<path d="M3 16v-4a9 9 0 0 1 18 0h-9v4h8v3H5z"/>'),
   belt: svg('<circle cx="12" cy="4.8" r="2.4"/><path d="M6.6 21v-6.3a5.4 5.4 0 0 1 10.8 0V21"/><path d="m8.4 9.8 8 9"/>'),
   phone: svg('<rect x="7" y="2.6" width="10" height="18.8" rx="2.6"/><path d="M10.6 18.2h2.8"/>'),
   drunk: svg('<path d="M6.6 3.2h10.8l-1.2 7a4.3 4.3 0 0 1-8.4 0z"/><path d="M7.3 7.2h9.4M12 14.6v5.6M8.6 21h6.8"/>'),
@@ -136,7 +137,9 @@ const cssColor = (c) => {
 };
 
 export class UI {
-  constructor(root, input) {
+  constructor(root, input, role = 'car') {
+    this.role = role;
+    root.classList.add('role-' + role);
     this.root = root;
     this.input = input;
     this.save = loadSave();
@@ -274,8 +277,55 @@ export class UI {
     });
     this.el.qChip.addEventListener('click', () => this._toggleQuest());
     this.refreshTotals();
+    this.setupRole();
     this.setupTouch();
-    if (isTouch()) $('#belt-tip span', root).innerHTML = '點「安全帶」繫上';
+    if (role === 'car' && isTouch()) $('#belt-tip span', root).innerHTML = '點「安全帶」繫上';
+  }
+
+  setupRole() {
+    const root = this.root;
+    const button = (code, label, icon) => {
+      const b = $(code, root);
+      b.setAttribute('aria-label', label);
+      b.innerHTML = icon + '<span>' + label + '</span>';
+      return b;
+    };
+    if (this.role === 'scooter') {
+      $('.q-h strong', root).textContent = '機車上路';
+      $('#belt-tip span', root).innerHTML = matchMedia('(pointer: coarse)').matches ? '點「安全帽」戴好' : '按 <kbd>B</kbd> 戴好安全帽';
+      this.st.belt.innerHTML = ICON.helmet;
+      this.st.belt.title = '安全帽 B';
+      button('[data-tap=KeyB]', '安全帽', ICON.helmet);
+      button('[data-k=space]', '急煞', ICON.brake);
+      $('.msg.me', root).textContent = '快到了（騎車中）';
+      button('[data-tap=KeyH]', '手機', ICON.phone).dataset.tap = 'KeyP';
+      $('.t-right .t-acts', root).setAttribute('aria-label', '手機、互動、選單與方向燈');
+      $('.keys-hint', root).innerHTML = '<span><kbd>WASD</kbd>騎乘</span><span><kbd>B</kbd>安全帽</span><span><kbd>Q E</kbd>方向燈</span><span><kbd>Tab</kbd>選單</span><span><kbd>P</kbd>手機</span><span><kbd>R</kbd>檢舉</span>';
+    }
+    if (this.role === 'walk') {
+      $('.q-h strong', root).textContent = '街角觀察員';
+      $('.q-title', root).textContent = '模擬檢舉違停';
+      $('.mileage span', root).textContent = '累計檢舉';
+      $('.qc-a small', root).textContent = '模擬檢舉';
+      $('.qc-b small', root).textContent = '累計';
+      $('.keys-hint', root).innerHTML = '<span><kbd>W S</kbd>前後走</span><span><kbd>A D</kbd>轉向</span><span><kbd>Space</kbd>快走</span><span><kbd>R</kbd>檢舉</span><span><kbd>Tab</kbd>選單</span>';
+      root.querySelectorAll('.t-acts [data-tap]:not([data-tap=KeyR],[data-tap=Tab])').forEach(el => el.remove());
+      $('.t-left .t-acts', root).setAttribute('aria-label', '模擬檢舉');
+      $('.t-right .t-acts', root).setAttribute('aria-label', '遊戲選單');
+      button('[data-tap=KeyR]', '檢舉', ICON.report);
+      button('[data-k=up]', '前進', svg('<path d="m4 16 8-8 8 8"/>'));
+      button('[data-k=down]', '後退', svg('<path d="m4 8 8 8 8-8"/>'));
+      button('[data-k=space]', '快走', svg('<path d="m5 18 7-6 7 6M5 11l7-6 7 6"/>'));
+    }
+  }
+
+  setPatrol(patrol) {
+    if (this._reports === patrol.count) return;
+    this._reports = patrol.count;
+    const total = patrol.cases.length;
+    this.el.codexC.textContent = this.el.codex.textContent = patrol.count + ' / ' + total;
+    this.el.cleanC.textContent = this.el.clean.textContent = this.save.stats.walkReports + ' 件';
+    this.el.codexBar.style.transform = 'scaleX(' + patrol.count / total + ')';
   }
 
   setupTouch() {
@@ -304,7 +354,7 @@ export class UI {
   refreshTotals() {
     const s = this.save;
     const got = Object.keys(s.collected).length;
-    if (!this.el.quest.classList.contains('challenge')) {
+    if (this.role !== 'walk' && !this.el.quest.classList.contains('challenge')) {
       this.el.codex.textContent = `${got} / ${VIOLATIONS.length}`;
       this.el.codexC.textContent = `${got}/${VIOLATIONS.length}`;
       this.el.codexBar.style.transform = `scaleX(${got / VIOLATIONS.length})`;
@@ -328,10 +378,10 @@ export class UI {
     const k = rev ? 'rev' : brake ? 'brake' : '';
     if (k !== this._drv) {
       this._drv = k;
-      this.el.drive.textContent = rev ? 'R 倒車' : brake ? '煞車' : '';
+      this.el.drive.textContent = rev ? (this.role === 'scooter' ? '牽車' : 'R 倒車') : brake ? '煞車' : '';
       this.el.drive.className = 'drive-ind' + (k ? ' on ' + k : '');
     }
-    const lab = rev || stopped ? '倒車' : '煞車';
+    const lab = rev || stopped ? (this.role === 'scooter' ? '牽車' : '倒車') : '煞車';
     if (lab !== this._brLab && this.el.brakeLab) { this._brLab = lab; this.el.brakeLab.textContent = lab; }
   }
 
@@ -671,14 +721,14 @@ export class UI {
                       <p class="tc-art">道路交通管理處罰條例 ${v.article}</p>
                       <div class="stamp-wrap" aria-hidden="true"><div class="stamp">${mailed ? '寄' : '罰'}</div><div class="ink">${calm ? '' : inkHTML()}</div></div>
                     </div>
-                    <div class="tc-fine"><small>本次罰鍰</small><b class="tc-amt"><span class="cur">NT$</span><span class="num">${calm ? fmt(tk.charge) : '0'}</span></b><small>法定範圍 ${range} 元</small></div>
+                    <div class="tc-fine"><small>遊戲模擬罰鍰</small><b class="tc-amt"><span class="cur">NT$</span><span class="num">${calm ? fmt(tk.charge) : '0'}</span></b><small>法定範圍 ${range} 元</small></div>
                     <div class="tc-info">
                       ${v.extra ? `<p class="tc-extra">附加：${v.extra}</p>` : ''}
                       <p class="tc-sum">${v.summary}</p>
                     </div>
                     <footer class="tc-meta">${(tk.tags || []).map(x => `<span class="tc-tag">${x}</span>`).join('')}<span class="tc-where">地點：${tk.place}</span><span class="tc-when">${tk.time}</span></footer>
                   </div>
-                  ${v.remind ? `<aside class="tc-remind" aria-label="現實提醒"><span class="rm-ico" aria-hidden="true">${CAUTION}</span><div class="rm-txt"><b>現實提醒</b><p>${v.remind}</p></div></aside>` : ''}
+                  ${v.remind ? `<aside class="tc-remind" aria-label="現實提醒"><span class="rm-ico" aria-hidden="true">${CAUTION}</span><div class="rm-txt"><b>現實提醒 · <a href="../game-rules/" target="_blank" rel="noopener">判定說明 ↗</a></b><p>${v.remind}</p></div></aside>` : ''}
                   <div class="tc-holo" aria-hidden="true"><i></i></div>
                 </article>
                 <div class="tc-fx front" aria-hidden="true">${calm ? '' : confettiHTML(v.rarity, 1)}</div>
@@ -759,7 +809,7 @@ export class UI {
         <button type="button" class="gbtn icon x" aria-label="關閉選單">${ICON.close}</button>
       </header>
       <div class="sh-body" id="menu-body"></div>
-      <footer class="sh-foot"><button type="button" class="gbtn sm tour-change" hidden>晴空集星</button><button type="button" class="gbtn primary sm run-change"></button><button type="button" class="gbtn danger sm reset">清除紀錄</button><span class="sh-help"><a href="../">回首頁</a><a href="../#how" target="_blank" rel="noopener">玩法說明 ↗</a><a href="../violations/" target="_blank" rel="noopener">違規圖鑑 ↗</a></span></footer>
+      <footer class="sh-foot"><button type="button" class="gbtn sm tour-change" hidden>晴空集星</button><button type="button" class="gbtn primary sm run-change"></button><button type="button" class="gbtn danger sm reset">清除紀錄</button><span class="sh-help"><a href="../">回首頁</a><a href="../#how" target="_blank" rel="noopener">玩法說明 ↗</a><a href="../violations/" target="_blank" rel="noopener">違規圖鑑 ↗</a><a href="../game-rules/" target="_blank" rel="noopener">判定說明 ↗</a><a href="../privacy/" target="_blank" rel="noopener">隱私權政策 ↗</a><a href="../disclaimer/" target="_blank" rel="noopener">免責聲明 ↗</a></span></footer>
     </div>`;
     m.querySelector('.x').onclick = () => this.toggleMenu(null, false);
     m.querySelectorAll('.seg [data-tab]').forEach(b => (b.onclick = () => this.toggleMenu(b.dataset.tab, true)));
@@ -775,6 +825,7 @@ export class UI {
     m.querySelector('.run-change').onclick = e => this.onChangeMode?.(e.currentTarget.dataset.mode);
     m.querySelector('.reset').onclick = () => {
       if (!confirm('確定要清除所有罰單、成就與車庫紀錄？')) return;
+      this._reports = null;
       this.save = loadSaveFresh(); storeSave(this.save); this.refreshTotals(); this.onSkin?.('sakura', this.save.color); this.toggleMenu(this.menuTab, true);
     };
     this._menuBuilt = true;
@@ -814,7 +865,12 @@ export class UI {
     m.querySelectorAll('.seg [data-tab]').forEach(b => { b.innerHTML = labels[b.dataset.tab]; b.setAttribute('aria-selected', String(b.dataset.tab === this.menuTab)); });
     let body = '';
     if (this.menuTab === 'codex') {
-      body = `<p class="menu-sum">收集進度 <b>${got}</b> / ${VIOLATIONS.length}　·　累計 NT$ ${fmt(s.total)}　·　${s.tickets} 張</p><div class="cgrid">${VIOLATIONS.map((v, k) => {
+      const roles = [['car', '開車'], ['scooter', '機車上路'], ['walk', '行人檢舉']];
+      const links = roles.map(([role, name]) => role === this.role
+        ? `<strong aria-current="page">${name}</strong>`
+        : `<a href="${role === 'car' ? './' : '?role=' + role}">${name}</a>`).join('');
+      body = `<nav class="switch-role" aria-label="切換身分">${links}<small>切換後重新出發，保留收藏</small></nav>
+        <p class="menu-sum">收集進度 <b>${got}</b> / ${VIOLATIONS.length}　·　累計 NT$ ${fmt(s.total)}　·　${s.tickets} 張</p><div class="cgrid">${VIOLATIONS.map((v, k) => {
         const c = s.collected[v.slug];
         const no = `No.${String(k + 1).padStart(2, '0')} · ${v.categoryName}`;
         return c ? `<a class="cc r${v.rarity}" href="../violations/${v.slug}/" target="_blank" rel="noopener"><small>${no}</small><b>${v.name}</b><span class="cst">${'★'.repeat(v.rarity)}</span><em class="seal-n" aria-label="收集 ${c} 張">×${c}</em></a>`
@@ -885,6 +941,11 @@ export class UI {
 
   syncModeButton(active, touring) {
     const button = $('.run-change', this.el.codexM);
+    if (this.role !== 'car') {
+      button.hidden = true;
+      $('.seg [data-tab=garage]', this.el.codexM).hidden = true;
+      return;
+    }
     button.dataset.mode = active || touring ? 'free' : 'challenge';
     button.textContent = touring ? '結束集星' : active ? '結束挑戰' : '開始守法挑戰';
     $('.tour-change', this.el.codexM).hidden = active || touring;
@@ -1071,6 +1132,9 @@ export class UI {
         const [sx, sy] = P(cx, cz);
         g.strokeText(d.label, sx, sy); g.fillText(d.label, sx, sy);
       }
+    }
+    for (const c of extra.cases || []) {
+      if (!c.reported && near(c.x, c.z)) dot(c.x, c.z, 4, pal.sanbao, pal.rim);
     }
     if (drink && near(drink.x, drink.z)) dot(drink.x, drink.z, 3.6, pal.drink, pal.rim);
     if (extra.temple && near(extra.temple.x, extra.temple.z)) dot(extra.temple.x, extra.temple.z, 3.8, pal.temple, pal.rim);
