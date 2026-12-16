@@ -5,6 +5,7 @@ import { VIOLATIONS } from '../violations-data.js';
 const collectedCount = (s) => Object.keys(s.collected).length;
 
 export const ACHIEVEMENTS = [
+  { id: 'tunnel', icon: '⛰️', name: '雪隧好駕駛', desc: '全程繫安全帶，在速限內保持車道與車距通過雪山隧道', check: s => s.stats.tunnelTrips > 0 },
   { id: 'walker', icon: '📷', name: '街角觀察員', desc: '在行人模式完成一輪 3 件模擬檢舉', check: s => s.stats.patrols > 0 },
   { id: 'first-drive', icon: '🚗', name: '初次上路', desc: '在晴空市開出第一段 100 公尺', check: (s) => s.stats.drive > 100 },
   { id: 'belt-first', icon: '🔒', name: '安全第一', desc: '起步前就繫好安全帶', check: (s) => s.stats.beltFirst },
@@ -49,7 +50,7 @@ export const SKINS = [
 ];
 
 export function defaultStats() {
-  return { patrols: 0, walkReports: 0, starTrips: 0, cleanRun: false, stVisit: 0, drive: 0, beltFirst: false, signalTurns: 0, yields: 0, reports: 0, reportedBy: 0, sanbaoSeen: 0, maxKmh: 0, camFlash: 0, mailed: 0, quickStop: 0, maxBatch: 0, ringSides: [], market: false, temple: false, garbage: 0, ambulanceYield: 0, nightDrive: 0, knocked: 0, oldst: false };
+  return { tunnelTrips: 0, patrols: 0, walkReports: 0, starTrips: 0, cleanRun: false, stVisit: 0, drive: 0, beltFirst: false, signalTurns: 0, yields: 0, reports: 0, reportedBy: 0, sanbaoSeen: 0, maxKmh: 0, camFlash: 0, mailed: 0, quickStop: 0, maxBatch: 0, ringSides: [], market: false, temple: false, garbage: 0, ambulanceYield: 0, nightDrive: 0, knocked: 0, oldst: false };
 }
 
 export function isUnlocked(save, skin) {

@@ -17,7 +17,7 @@ function oct(g, cx, cy, r, col) {
 
 export class RoadSigns {
   constructor() {
-    this.atlas = new Atlas(2048, 2560, { pad: 6 }); // 2560 rows: room for the regulation signs and road words added on top of the street plates
+    this.atlas = new Atlas(2048, 3072, { pad: 6 }); // Includes both route 5 portals. Cropped on upload.
     this.geo = new Geo();
     this.cache = new Map();
     this.metal = this.atlas.swatch('#8e959e');

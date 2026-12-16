@@ -1,5 +1,6 @@
 // NPC traffic (cars, scooter swarms, garbage truck, 三寶) and pedestrians
 import * as THREE from 'three';
+import { PORTAL, EXIT, PLAZA, JUNCTION, BORE, HALF_BORE, leadPose } from './hsuehshan.js';
 import { makeCar, makePed, makeScooter, makeGarbage, makeLabel, setIndicators } from './vehicles.js';
 import { LINES, HALF, CITY, RING_IN, ONE_WAY_X, G, getIx, lightFor, STOP, BOX1 } from './world.js';
 
@@ -93,6 +94,10 @@ export class Traffic {
         this.placeRing(car);
       }
     });
+    // A single pace car per traversal. Do not add it to the city when inactive.
+    this.lead = { mesh: makeCar(0x67c8ec), kind: 'car', tunnel: true, r: 2.1, npc: true };
+    this.lead.mesh.visible = false;
+    scene.add(this.lead.mesh);
     // garbage truck playing 給愛麗絲
     const gl = this.lanes.find(l => l.axis === 'h' && l.c === -G && l.dir === 1);
     this.garbage = add(gl, 'garbage');
@@ -121,10 +126,43 @@ export class Traffic {
     car.mesh.rotation.y = car.h + (car.yawOff || 0);
   }
 
+  resetLead(departed = false) {
+    this.lead.departed = departed;
+    if (!this.lead.mesh.visible) return;
+    this.lead.mesh.visible = false;
+    this.cars.splice(this.cars.indexOf(this.lead), 1);
+  }
+
+  updateLead(dt, p) {
+    const lead = this.lead;
+    const dir = p.z > 0 ? 1 : -1;
+    const near = p.role === 'car' && p.x > JUNCTION + 3 && p.x < PLAZA && Math.abs(Math.abs(p.z) - BORE) <= HALF_BORE;
+    if (!near || lead.dir !== dir) this.resetLead();
+    if (!near) return;
+    const start = dir > 0 ? PORTAL : EXIT;
+    if (!lead.mesh.visible && !lead.departed && (p.x - start) * dir < 0 && p.vf > 0) {
+      lead.along = p.x + 74 * dir;
+      lead.lane = dir * (BORE + (Math.abs(p.z) > BORE ? 2.45 : -2.45));
+      lead.dir = dir;
+      lead.mesh.visible = true;
+      this.cars.push(lead);
+    }
+    if (!lead.mesh.visible) return;
+    const step = dt * 21;
+    lead.along += step * dir;
+    Object.assign(lead, leadPose(lead.along, lead.lane, dir));
+    if (lead.z < -120 || lead.x > PLAZA + 105) return this.resetLead(true);
+    lead.mesh.rotation.y = lead.h;
+    lead.mesh.position.set(lead.x, 0, lead.z);
+    for (const w of lead.mesh.userData.wheels) w.rotation.x += step / .44;
+  }
+
   update(dt, t, others, player) {
+    this.updateLead(dt, player);
     const all = this.cars.concat(others);
     const blink = (t % 0.8) < 0.4;
     for (const car of this.cars) {
+      if (car.tunnel) continue;
       if (car.ring) { this.updateRing(car, dt, all); continue; }
       const { lane } = car;
       const scooter = car.kind === 'scooter';
@@ -234,7 +272,7 @@ export class Traffic {
     }
     if (this.sbTimer > 0 || active.length >= 2) return;
     this.sbTimer = 14 + Math.random() * 12;
-    const cands = this.cars.filter(c => c.kind === 'car' && !c.ring && !c.sanbao && (() => { const d = Math.hypot(c.x - player.x, c.z - player.z); return d > 25 && d < 110; })());
+    const cands = this.cars.filter(c => c.kind === 'car' && !c.tunnel && !c.ring && !c.sanbao && (() => { const d = Math.hypot(c.x - player.x, c.z - player.z); return d > 25 && d < 110; })());
     if (!cands.length) return;
     const car = cands[Math.floor(Math.random() * cands.length)];
     const types = Object.keys(SANBAO);

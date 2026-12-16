@@ -97,7 +97,10 @@ export function buildFreeway(B, S, colliders, { RING_IN: RI, RING_OUT: RO, HALF,
     for (let s = s0; s <= s1; s += 6) { const q = sd.P(s, o); box(B.solid, q[0], 0.4, q[1], 0.12, 0.8, 0.12, 0x9aa1a8, ra, NO_BOTTOM); }
   };
   for (const k of ['N', 'W', 'S', 'E']) {
-    rail(SD[k], -RO, RO, W + 0.3);
+    if (k === 'E') {
+      rail(SD[k], -RO, -15, W + 0.3);
+      rail(SD[k], 15, RO, W + 0.3);
+    } else rail(SD[k], -RO, RO, W + 0.3);
     for (const [a, b] of [[-RI, -9], [9, RI]]) rail(SD[k], a, b, -0.35);
   }
 

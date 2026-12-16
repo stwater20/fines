@@ -173,7 +173,7 @@ html:has(dialog[open]) { overflow: hidden; }
   .home .mode:is(:hover,:focus-visible) { transform: none; }
 }
 
-.home .role-links { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 7px; }
+.home .role-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-bottom: 7px; }
 .home .role-links a {
   position: relative; display: flex; align-items: center; justify-content: center; gap: .55em;
   min-height: 48px; color: white; font: 800 clamp(16px,1.25vw,22px)/1.4 var(--sans);
@@ -192,4 +192,13 @@ html:has(dialog[open]) { overflow: hidden; }
 @media (min-width: 761px) {
   .home .scene { height: min(100%,49vw); mask-image: linear-gradient(black 80%,transparent); }
   .home .hero { padding-block: 3vw; }
+}
+
+.home .role-links .tunnel-link svg { color: var(--acid); }
+@media (max-width: 1120px) {
+  .home .role-links a { font-size: 15px; gap: .32em; }
+  .home .role-links svg { width: 1.24em; height: 1.24em; }
+}
+@media (max-width: 376px) {
+  .home .role-links a { font-size: 14px; flex-direction: column; gap: 3px; padding-block: 6px; }
 }

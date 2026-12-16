@@ -20,12 +20,15 @@ import { radioLine } from './radio.js';
 import { DriveChallenge } from './challenge.js';
 import { StarTour } from './tour.js';
 import { makeStarMarker } from './star-marker.js';
+import { SPOT, RETURN, BORE, JUNCTION, PORTAL, EXIT, PLAZA, CRUISE, TunnelTrip, mountainRoad } from './hsuehshan.js';
 import { HEAVY } from './knock.js';
 
 /* ---------------- renderer ---------------- */
 const params = new URLSearchParams(location.search);
 const riding = params.get('role') === 'scooter', walking = params.get('role') === 'walk';
 const role = walking ? 'walk' : riding ? 'scooter' : 'car';
+const tunnel = new TunnelTrip();
+let assist = role === 'car' && params.get('mode') === 'tunnel';
 const challenge = new DriveChallenge();
 const tour = new StarTour();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -127,6 +130,7 @@ const player = {
   kmh: 0, speed: 0, vx: 0, vz: 0, r: 2.0,
   belt: false, phone: false, sigL: false, sigR: false, drunk: 0, duiReported: false, handbrake: false,
 };
+if (assist) Object.assign(player, SPOT);
 let car = null;
 // 玩家車的煞車燈與倒車燈：煞車時尾燈大亮，倒車時亮白燈
 const TAIL_ON = new THREE.Color(4.2, 0.32, 0.28);
@@ -166,6 +170,7 @@ scene.add(police.mesh);
 
 function selectMode(mode) {
   challenge.active = tour.active = false;
+  if (mode !== 'tunnel') assist = false;
   if (mode === 'challenge') challenge.start();
   if (mode === 'stars') tour.start();
   ui.setChallenge(challenge);
@@ -365,7 +370,8 @@ function updatePlayer(dt) {
   if (p.drunk > 0) steerT += Math.sin(world.time * 1.7) * 0.45 + Math.sin(world.time * 3.1) * 0.15;
   p.steer += (steerT - p.steer) * Math.min(1, dt * 7);
   const spd = Math.abs(p.vf);
-  const heavy = riding ? .85 : save().skin === 'garbage' ? 0.7 : save().skin === 'pickup' ? 0.85 : 1;
+  const assisted = assist && mountainRoad(p.x, p.z);
+  const heavy = assisted ? 1 : riding ? .85 : save().skin === 'garbage' ? 0.7 : save().skin === 'pickup' ? 0.85 : 1;
   if (up) {
     const delta = (p.vf < -0.5 ? 26 : 11 * heavy * Math.max(0.12, 1 - p.vf / (54 * heavy))) * dt;
     p.vf = tour.active ? tour.accelerate(p, delta, zoneAt(p.x, p.z)) : p.vf + delta;
@@ -378,6 +384,11 @@ function updatePlayer(dt) {
   } else p.revHold = 0;
   p.vf = Math.max(riding ? -1.3 : -9, p.vf);
   p.vf -= p.vf * 0.16 * dt;
+  if (assisted) {
+    // Slow down after the exit before merging with the ring or arriving.
+    const remaining = p.z > 0 ? PLAZA - p.x : p.x - JUNCTION;
+    p.vf = Math.min(p.vf, CRUISE, Math.sqrt(36 + 10 * Math.max(0, remaining)));
+  }
   if (!up && !down) p.vf -= Math.sign(p.vf) * Math.min(Math.abs(p.vf), 2.2 * dt);
   if (p.handbrake) p.vf -= Math.sign(p.vf) * Math.min(Math.abs(p.vf), (riding ? 26 : 7) * dt);
   if (frozen) p.vf -= Math.sign(p.vf) * Math.min(Math.abs(p.vf), 30 * dt);
@@ -448,6 +459,18 @@ function spawnPolice() {
 }
 
 function updatePolice(dt) {
+  // Never tell the player to pull over in a tunnel. Resolve any pending
+  // notices after the crossing, before starting another trip.
+  if (mountainRoad(player.x, player.z)) {
+    if (police.active) {
+      police.active = police.mesh.visible = false;
+      police.state = 'idle';
+      ui.hidePrompt();
+      sound.siren(false);
+    }
+    if (state.pending.length) state.dispatchAt = world.time + 1;
+    return false;
+  }
   if (police.state === 'idle') {
     if (state.pending.length && state.dispatchAt && world.time > state.dispatchAt) { state.dispatchAt = 0; spawnPolice(); }
     sound.siren(false);
@@ -573,7 +596,6 @@ function applyTod(dt, snap = false) {
   sunL.color.copy(cur.sc); sunL.intensity = cur.si;
   world.sunDisk.material.color.copy(cur.sun);
   stars.material.opacity = Math.max(0, cur.night - 0.3);
-  headlight.intensity = cur.night * 140;
   world.setNight(cur.night);
   document.body.classList.toggle('night', cur.night > 0.6);
   ui.setNight?.(cur.night > 0.5);
@@ -604,10 +626,25 @@ function updateCamera(dt) {
   const modes = walking ? [[4.6, 3.1, 3.5]]
     : riding ? [[6, 3.25, 4.5], [3.5, 2.55, 5], [.01, 36, 0]]
     : [[10.5, 4.6, 4], [6.5, 2.6, 6], [0.01, 42, 0]];
-  let [back, up, ahead] = modes[state.camMode];
+  // Ease the chase camera under the arch before entering either tube.
+  const covered = p.x > PORTAL - 22 && p.x < EXIT + 22 && Math.abs(p.z) < 17;
+  const cam = covered && state.camMode === 2 ? 0 : state.camMode;
+  let [back, up, ahead] = modes[cam];
   const narrow = camera.aspect < 0.8 && state.camMode !== 2; // 直向手機：鏡頭拉高拉遠
-  if (narrow) { back *= 1.3; up *= 1.25; }
+  if (narrow) {
+    back *= 1.3;
+    // Keep the portal name below the compact HUD on portrait screens.
+    up = mountainRoad(p.x, p.z) ? Math.min(up, 4) : up * 1.25;
+  }
+  if (covered) {
+    up = Math.min(up, 3.85);
+    back = Math.min(back, 9);
+  }
   const want = new THREE.Vector3(p.x - fx * back, up, p.z - fz * back);
+  if (covered) {
+    const center = Math.sign(p.z) * BORE;
+    want.z = THREE.MathUtils.clamp(want.z, center - 4.8, center + 4.8);
+  }
   const k = 1 - Math.exp(-dt * (state.camMode === 2 ? 8 : 5));
   camPos.lerp(want, k);
   const offset = walking ? (narrow ? .84 : .55) : 0;
@@ -695,7 +732,7 @@ function track(dt, res) {
   if (res.zone.id === 'market') s.market = true;
   if (res.zone.id === 'oldst') s.oldst = true;
   if (world.temple && Math.hypot(world.temple.x - player.x, world.temple.z - player.z) < 40) s.temple = true;
-  if (res.info.type === 'ring') {
+  if (res.info.type === 'ring' && !res.info.mountain) {
     const side = Math.abs(player.z) >= Math.abs(player.x) ? (player.z < 0 ? 'N' : 'S') : (player.x < 0 ? 'W' : 'E');
     if (!s.ringSides.includes(side)) s.ringSides.push(side);
   }
@@ -756,6 +793,66 @@ async function finishRun(reward) {
   state.paused = state.finish = false;
 }
 
+/* ---------------- Route 5 ---------------- */
+let mountainHUD = false, lastCrossing;
+function driveTunnel(info) {
+  const p = player;
+  const lead = traffic.lead;
+  const gap = lead.mesh.visible && (lead.x - p.x) * lead.dir > 0 && Math.abs(p.z - lead.z) < 2.45
+    ? Math.max(0, Math.floor((lead.x - p.x) * lead.dir - lead.r - p.r)) : Infinity;
+  const progress = tunnel.advance(p, info, wantedLevel(), gap);
+  const show = progress && !tour.active && !challenge.active;
+  if (show) ui.setTunnel(progress, gap, assist);
+  else if (mountainHUD && !tour.active && !challenge.active) ui.setChallenge(challenge);
+  mountainHUD = !!show;
+  if (progress?.result) {
+    lastCrossing = progress.result;
+    if (!lastCrossing.mistake) {
+      stats().tunnelTrips++;
+      ui.info('平安通過雪山隧道！');
+      sound.blip([523, 659, 784], .15, 'triangle', .1);
+      checkAchievements();
+      storeSave(save());
+    } else ui.info('已出隧道 · ' + lastCrossing.mistake);
+  }
+  if (progress?.entering) lastCrossing = null;
+  if (info.mountain && p.x >= PLAZA && p.z > 0 && !state.paused) reachToucheng();
+  if (!progress) return '';
+  if (progress.leaving) return progress.dir > 0 ? '前方抵達頭城' : '前方接環線 · 減速慢行';
+  if (progress.entering) return !p.belt ? '雪隧試駕 · 小型車距至少 50 m' : '頭燈已開啟 · 入隧道後禁止變換車道';
+  return progress.warning || '小型車距 50 m 以上 · 禁止變換車道';
+}
+
+async function reachToucheng() {
+  state.paused = state.finish = true;
+  player.vf = player.vl = player.vx = player.vz = player.speed = player.kmh = 0;
+  for (const key in input.keys) input.keys[key] = false;
+  sound.engine(0, false);
+  if (state.pending.length) {
+    stats().mailed++;
+    await issueTickets(true);
+    state.paused = true;
+  }
+  const choice = await ui.arrival(lastCrossing, riding);
+  if (choice === 'city') {
+    location.assign('?role=scooter');
+    return;
+  }
+  Object.assign(player, choice === 'again' ? SPOT : RETURN, { steer: 0, sigL: false, sigR: false });
+  const { x, z, h } = player;
+  car.position.set(x, 0, z);
+  car.rotation.y = h;
+  camPos.set(x - Math.sin(h)*10.5, 4.6, z);
+  camLook.set(x + Math.sin(h)*4, 1.4, z);
+  tunnel.reset();
+  lastCrossing = null;
+  traffic.resetLead();
+  rules.prev = null;
+  streetT = 0;
+  updateStreet(0);
+  state.finish = state.paused = false;
+}
+
 /* ---------------- loop ---------------- */
 let last = performance.now(), blinkT = 0, mmT = 0;
 function frame(now) {
@@ -767,6 +864,7 @@ function frame(now) {
   world.update(world.time, dt);
   world.knock.update(dt, player);
   applyTod(dt);
+  headlight.intensity = mountainRoad(player.x, player.z) ? 38 : cur.night * 140;
   if (!state.garageCam && camera.layers.isEnabled(SHOWROOM)) {
     camera.layers.set(0);
     orbit = 0;
@@ -801,10 +899,11 @@ function frame(now) {
       else ui.hidePrompt();
     }
     const sb = traffic.cars.find(c => c.sanbao && !c.sanbao.reported && Math.hypot(c.x - player.x, c.z - player.z) < 40);
-    ui.hint(sb ? '⚠ 三寶就在附近！按 <kbd>R</kbd> 用行車紀錄器檢舉' : '');
+    const routeHint = driveTunnel(res.info);
+    ui.hint(routeHint || (sb ? '⚠ 三寶就在附近！按 <kbd>R</kbd> 用行車紀錄器檢舉' : ''));
     sound.engine(player.speed, input.keys.up);
     state.radioT = (state.radioT ?? 25) - dt;
-    if (state.radioT < 0) { state.radioT = 50 + Math.random() * 30; ui.radio(radioLine(save(), { clean: state.clean, night: TOD[state.tod].night > 0.5, drunk: player.drunk > 0 })); }
+    if (!res.info.mountain && state.radioT < 0) { state.radioT = 50 + Math.random() * 30; ui.radio(radioLine(save(), { clean: state.clean, night: TOD[state.tod].night > 0.5, drunk: player.drunk > 0 })); }
     state.achT -= dt;
     if (state.achT < 0) { state.achT = 0.5; checkAchievements(); }
     if (challenge.active && !state.paused) {
@@ -857,4 +956,4 @@ addEventListener('pagehide', () => storeSave(save()));
 if (role === 'car') selectMode(params.get('mode'));
 
 // 開發用：?debug 可從主控台觸發事件
-if (params.has('debug')) window.__game = { patrol, rules, ui, state, challenge, tour, onViolation, issueTickets, police, radioLine, player, camera, scene, renderer, world, traffic, composer };
+if (params.has('debug')) window.__game = { tunnel, patrol, rules, ui, state, challenge, tour, onViolation, issueTickets, police, radioLine, player, camera, scene, renderer, world, traffic, composer };

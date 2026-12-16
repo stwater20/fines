@@ -358,6 +358,7 @@ def build_home():
       </a>
     </nav>
     <nav class="role-links" aria-label="其他玩法">
+      <a href="play/?mode=tunnel" class="tunnel-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 21v-9a10 10 0 0 1 20 0v9h-4v-9a6 6 0 0 0-12 0v9zM12 14v3m0 2v3"/></svg>雪山隧道</a>
       <a href="play/?role=scooter">{icon("scooter", 24)}機車上路</a>
       <a href="play/?role=walk">{icon("pedestrian", 24)}行人檢舉</a>
     </nav>
@@ -375,7 +376,7 @@ def build_home():
   <div class="gameplay-inner">
     <div>
       {sec_head("遊戲實景", "IN GAME")}
-      <p>開車沿中正路收集星星，騎機車前記得戴好安全帽。也能揹起背包走到街角，找出三輛違停車。按 Tab 或點「選單」可切換身分。</p>
+      <p>開車沿中正路收集星星，或走忠孝東路直行，接上國道 5 號穿越雪山隧道。也能揹起背包走到街角，找出三輛違停車。按 Tab 或點「選單」可切換身分。</p>
       <div class="view-picker" role="group" aria-label="選擇遊戲實景" hidden>
         <button type="button" aria-pressed="true" data-shot="game">白天</button>
         <button type="button" aria-pressed="false" data-shot="night">夜晚</button>
@@ -396,7 +397,7 @@ def build_home():
       <img src="assets/img/hero-game-960.jpg" width="960" height="600" alt="晴空市中正路的遊戲畫面">
       <p>先繫上安全帶！第一次來，可以選「晴空集星」，照雷達上的星星走，依序開過夜市、商圈和號誌塔。市區有油門輔助，記得自己打方向燈、煞車停等紅燈。<br>想自己逛就選「自由探索」，也能挑戰連續守法駕駛 500 公尺。遇到警車攔停，依提示停車收單，再到<a href="violations/">違規圖鑑</a>查原因。</p>
     </div>
-    <p class="role-how"><a href="play/?role=scooter">機車上路</a>　按 B 或點「安全帽」戴好再出發。<a href="violations/#scooter">看機車罰單</a><br><a href="play/?role=walk">行人檢舉</a>　W／S 前後走，A／D 轉向。靠近紅標車，面向目標按 R 或點「檢舉」。只記錄遊戲成績。</p>
+    <p class="role-how"><a href="play/?mode=tunnel">雪山隧道</a>　繫好安全帶，按住油門往頭城。隧道內保持車道，小型車與前車至少相距 50 公尺。遊戲路程已縮短。<br><a href="play/?role=scooter">機車上路</a>　按 B 或點「安全帽」戴好再出發。<a href="violations/#scooter">看機車罰單</a><br><a href="play/?role=walk">行人檢舉</a>　W／S 前後走，A／D 轉向。靠近紅標車，面向目標按 R 或點「檢舉」。只記錄遊戲成績。</p>
     <div class="modes" hidden>
       <button type="button" aria-controls="keyboard">鍵盤操作</button>
       <button type="button" aria-controls="touch">手機操作</button>
@@ -668,7 +669,7 @@ def build_violation(v, idx):
 def build_play():
     prefix = "../"
     title = f"開始遊戲｜{SITE_NAME} 3D 開放世界交通違規遊戲"
-    desc = "開車逛晴空市！沿路收集星星、挑戰連續守法駕駛 500 公尺，或是自由探索台灣街景。違規時警車會鳴笛追上來開罰單。"
+    desc = "開車逛晴空市，沿國道 5 號穿越雪山隧道，練習保持車距與車道。也能收集星星、挑戰連續守法駕駛 500 公尺，或騎機車、當行人檢舉違停。"
     ld = [{
         "@context": "https://schema.org", "@type": "VideoGame", "name": SITE_NAME, "alternateName": SITE_EN,
         "url": BASE_URL + "/play/", "description": desc, "inLanguage": "zh-TW", "image": BASE_URL + "/assets/img/og.png",

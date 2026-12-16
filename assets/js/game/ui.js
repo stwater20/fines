@@ -2,6 +2,7 @@
 import { VIOLATIONS } from '../violations-data.js';
 import { SECTOOLS, SECTOOLS_CATS, SECTOOLS_ALL } from '../sectools-data.js';
 import * as W from './world.js'; // 命名空間匯入：world.js 少了某個匯出也不會讓整個遊戲載入失敗
+import { PORTAL, EXIT, BORE, JUNCTION, PLAZA } from './hsuehshan.js';
 import { GOAL } from './challenge.js';
 import { STOPS } from './tour.js';
 import { ACHIEVEMENTS, SKINS, defaultStats, isUnlocked } from './progress.js';
@@ -562,7 +563,7 @@ export class UI {
     const now = performance.now();
     if (this._zLast === zone.name && now - this._zAt < 3000) return;
     this._zLast = zone.name; this._zAt = now;
-    const lim =zone.highway ? `最高 ${zone.limit}・最低 ${zone.min} km/h` : `速限 ${zone.limit} km/h`;
+    const lim = zone.min ? `最高 ${zone.limit}・最低 ${zone.min} km/h` : `速限 ${zone.limit} km/h`;
     if (isCompact()) {
       this._note({ kind: 'zone', key: 'z:' + zone.name, life: 2600, html: `<span class="n-ico emo" aria-hidden="true">${ICON.pin}</span><div class="n-txt"><b>${zone.name}</b><em>${lim}</em></div>` });
       return;
@@ -869,7 +870,7 @@ export class UI {
       const links = roles.map(([role, name]) => role === this.role
         ? `<strong aria-current="page">${name}</strong>`
         : `<a href="${role === 'car' ? './' : '?role=' + role}">${name}</a>`).join('');
-      body = `<nav class="switch-role" aria-label="切換身分">${links}<small>切換後重新出發，保留收藏</small></nav>
+      body = `<nav class="switch-role" aria-label="切換身分">${links}<a href="?mode=tunnel">雪山隧道</a><small>切換後重新出發，保留收藏</small></nav>
         <p class="menu-sum">收集進度 <b>${got}</b> / ${VIOLATIONS.length}　·　累計 NT$ ${fmt(s.total)}　·　${s.tickets} 張</p><div class="cgrid">${VIOLATIONS.map((v, k) => {
         const c = s.collected[v.slug];
         const no = `No.${String(k + 1).padStart(2, '0')} · ${v.categoryName}`;
@@ -999,6 +1000,48 @@ export class UI {
     this.el.codexBar.style.transform = `scaleX(${tour.index / STOPS.length})`;
   }
 
+  setTunnel(progress, gap, assist) {
+    const { dir, meters, entering, leaving } = progress;
+    const distance = meters + ' m';
+    const label = entering ? '距入口' : leaving ? (dir > 0 ? '距頭城' : '距環線') : '距出口';
+    const guide = entering ? (assist ? '輔助 80' : '70–90') : leaving ? '減速慢行' :
+      Number.isFinite(gap) && gap >= 0 ? gap + ' m' : '≥ 50 m';
+    const key = ['tube', dir, label, distance, guide].join(':');
+    if (this._run === key) return;
+    this._run = key;
+    const q = this.el.quest;
+    q.classList.add('challenge','tour');
+    $('.q-h strong', q).textContent = dir > 0 ? '雪山隧道 · 往頭城' : '雪山隧道 · 回程';
+    $('.qc-a small', q).textContent = leaving ? label : '雪隧' + label;
+    $('.qc-b small', q).textContent = entering ? '時速' : leaving ? '提示' : '前車距離';
+    $('.q-title', q).textContent = label;
+    $('.tour-route span', q).textContent = entering ? '長按油門前進' : leaving ? '出口' : '前車距離';
+    $('.tour-route b', q).textContent = guide + (entering ? ' km/h' : '');
+    this.el.cleanC.textContent = guide;
+    this.el.codexC.textContent = this.el.codex.textContent = distance;
+    const fraction = entering ? 0 : leaving ? 1 : 1 - meters / (EXIT - PORTAL);
+    this.el.codexBar.style.transform = 'scaleX(' + fraction + ')';
+  }
+
+  async arrival(result, riding) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'finish-panel';
+    dialog.setAttribute('aria-labelledby', 'arrival-heading');
+    const line = riding ? '普通重型機車禁止行駛高速公路。請留意禁行標誌。'
+      : !result ? '沿國道 5 號返回晴空市，再試一次完整穿越。'
+      : result.mistake ? '這次的提醒是「' + result.mistake + '」。再試一次吧！'
+      : '沿途保持車道與安全距離，完成雪隧好駕駛挑戰！';
+    dialog.innerHTML = `<div class="finish-mark">國道 5 號</div>
+      <h2 id="arrival-heading">抵達頭城</h2><p>${line}</p>
+      <form method="dialog"><button class="gbtn primary" value="${riding ? 'city' : 'back'}">${riding ? '回晴空市' : '開回晴空市'}</button>
+      ${riding ? '' : '<button class="gbtn" value="again">再跑一次</button>'}</form>`;
+    this.root.append(dialog);
+    dialog.showModal();
+    await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
+    dialog.remove();
+    return dialog.returnValue || (riding ? 'city' : 'back');
+  }
+
   async showFinish(reward) {
     const stars = reward === 'mikan';
     const skin = SKINS.find(item => item.id === reward);
@@ -1098,6 +1141,15 @@ export class UI {
     const map = this._mapDone && this._map;
     if (map && map.canvas) { g.imageSmoothingEnabled = true; g.drawImage(map.canvas, map.x0, map.z0, map.size, map.size); }
     else this._mmVector(g, pal);
+    // The route extends beyond the cached city map. Keep each tube distinct.
+    if (p.x + S / k > JUNCTION) {
+      for (const side of [-1, 1]) {
+        g.fillStyle = pal.types[5];
+        g.fillRect(JUNCTION, side * BORE - 6, PLAZA - JUNCTION + 12, 12);
+        g.fillStyle = '#08766c';
+        g.fillRect(PORTAL, side * BORE - 4.5, EXIT - PORTAL, 9);
+      }
+    }
     const dist = extra.districts;
     if (Array.isArray(dist)) { // 區域：淡淡的色塊＋細虛線外框（不會被誤認成國道）
       const fa = this._night ? 0.2 : 0.15, sa = this._night ? 0.55 : 0.5;
@@ -1132,6 +1184,12 @@ export class UI {
         const [sx, sy] = P(cx, cz);
         g.strokeText(d.label, sx, sy); g.fillText(d.label, sx, sy);
       }
+    }
+    if (p.x >= JUNCTION - 120 && p.x < PLAZA + 80 && Math.abs(p.z) < 110) {
+      const [tx, ty] = P(Math.min(EXIT, Math.max(PORTAL, p.x)), -33);
+      g.fillStyle = pal.label; g.strokeStyle = pal.halo; g.lineWidth = 3*u;
+      g.font = `bold ${12*u}px "Noto Sans TC",sans-serif`; g.textAlign = 'center';
+      g.strokeText('雪山隧道', tx, ty); g.fillText('雪山隧道', tx, ty);
     }
     for (const c of extra.cases || []) {
       if (!c.reported && near(c.x, c.z)) dot(c.x, c.z, 4, pal.sanbao, pal.rim);

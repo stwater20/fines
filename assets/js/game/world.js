@@ -8,6 +8,8 @@ import { SignalFaces, BLANK, STAND, WALK_A, WALK_B } from './signals.js';
 import { makeBatches } from './batches.js';
 import { house, lotBuilding, arcadeRow, betel, signalTower } from './city.js';
 import { buildOldStreet } from './oldstreet.js';
+import { buildTunnel } from './tunnel.js';
+import { mountainRoad, TUBE, LINK, JUNCTION } from './hsuehshan.js';
 import { Knock } from './knock.js';
 import { buildFreeway, buildCitySigns, armPlate } from './signage.js';
 import { DISTRICTS, FREEWAY, CONNECTOR, G, streetName, districtAt } from './streets.js';
@@ -70,6 +72,10 @@ export function lightLeft(ix, axis, t) {
 export function laneDir(axis, off) { return axis === 'v' ? (off > 0 ? -1 : 1) : (off > 0 ? 1 : -1); }
 
 export function roadInfo(x, z) {
+  if (x >= JUNCTION) {
+    const route = mountainRoad(x, z);
+    if (route) return route;
+  }
   const ax = Math.abs(x), az = Math.abs(z), m = Math.max(ax, az);
   if (m >= RING_IN && m <= RING_OUT) {
     let dir;
@@ -99,6 +105,7 @@ const ZONES = new Map(DISTRICTS.map(d => [d.id, { id: d.id, name: d.name, en: d.
 /** { id, name, en, limit, min?, highway? } — districts from streets.js, then city / suburb fallbacks */
 export function zoneAt(x, z) {
   const info = roadInfo(x, z);
+  if (info.mountain) return info.inside ? TUBE : LINK;
   if (info.type === 'ring') return RING_ZONE;
   const d = districtAt(x, z);
   if (d) return ZONES.get(d.id);
@@ -117,6 +124,8 @@ export function zoneAt(x, z) {
  */
 export function roadNameAt(x, z, h, opts) {
   const info = roadInfo(x, z);
+  if (info.mountain) return info.inside ? { zh: TUBE.name, en: TUBE.en }
+    : { zh: z > 0 ? '往頭城' : '往晴空市', en: LINK.en };
   if (info.type === 'ring') return FREEWAY;
   if (info.type === 'road') return info.spur ? CONNECTOR : streetName(info.axis, info.c, info.axis === 'v' ? z : x);
   if (info.type === 'intersection') {
@@ -746,6 +755,7 @@ export function buildWorld(scene, { walking = false } = {}) {
   /* freeway furniture + city signage */
   buildFreeway(B, S, colliders, { RING_IN, RING_OUT, HALF, CITY });
   buildCitySigns(B, S, colliders, { intersections, HALF });
+  buildTunnel(scene, B, S, colliders);
 
   /* trees & lamps along sidewalks */
   const lamps = [];
@@ -774,6 +784,7 @@ export function buildWorld(scene, { walking = false } = {}) {
     const ang = R() * Math.PI * 2, rad = CITY + 14 + R() * 330;
     const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad;
     const m = Math.max(Math.abs(x), Math.abs(z));
+    if (x >= JUNCTION - 2 && Math.abs(z) < 19) continue;
     if (m < CITY + SW + 8) continue;                     // never inside / next to the street grid
     if (m > RING_IN - 6 && m < RING_OUT + 6) continue;
     if (Math.abs(x) < 10 || Math.abs(z) < 10) continue;
@@ -814,6 +825,7 @@ export function buildWorld(scene, { walking = false } = {}) {
   for (let k = 0; k < 26; k++) {
     const ang = (k / 26) * Math.PI * 2 + R() * 0.2, rad = 520 + R() * 160;
     const h = 70 + R() * 130, r = 80 + R() * 90, mx = Math.cos(ang) * rad, mz = Math.sin(ang) * rad, ry = R() * 3;
+    if (mx > JUNCTION && Math.abs(mz) < r + 28) continue;
     cyl(B.solidNS, mx, -2, mz, 0, r, h, 7, MTN[k % 3], { ry });
     if (h > 150) cyl(B.solidNS, mx, h * 0.72 - 2.05, mz, 0, r * 0.28, h * 0.28 + 0.05, 7, 0xffffff, { ry });
   }
