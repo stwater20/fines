@@ -82,9 +82,9 @@ const paint = color => {
   if (!finishMats.has(color)) finishMats.set(color, new THREE.MeshBasicMaterial({ color }));
   return finishMats.get(color);
 };
-const cabinGlass = new Map();
-function windowPane(front) {
-  if (cabinGlass.has(front)) return cabinGlass.get(front);
+let cabinGlass;
+function windowPane() {
+  if (cabinGlass) return cabinGlass;
   const tex = canvasTex(512, 224, (c, w, h) => {
     const sky = c.createLinearGradient(0, 0, 0, h);
     sky.addColorStop(0, '#80cbea'); sky.addColorStop(1, '#344878');
@@ -98,18 +98,8 @@ function windowPane(front) {
     for (const x of [64, 320]) { c.beginPath(); c.roundRect(x, 113, 128, 140, 36); c.fill(); }
     c.fillRect(0, 190, w, 34);
   });
-  const driver = new Image();
-  driver.onload = () => {
-    const ctx = tex.image.getContext('2d');
-    ctx.imageSmoothingQuality = 'high';
-    if (front) ctx.drawImage(driver, 214, 2, 264, 229);
-    else ctx.drawImage(driver, 53, 10, 220, 220);
-    tex.needsUpdate = true;
-  };
-  driver.src = new URL(front ? '../../img/orange.webp' : '../../img/orange-back.webp', import.meta.url).href;
-  const mat = new THREE.MeshBasicMaterial({ map: tex });
-  cabinGlass.set(front, mat);
-  return mat;
+  cabinGlass = new THREE.MeshBasicMaterial({ map: tex });
+  return cabinGlass;
 }
 
 let plate, sideGlass;
@@ -143,7 +133,7 @@ function hatchback(color, racing = false) {
     panel(.07, .74, .09, .028, ink, s * .943, 1.54, -.48);
     panel(.22, .18, .34, .08, color, s * 1.103, 1.27, .83, .027);
     panel(.055, .066, .24, .02, ink, s * 1.08, 1, -.22);
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.59, .69), windowPane(s > 0));
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.59, .69), windowPane());
     glass.position.set(0, 1.55, -.29 + s * 1.314);
     if (s < 0) glass.rotation.y = Math.PI;
     g.add(glass);

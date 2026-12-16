@@ -26,7 +26,7 @@ SITE_NAME = "罰單物語"
 SITE_EN = "FINES"
 TODAY = datetime.date.today().isoformat()
 YEAR = datetime.date.today().year
-THEME_COLOR = "#101014"
+THEME_COLOR = "#0c0e10"
 PUBLISHED = "2026-12-08"                     # 網站首次上線日（JSON-LD datePublished）
 GITHUB_REPO = "stwater20/fines"
 GITHUB_URL = f"https://github.com/{GITHUB_REPO}"
@@ -202,7 +202,7 @@ def nav(prefix, active=""):
 <a class="skip" href="#main">跳到主要內容</a>
 <header class="topbar">
   <a class="brand" href="{prefix}./" aria-label="{SITE_NAME} 首頁">
-    <img src="{prefix}assets/img/orange.webp" alt="" width="46" height="46">
+    <svg class="brand-stamp" width="34" height="34" aria-hidden="true"><use href="#seal"/></svg>
     <span>{SITE_NAME}</span><small>{SITE_EN}</small>
   </a>
   <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="主選單" hidden>
@@ -335,13 +335,13 @@ def build_home():
 <main id="main">
 <section class="hero">
   <div class="scene" aria-hidden="true">
-    <img fetchpriority="high" src="assets/img/qingkong.webp" width="1859" height="846" alt="">
+    <img fetchpriority="high" src="assets/img/taipei-dusk.webp" width="1921" height="819" alt="">
     {home_art("chase")}
   </div>
   <div class="hero-inner">
-    <div class="overline"><span>FINES</span>台灣 3D 駕駛遊戲</div>
-    <h1><img src="assets/img/wordmark.svg" alt="{SITE_NAME}" width="488" height="144" fetchpriority="high"></h1>
-    <p class="lead">跟小橘開車去夜市，沿路撿星星！<br>等等，後面那台警車怎麼也跟來了？</p>
+    <div class="overline"><span>FINES</span>台灣開放世界駕駛遊戲</div>
+    <h1>{SITE_NAME}</h1>
+    <p class="lead">從夜市巷口到國道，整座晴空市任你開。<br>闖過一盞紅燈，後照鏡裡就多了兩道光。</p>
     <div class="cta">
       <a class="drive-btn" href="play/">{use("i-play")}開始遊戲</a>
       <a class="drive-btn guide-btn" href="#how" data-how>
@@ -349,26 +349,44 @@ def build_home():
       </a>
     </div>
   </div>
-  <button type="button" class="motion-toggle" aria-label="暫停動畫" title="暫停動畫" hidden>
+  <div class="film-controls">
+    <a href="#in-game" class="scene-link"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3Z"/><circle cx="12" cy="13.5" r="3.5"/></svg>遊戲實景</a>
+    <button type="button" class="motion-toggle" aria-label="暫停動畫" title="暫停動畫" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>
-  </button>
+    </button>
+  </div>
 </section>
 
 <section class="band features">
-  {sec_head("駕駛模式", "DRIVE MODE")}
+  {sec_head("駕駛模式", "DRIVE MODES")}
   <div class="drive-modes">
-    <a href="play/?mode=stars" class="mode star-trip">
-      <img src="assets/img/orange.webp" width="384" height="384" loading="lazy" alt="">
-      <div><h3>小橘集星</h3><p>集滿三顆星，解鎖貓耳小車。</p></div>{use("i-arrow")}
-    </a>
     <a href="play/" class="mode">
-      <img src="assets/img/explore.jpg" width="960" height="384" loading="lazy" alt="">
-      <div><h3>自由探索</h3><p>逛夜市、上國道，蒐集 {len(VIOLATIONS)} 種罰單。</p></div>{use("i-arrow")}
+      <div class="mode-shot"><img src="assets/img/drives.webp" width="1024" height="1536" loading="lazy" alt=""></div>
+      <div class="mode-desc"><h3>自由探索</h3><p>逛夜市、上國道，收集 {len(VIOLATIONS)} 種罰單。</p>{use("i-arrow")}</div>
+    </a>
+    <a href="play/?mode=stars" class="mode star-trip">
+      <div class="mode-shot"><img src="assets/img/drives.webp" width="1024" height="1536" loading="lazy" alt=""></div>
+      <div class="mode-desc"><h3>晴空集星</h3><p>沿雷達走訪三站，解鎖橘子汽水號。</p>{use("i-arrow")}</div>
     </a>
     <a href="play/?mode=challenge" class="mode">
-      <img src="assets/img/clean-run.jpg" width="960" height="384" loading="lazy" alt="">
-      <div><h3>守法挑戰</h3><p>守法開滿 500 公尺，贏得晴空特仕版。</p></div>{use("i-arrow")}
+      <div class="mode-shot"><img src="assets/img/drives.webp" width="1024" height="1536" loading="lazy" alt=""></div>
+      <div class="mode-desc"><h3>守法挑戰</h3><p>守法開滿 500 公尺，贏得晴空特仕版。</p>{use("i-arrow")}</div>
     </a>
+  </div>
+</section>
+
+<section class="band gameplay" id="in-game">
+  <div class="gameplay-inner">
+    <div>
+      {sec_head("遊戲實景", "IN GAME")}
+      <p>進入 3D 晴空市，沿著中正路開到星燈夜市。想看看不同時段的街景，可以在遊戲中按 N 切換白天、黃昏和夜晚。</p>
+      <div class="view-picker" role="group" aria-label="選擇遊戲實景" hidden>
+        <button type="button" aria-pressed="true" data-shot="game">白天</button>
+        <button type="button" aria-pressed="false" data-shot="night">夜晚</button>
+        <button type="button" aria-pressed="false" data-shot="garage">車庫</button>
+      </div>
+    </div>
+    <img class="game-still" src="docs/screenshots/game.jpg" width="1280" height="800" loading="lazy" alt="白天的晴空市遊戲畫面">
   </div>
 </section>
 
@@ -378,7 +396,7 @@ def build_home():
     <button type="button" class="close-how" aria-label="關閉玩法說明" hidden>×</button>
     <div class="how-intro">
       <img src="assets/img/hero-game-960.jpg" width="960" height="600" alt="晴空市中正路的遊戲畫面">
-      <p>先繫上安全帶！第一次來，可以選「小橘集星」，照雷達上的星星走，依序開過夜市、商圈和號誌塔。小橘會幫忙控制油門，記得自己打方向燈、煞車停等紅燈。<br>想自己逛就選「自由探索」，也能挑戰連續守法駕駛 500 公尺。遇到警車攔停，依提示停車收單，再到<a href="violations/">違規圖鑑</a>查原因。</p>
+      <p>先繫上安全帶！第一次來，可以選「晴空集星」，照雷達上的星星走，依序開過夜市、商圈和號誌塔。市區有油門輔助，記得自己打方向燈、煞車停等紅燈。<br>想自己逛就選「自由探索」，也能挑戰連續守法駕駛 500 公尺。遇到警車攔停，依提示停車收單，再到<a href="violations/">違規圖鑑</a>查原因。</p>
     </div>
     <div class="modes" hidden>
       <button type="button" aria-controls="keyboard">鍵盤操作</button>
@@ -629,7 +647,7 @@ def build_violation(v, idx):
 def build_play():
     prefix = "../"
     title = f"開始遊戲｜{SITE_NAME} 3D 開放世界交通違規遊戲"
-    desc = "跟貓娘小橘開車逛晴空市！沿路收集星星、挑戰連續守法駕駛 500 公尺，或是自由探索台灣街景。違規時警車會鳴笛追上來開罰單。"
+    desc = "開車逛晴空市！沿路收集星星、挑戰連續守法駕駛 500 公尺，或是自由探索台灣街景。違規時警車會鳴笛追上來開罰單。"
     ld = [{
         "@context": "https://schema.org", "@type": "VideoGame", "name": SITE_NAME, "alternateName": SITE_EN,
         "url": BASE_URL + "/play/", "description": desc, "inLanguage": "zh-TW", "image": BASE_URL + "/assets/img/og.png",
@@ -639,7 +657,6 @@ def build_play():
         "publisher": PUBLISHER, "author": AUTHOR, "sameAs": [GITHUB_URL],
     }, breadcrumb([("首頁", "/"), ("開始遊戲", "/play/")])]
     importmap = """<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<link rel="preload" href="../assets/img/orange.webp" as="image">
 <link rel="stylesheet" href="../assets/css/game.css">
 """
     links = "".join(f'<a href="../violations/{v["slug"]}/">{e(v["name"])}</a>' for v in VIOLATIONS)

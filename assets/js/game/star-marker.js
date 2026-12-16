@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { canvasTex } from './toon.js';
 
-// A single reusable marker, with the same silhouette as 小橘's hair clip.
+// A single reusable marker for the next stop.
 export function makeStarMarker() {
   const group = new THREE.Group();
   const map = canvasTex(128, 128, c => {

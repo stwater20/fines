@@ -157,7 +157,7 @@ function selectMode(mode) {
 ui.onChangeMode = mode => {
   selectMode(mode);
   ui.toggleMenu(null, false);
-  if (tour.active) ui.driver('先去星燈夜市！跟著地圖上的星星走。');
+  if (tour.active) ui.info('先去星燈夜市！跟著地圖上的星星走。');
   else ui.info(challenge.active ? '守法挑戰開始！繫好安全帶，在速限內前進。' : '已切換為自由探索。');
 };
 ui.onSkin = (id, color) => { setSkin(id, color); sound.tick(); };
@@ -533,8 +533,7 @@ function handleTaps() {
     if (!state.running || state.paused) continue;
     if (code === 'KeyB') {
       player.belt = !player.belt; sound.tick();
-      if (player.belt && tour.active) ui.driver('安全帶扣好了，出發囉！');
-      else ui.info(player.belt ? '已繫上安全帶 ✔' : '解開了安全帶');
+      ui.info(player.belt ? '已繫上安全帶 ✔' : '解開了安全帶');
       if (player.belt && state.sessionDrive < 3) stats().beltFirst = true;
     }
     if (code === 'KeyP') { player.phone = !player.phone; sound.tick(); }
@@ -688,7 +687,7 @@ function frame(now) {
         ui.setTour(tour, nextSignal(res.info));
         if (collected) {
           sound.blip([659, 784, 988], .12, 'triangle', .12);
-          ui.driver(tour.index === 1 ? '第一顆到手！下一站是中正商圈。' : '剩一顆！轉進復興路前記得打方向燈。');
+          ui.info(tour.index === 1 ? '第一顆到手！下一站是中正商圈。' : '剩一顆！轉進復興路前記得打方向燈。');
         }
       }
     }

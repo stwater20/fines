@@ -832,14 +832,11 @@ body.fast #ui::before {
 #ui .mode-choices button[aria-pressed=true] { background: white; color: var(--ink); border-color: white; }
 #ui .mode-choices button[aria-pressed=true]::before { content: ""; display: inline-block; margin-right: .5em; width: .49em; height: .72em; background: currentColor; clip-path: polygon(0 0,100% 50%,0 100%); }
 #ui .mode-choices button:hover, #ui .mode-choices button:focus-visible { border-color: var(--acid); }
-#ui .copilot { display: flex; margin: 20px 0 26px; gap: 16px; align-items: center; }
-#ui .copilot img { width: clamp(58px, 6vw, 86px); height: auto; transform: rotate(-6deg); }
 #ui .mode-info {
-  flex: 1; position: relative; margin: 0; color: #3c211b; background: #fff8e7;
-  border-radius: 16px 16px 16px 4px; padding: 10px 14px;
-  font: 700 clamp(14px, 1.15vw, 17px)/1.5 var(--sans); text-wrap: pretty;
+  text-align: left; margin: 20px 0 26px; color: #fff; line-height: 1.65; text-wrap: balance;
+  font-size: clamp(15px, 1.2vw, 18px); font-weight: 600; min-height: 3.3em;
+  padding-left: 14px; border-left: 4px solid var(--acid); text-shadow: 0 1px 4px #111;
 }
-#ui .mode-info::before { content: ""; position: absolute; top: 46%; left: -9px; border: solid transparent; border-width: 8px 10px 8px 0; border-right-color: #fff8e7; }
 #ui .start-btns .gbtn { padding: 0 8px; min-height: 54px; font-size: clamp(16px, 1.4vw, 20px); flex: 1; }
 #ui .start-btns .btn-start { flex: 1.2; }
 #ui .start-btns .btn-garage { --b-bg: #121217cc; color: white; border-color: #fff; --b-sh: none; }
@@ -858,7 +855,7 @@ body.fast #ui::before {
 #ui .finish-panel::backdrop { background: #101014b5; }
 #ui .finish-panel form { justify-content: center; margin-top: 22px; }
 #ui .finish-panel .gbtn { padding: 0 12px; }
-#ui .finish-panel img { width: 95px; height: auto; margin-bottom: 8px; }
+#ui .finish-mark { display: inline-block; font: italic 900 22px/1.5 var(--sans); padding: 0 16px; color: var(--acid); background: var(--coal); transform: skew(-9deg); margin-bottom: 12px; }
 @media (max-aspect-ratio: 1/1) {
   #ui .start {
     padding: 25vh 6vw max(22px, var(--sab)); padding-top: 25dvh;
@@ -868,7 +865,7 @@ body.fast #ui::before {
   #ui .start-inner { width: min(440px, 100%); margin: auto auto 0; }
   #ui .start-logo { width: 96%; margin: 0 auto 4%; }
   #ui .drive-panel h2 { display: none; }
-  #ui .copilot { margin: 12px 0 18px; }
+  #ui .mode-info { margin: 12px 0 18px; }
   #ui .start-btns .gbtn { min-height: 48px; }
   #ui .drive-tips, #ui .start-nav { margin-top: 18px; justify-content: center; text-align: center; }
   #ui .start-nav a:last-child { padding-right: 0; }
@@ -878,9 +875,7 @@ body.fast #ui::before {
   #ui .start-logo { width: 75%; margin: 0 auto 10px; }
   #ui .drive-panel h2 { display: none; }
   #ui .mode-choices button { padding: 8px 0; font-size: 14px; }
-  #ui .copilot { margin: 10px 0 14px; gap: 12px; }
-  #ui .copilot img { width: 50px; }
-  #ui .mode-info { font-size: 13px; padding: 6px 10px; }
+  #ui .mode-info { font-size: 14px; margin: 10px 0 14px; padding-left: 10px; }
   #ui .mode-choices button[aria-pressed=true]::before { display: none; }
   #ui .start-btns .gbtn { min-height: 42px; font-size: 14px; }
   #ui .drive-tips { margin-top: 14px; }
@@ -915,7 +910,7 @@ body.fast #ui::before {
 #ui .q-h, #ui .q-row b, #ui .q-chip b, #ui .m-total b, #ui .spd b, #ui .sn b,
 #ui .tc-head h2, #ui .tc-amt { font-family: var(--sans); font-weight: 900; }
 #ui .quest.challenge .q-bar i { background: var(--acid); transition-duration: .15s; }
-#ui .q-h img { margin-block: -6px; }
+#ui .q-mark { width: 7px; height: 16px; transform: skew(-15deg); background: var(--acid); }
 #ui .gbtn {
   border-radius: 32px; font-family: var(--sans); font-weight: 900; border: 2px solid var(--ink);
   --b-bg: #fff; --b-sh: 0 2px var(--ink); --b-sh-hover: 0 3px var(--ink); --b-sh-active: 0 1px var(--ink);

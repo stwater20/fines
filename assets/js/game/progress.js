@@ -11,7 +11,7 @@ export const ACHIEVEMENTS = [
   { id: 'collector-10', icon: '📒', name: '罰單收藏家', desc: '收集 10 種不同罰單', check: (s) => collectedCount(s) >= 10, reward: 'itasha' },
   { id: 'collector-all', icon: '👑', name: '罰單全圖鑑', desc: `收集全部 ${VIOLATIONS.length} 種罰單`, check: (s) => collectedCount(s) >= VIOLATIONS.length, reward: 'gold' },
   { id: 'sectools', icon: '🧭', name: '晴空市的鄰居', desc: '在選單「更多遊戲」逛一個 SecTools.tw 作品', check: (s) => (s.stats.stVisit || 0) >= 1 },
-  { id: 'star-tour', icon: '⭐', name: '小橘的晴空之旅', desc: '在小橘集星模式依序收集三顆星', check: s => s.stats.starTrips > 0, reward: 'mikan' },
+  { id: 'star-tour', icon: '⭐', name: '晴空之旅', desc: '在晴空集星模式依序收集三顆星', check: s => s.stats.starTrips > 0, reward: 'mikan' },
   { id: 'clean-run', icon: '🏁', name: '晴空好駕駛', desc: `完成 ${GOAL} 公尺守法挑戰`, check: s => s.stats.cleanRun, reward: 'sky' },
   { id: 'clean-2', icon: '😇', name: '模範駕駛', desc: '連續守法行駛 2 公里', check: (s) => (s.best || 0) >= 2, reward: 'taxi' },
   { id: 'clean-10', icon: '🏅', name: '交通部長', desc: '連續守法行駛 10 公里', check: (s) => (s.best || 0) >= 10 },
@@ -38,7 +38,7 @@ export const ACHIEVEMENTS = [
 
 export const SKINS = [
   { id: 'sakura', name: '晴空小車', desc: '晴空市最常見的可愛小車，可自由換色。', colors: [0xff4238, 0xff8fb1, 0x8fd3ff, 0xffd36b, 0x9be3a8, 0xc6a8ff, 0xffffff, 0xff7a59, 0x3d4a7a] },
-  { id: 'mikan', name: '橘子汽水號', desc: '小橘的專屬座駕，奶油白車頂配上貓耳和星星。', unlock: 'star-tour' },
+  { id: 'mikan', name: '橘子汽水號', desc: '橘色車身，奶油白車頂配上貓耳和星星。', unlock: 'star-tour' },
   { id: 'sky', name: '晴空特仕版', desc: '晴空藍車身，搭配黃黑賽車條紋。', unlock: 'clean-run' },
   { id: 'taxi', name: '計程車小黃', desc: '台灣街頭的黃色風景。', unlock: 'clean-2' },
   { id: 'pickup', name: '發財車', desc: '載滿高麗菜的國民貨車。', unlock: 'reporter-5' },

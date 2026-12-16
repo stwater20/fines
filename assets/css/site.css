@@ -145,7 +145,14 @@ html:has(> body.site) {
 
 /* Navigation */
 .site {
-  --ink: #141419;
+  --ink: #121417;
+  --coal: #0c0e10;
+  --acid: #ffb02e;
+  --glass: #fff;
+  --glass-strong: #fff;
+  --glass-hi: 0 0 transparent;
+  --glass-shadow: 0 0 transparent;
+  --glass-blur: none;
   --header-w: min(1640px, 91vw);
   --head: var(--sans);
 }
@@ -161,8 +168,7 @@ html:has(> body.site) {
   font: 900 16px/1.2 var(--sans); color: white; white-space: nowrap;
 }
 .site .brand { gap: 8px; font-size: 23px; letter-spacing: -.02em; transform: skew(-8deg); }
-.site .brand img { transition: transform .24s var(--ease); }
-.site .brand:hover img { transform: translateX(-4px) rotate(-6deg); }
+.site .brand-stamp { transform: rotate(-5deg); }
 .site .brand small {
   font: italic 1000 15px/1 Arial, sans-serif; letter-spacing: .06em;
   padding-top: 6px; -webkit-text-stroke: .6px; color: var(--acid);
@@ -176,7 +182,7 @@ html:has(> body.site) {
 }
 .site .nav :is(a[aria-current], a:hover)::after { transform: skew(-28deg) scaleX(1); }
 .site .nav-play {
-  gap: 9px; background: var(--acid); color: var(--coal); border-radius: 36px;
+  gap: 9px; background: var(--acid); color: var(--coal); border-radius: 3px;
   padding: 0 21px; transition: background .2s, transform .2s var(--ease);
 }
 .site .nav-play:hover { transform: translateY(-2px); background: white; }
@@ -185,7 +191,7 @@ html:has(> body.site) {
 @media (max-width: 930px) {
   .site .topbar { width: 100%; max-width: 100vw; gap: 8px; padding: 10px 4vw; }
   .site .brand { font-size: clamp(18px, 4.8vw, 22px); gap: 6px; margin-right: auto; }
-  .site .brand img { width: 40px; height: auto; }
+  .site .brand-stamp { width: 29px; height: 29px; }
   .site .brand small { display: none; }
   .site .nav-play { order: 1; min-height: 39px; padding: 0 14px; font-size: 14px; gap: 6px; }
   .site .nav-play svg { width: 21px; }

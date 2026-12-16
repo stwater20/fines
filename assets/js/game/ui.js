@@ -150,7 +150,7 @@ export class UI {
             <span class="qc-a"><small>圖鑑</small><b id="q-codex-c">0/0</b></span><i aria-hidden="true"></i><span class="qc-b"><small>守法</small><b id="q-clean-c">0.00 km</b></span>
           </button>
           <div class="q-full">
-            <p class="q-h"><img src="../assets/img/orange.webp" alt="" width="32" height="32"><strong>自由探索</strong><small>FINES</small></p>
+            <p class="q-h"><i class="q-mark" aria-hidden="true"></i><strong>自由探索</strong><small>FINES</small></p>
             <p class="q-row"><span class="q-title">收集罰單圖鑑</span><b id="q-codex"></b></p>
             <div class="q-bar"><i id="q-codex-bar"></i></div>
             <p class="q-row tour-route"><span></span><b></b></p>
@@ -494,13 +494,6 @@ export class UI {
     f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
   }
 
-  driver(text) {
-    this._note({
-      kind: 'info', key: 'driver:' + text, life: 3600, chars: text.length,
-      html: `<img src="../assets/img/orange.webp" alt="" width="42" height="42"><div class="n-txt"><small>小橘</small><b>${text}</b></div>`,
-    });
-  }
-
   info(text) {
     const t = touchify(String(text ?? ''));
     const m = t.match(EMOJI_RE);
@@ -767,7 +760,7 @@ export class UI {
         <button type="button" class="gbtn icon x" aria-label="關閉選單">${ICON.close}</button>
       </header>
       <div class="sh-body" id="menu-body"></div>
-      <footer class="sh-foot"><button type="button" class="gbtn sm tour-change" hidden>小橘集星</button><button type="button" class="gbtn primary sm run-change" hidden></button><button type="button" class="gbtn danger sm reset">清除紀錄</button><span class="sh-help"><span class="kb"><kbd>Tab</kbd> / <kbd>Esc</kbd> 關閉　·　</span><a href="../violations/" target="_blank" rel="noopener">完整違規圖鑑 ↗</a></span></footer>
+      <footer class="sh-foot"><button type="button" class="gbtn sm tour-change" hidden>晴空集星</button><button type="button" class="gbtn primary sm run-change" hidden></button><button type="button" class="gbtn danger sm reset">清除紀錄</button><span class="sh-help"><span class="kb"><kbd>Tab</kbd> / <kbd>Esc</kbd> 關閉　·　</span><a href="../violations/" target="_blank" rel="noopener">完整違規圖鑑 ↗</a></span></footer>
     </div>`;
     m.querySelector('.x').onclick = () => this.toggleMenu(null, false);
     m.querySelectorAll('.seg [data-tab]').forEach(b => (b.onclick = () => this.toggleMenu(b.dataset.tab, true)));
@@ -908,12 +901,10 @@ export class UI {
             <h2>駕駛模式 <small lang="en">DRIVE MODE</small></h2>
             <div class="mode-choices" role="group" aria-label="駕駛模式">
               <button type="button" value="free" aria-pressed="true">自由探索</button>
-              <button type="button" value="stars" aria-pressed="false">小橘集星</button>
+              <button type="button" value="stars" aria-pressed="false">晴空集星</button>
               <button type="button" value="challenge" aria-pressed="false">守法挑戰</button>
             </div>
-            <div class="copilot"><img src="../assets/img/orange.webp" alt="小橘" width="72" height="72">
-              <p class="mode-info" aria-live="polite"></p>
-            </div>
+            <p class="mode-info" aria-live="polite"></p>
             <div class="start-btns">
               <button type="button" class="gbtn primary btn-start"><svg width="19" height="20" viewBox="0 0 19 20" aria-hidden="true"><path fill="currentColor" d="M2 1L18 10L2 19Z"/></svg>開始駕駛</button>
               <button type="button" class="gbtn btn-garage">車庫・成就</button>
@@ -923,9 +914,9 @@ export class UI {
           <nav class="start-nav"><a href="../">回首頁</a><a href="../#how" target="_blank" rel="noopener">玩法說明</a><a href="../violations/" target="_blank" rel="noopener">違規圖鑑</a></nav>
         </div>`;
       const modes = {
-        free: '我是小橘！來逛星燈夜市吧。遇到警車攔停，記得靠邊收單喔。',
-        stars: '我幫你穩住車速，紅燈要自己煞車喔！集滿三顆星，就能換貓耳小車。',
-        challenge: `一起守法開滿 ${GOAL} 公尺，贏得晴空特仕版！違規就要重新累積喔。`,
+        free: '逛夜市、上國道，想去哪就去哪。聽到警笛，記得靠邊收單。',
+        stars: '跟著雷達集滿三顆星，解鎖貓耳小車。市區有油門輔助，記得煞車停等紅燈。',
+        challenge: `連續守法駕駛  ${GOAL} 公尺，贏得晴空特仕版！違規就得重新累積。`,
       };
       const initial = new URLSearchParams(location.search).get('mode');
       let mode = Object.hasOwn(modes, initial) ? initial : 'free';
@@ -998,7 +989,7 @@ export class UI {
     this._run = key;
     const q = this.el.quest;
     q.classList.add('challenge', 'tour');
-    $('.q-h strong', q).textContent = '小橘集星';
+    $('.q-h strong', q).textContent = '晴空集星';
     $('.qc-a small', q).textContent = tour.target.name;
     $('.qc-b small', q).textContent = `★ ${tour.index}/${STOPS.length}`;
     $('.q-title', q).textContent = tour.target.name;
@@ -1017,7 +1008,7 @@ export class UI {
     dialog.className = 'finish-panel';
     dialog.setAttribute('aria-labelledby', 'finish-heading');
     dialog.innerHTML = `
-      <img src="../assets/img/orange.webp" alt="小橘" width="96" height="96">
+      <div class="finish-mark" aria-hidden="true">${stars ? '★★★' : GOAL + ' m'}</div>
       <h2 id="finish-heading">${stars ? '三顆星都找到了！' : `${GOAL} 公尺挑戰成功！`}</h2>
       <p>${stars ? `晴空之旅完成 ${this.save.stats.starTrips} 次。<br>` : ''}${skin.name}已加入車庫，換上新車繼續探索吧。</p>
       <form method="dialog"><button class="gbtn primary" value="${reward}">換上新車</button>

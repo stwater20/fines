@@ -162,3 +162,19 @@
   window.addEventListener('storage', e => { if (!e.key || e.key === 'fines.save.v1') sync(); });
   sync();
 })();
+
+(() => {
+  const picker = document.querySelector('.view-picker');
+  if (!picker) return;
+  const image = document.querySelector('.game-still');
+  const captions = { game: '白天的晴空市', night: '夜晚的晴空市', garage: '車庫與車輛選擇' };
+  picker.hidden = false;
+  for (const button of picker.querySelectorAll('button')) {
+    button.addEventListener('click', () => {
+      const id = button.dataset.shot;
+      image.src = 'docs/screenshots/' + id + '.jpg';
+      image.alt = captions[id] + '遊戲畫面';
+      for (const choice of picker.children) choice.setAttribute('aria-pressed', String(choice === button));
+    });
+  }
+})();

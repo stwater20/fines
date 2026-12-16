@@ -15,7 +15,7 @@
 [![Three.js](https://img.shields.io/badge/three.js-r160-14213D?style=flat-square)](https://threejs.org/)
 [![No build step](https://img.shields.io/badge/build-none%20%E2%80%94%20static-12A150?style=flat-square)](#本機開發)
 
-<img src="docs/screenshots/home.jpg" alt="罰單物語首頁，貓娘小橘駕駛小紅車穿越晴空市，警車緊追在後" width="100%">
+<img src="docs/screenshots/home.jpg" alt="罰單物語首頁，雨後的台北街景與紅色跑房車" width="100%">
 
 </div>
 
@@ -44,19 +44,19 @@
 
 ## 三種駕駛模式
 
-<img src="docs/screenshots/start.jpg" alt="開場可選自由探索、小橘集星或守法挑戰，右側可預覽自己的車" width="100%">
+<img src="docs/screenshots/start.jpg" alt="開場可選自由探索、晴空集星或守法挑戰，右側可預覽自己的車" width="100%">
 
 <details>
 <summary>車庫與夜間試駕畫面</summary>
 
 ![星燈夜市前的第一顆星](docs/screenshots/tour.jpg)
-![小橘的專屬座駕橘子汽水號](docs/screenshots/mikan.jpg)
+![集星獎勵橘子汽水號](docs/screenshots/mikan.jpg)
 ![車庫換色和 3D 展示台](docs/screenshots/garage.jpg)
 ![晴空特仕版在中正路夜間行駛](docs/screenshots/night.jpg)
 
 </details>
 
-- [**小橘集星**](https://fines.sectools.tw/play/?mode=stars)適合初次上路的玩家。繫好安全帶，沿中正路經過星燈夜市和中正商圈，打左方向燈，左轉復興路前往號誌塔。小橘會提示方向，市區油門輔助會把加速上限控制在時速 30 公里，接近轉彎時降到 18 公里。紅燈和行人仍要自己停讓。依序開過三顆星可解鎖貓耳車「橘子汽水號」。接到罰單後，當趟已收集的星星會保留。
+- [**晴空集星**](https://fines.sectools.tw/play/?mode=stars)適合初次上路的玩家。繫好安全帶，沿中正路經過星燈夜市和中正商圈，打左方向燈，左轉復興路前往號誌塔。雷達會提示方向，市區油門輔助會把加速上限控制在時速 30 公里，接近轉彎時降到 18 公里。紅燈和行人仍要自己停讓。依序開過三顆星可解鎖貓耳車「橘子汽水號」。接到罰單後，當趟已收集的星星會保留。
 - **自由探索**是預設模式。逛夜市、上國道，收集違規罰單卡。網站的[違規圖鑑](https://fines.sectools.tw/violations/)支援關鍵字與法條搜尋，點「遊戲收藏」會顯示同一瀏覽器裡已收集的罰單。
 - **守法挑戰**要在遊戲內累積 500 公尺的合格里程。繫上安全帶，在速限內沿車道前進，注意儀表顯示的下一個路口燈號和倒數。停車等候不會扣分，違規被舉發時里程歸零。完成後解鎖「晴空特仕版」並回到自由探索。
 - 駕駛中按 `Tab` 或點手機的選單即可切換模式。挑戰進度只計當次遊玩，車庫、成就和罰單收藏會保存在瀏覽器。
@@ -141,7 +141,7 @@ fines/
 | `main.js` | 主迴圈、鏡頭、日夜、警察追緝、通緝星等 |
 | `world.js` | 道路幾何、區域、速限；`roadInfo` / `zoneAt` / `roadNameAt`（違規判定靠它，改動要小心） |
 | `challenge.js` | 守法挑戰的里程計算與共用駕駛條件 |
-| `tour.js`、`star-marker.js` | 小橘集星的路線、油門輔助、轉彎指示及 3D 星星 |
+| `tour.js`、`star-marker.js` | 晴空集星的路線、油門輔助、轉彎指示及 3D 星星 |
 | `rules.js` | 違規判定，每條規則對應 `violations-data.js` 的一個 slug |
 | `traffic.js` | NPC 車流、機車海、國道車流、三寶、行人 |
 | `chaos.js` | 檢舉魔人、救護車等街頭事件 |
@@ -155,9 +155,9 @@ fines/
 | `showroom.js` | 車庫的 3D 旋轉展示台與燈光 |
 | `progress.js` / `radio.js` / `audio.js` | 成就與塗裝、廣播跑馬燈、合成音效 |
 
-首頁與遊戲共用字標 `assets/img/wordmark.svg`。首頁主視覺見 [美術來源與提示詞](docs/key-art.md)。罰單、警燈與速度線在 `tools/art/chase.svg`，修改後請重跑 `python3 tools/build.py`。動畫可手動暫停，並遵循裝置的「減少動態效果」設定。
+首頁主視覺和三個模式的封面是寫實風格的宣傳圖，製作方式見 [美術來源與提示詞](docs/key-art.md)。雨絲、號誌、警燈和煞車燈在 `tools/art/chase.svg`，修改後請重跑 `python3 tools/build.py`。動畫可暫停，也會遵循裝置的「減少動態效果」設定。首頁「遊戲實景」使用 `docs/screenshots/` 的白天、夜晚和車庫截圖，遊戲內沿用原本的 3D 卡通渲染。
 
-首頁的三個模式入口都會先開啟模式選擇畫面。網址加上 `?mode=stars` 可預選小橘集星，加上 `?mode=challenge` 可預選守法挑戰，按「開始駕駛」後才會上路。
+首頁的三個模式入口都會先開啟模式選擇畫面。網址加上 `?mode=stars` 可預選晴空集星，加上 `?mode=challenge` 可預選守法挑戰，按「開始駕駛」後才會上路。
 
 若已安裝 Node.js 22.7 以上版本，可用 `node --test tools/*.test.mjs` 檢查挑戰計分和獎勵。網站本身仍是純靜態檔案。
 

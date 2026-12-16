@@ -7,7 +7,7 @@
 <meta name="description" content="罰單物語是一款 3D 開放世界駕駛遊戲：在城市裡只要違反台灣交通法規，警察就會出現開罰單。同時收錄闖紅燈、超速、未禮讓行人等違規的法條、罰鍰與情境解說。">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
 <link rel="canonical" href="https://fines.sectools.tw/">
-<meta name="theme-color" content="#101014">
+<meta name="theme-color" content="#0c0e10">
 <meta name="color-scheme" content="light">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="罰單物語">
@@ -58,7 +58,7 @@
 <a class="skip" href="#main">跳到主要內容</a>
 <header class="topbar">
   <a class="brand" href="./" aria-label="罰單物語 首頁">
-    <img src="assets/img/orange.webp" alt="" width="46" height="46">
+    <svg class="brand-stamp" width="34" height="34" aria-hidden="true"><use href="#seal"/></svg>
     <span>罰單物語</span><small>FINES</small>
   </a>
   <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="主選單" hidden>
@@ -77,43 +77,58 @@
 <main id="main">
 <section class="hero">
   <div class="scene" aria-hidden="true">
-    <img fetchpriority="high" src="assets/img/qingkong.webp" width="1859" height="846" alt="">
-    <svg class="chase" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1860 846" aria-hidden="true">
-  <!-- The light positions match the native coordinates of qingkong.webp. -->
+    <img fetchpriority="high" src="assets/img/taipei-dusk.webp" width="1921" height="819" alt="">
+    <svg class="chase" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1921 819" aria-hidden="true">
+  <!-- Positions follow taipei-dusk.webp. Keep the actual photograph still. -->
   <defs>
-    <radialGradient id="patrol-blue"><stop stop-color="#fff"/><stop offset=".3" stop-color="#23beff"/><stop offset="1" stop-color="#0065ff" stop-opacity="0"/></radialGradient>
-    <radialGradient id="patrol-red"><stop stop-color="#fff"/><stop offset=".3" stop-color="#ff8779"/><stop offset="1" stop-color="#ff1616" stop-opacity="0"/></radialGradient>
-    <g id="notice" stroke="#101018" stroke-width="3.5" stroke-linejoin="round">
-      <path fill="#fff8e9" d="M-52-52L-43-47L-35-54L-26-49L-18-55L-10-51L-2-57L6-53L14-59L23-55L30-61L38-57L48-64Q24-7 58 50L49 45L40 51L31 47L22 54L12 50L4 56L-5 52L-13 58L-22 54L-32 61L-41 57L-48 62Q-65 21-52-52Z"/>
-      <path fill="#c9c6cf" stroke="none" d="M-47 59L-35 50Q-55 17-42-44L-50-48Q-62 14-47 59Z"/>
-      <path stroke="#e12c2d" stroke-width="9" d="M-42-34L28-41"/>
-      <path stroke-width="4" d="M-45-20L26-26M-45-10L6-14M-44 0L-13-2M-41 18L-18 16M-37 28L-17 26M-36 38L-12 35"/>
-      <use href="#seal" x="-9" y="-5" width="47" height="47" transform="rotate(-14 15 19)"/>
-    </g>
+    <radialGradient id="blue-light">
+      <stop stop-color="white"/><stop offset=".14" stop-color="#50cbff"/><stop offset=".34" stop-color="#0355ff" stop-opacity=".8"/><stop offset="1" stop-color="#162bff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="red-light">
+      <stop stop-color="#fff9d5"/><stop offset=".11" stop-color="#ff926e"/><stop offset=".32" stop-color="#ff1a0b" stop-opacity=".8"/><stop offset="1" stop-color="#ff0019" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="braking">
+      <stop stop-color="#ff2913" stop-opacity=".7"/><stop offset=".28" stop-color="#ff1218" stop-opacity=".45"/><stop offset="1" stop-color="#fb0011" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="rain-lines" width="325" height="258" patternUnits="userSpaceOnUse">
+      <path d="M10 36l-2 10M61 223l-3 13M142 88l-3 11M190 187l-1 6M259 63l-3 14M296 118l-2 9M43 156l-3 13M182 12l-2 8M112 78l-1 6M131 149l-1 5M266 214l-2 10M229 24l-2 12M20 86l-1 4M94 177l-3 11" stroke="#dbe9ff" stroke-linecap="round" stroke-width="1.1"/>
+    </pattern>
   </defs>
-  <g transform="translate(1380 225)">
-    <path class="glint" d="M0-24Q3-3 20 0Q3 3 0 24Q-3 3-20 0Q-3-3 0-24" fill="#fff" stroke="#ffdf37" stroke-width="2"/>
+  <g class="beacon blue">
+    <circle fill="url(#blue-light)" cx="870" cy="506" r="40"/>
+    <ellipse fill="url(#blue-light)" cx="869" cy="506" rx="59" ry="3"/>
+    <ellipse fill="url(#blue-light)" cx="870" cy="564" rx="22" ry="44" opacity=".52"/>
+    <ellipse fill="#176bff" cx="870" cy="598" rx="12" ry="1.6"/>
   </g>
-  <g class="flash">
-    <circle cx="1706" cy="315" r="82" fill="url(#patrol-blue)"/>
-    <path fill="#bcf6ff" d="M1590 343L1704 312L1841 287L1707 319Z"/>
+  <g class="beacon red">
+    <circle fill="url(#red-light)" cx="884" cy="506" r="40"/>
+    <ellipse fill="url(#red-light)" cx="885" cy="506" rx="60" ry="3"/>
+    <ellipse fill="url(#red-light)" cx="886" cy="567" rx="23" ry="47" opacity=".56"/>
+    <ellipse fill="#ff3333" cx="886" cy="590" rx="11" ry="1.4"/>
   </g>
-  <g class="flash warm">
-    <circle cx="1788" cy="297" r="78" fill="url(#patrol-red)"/>
-    <path fill="#ffe0d7" d="M1640 329L1788 291L1860 282L1788 302Z"/>
+  <g class="stoplight">
+    <circle fill="url(#red-light)" cx="1014" cy="359" r="31"/>
+    <circle fill="#ff3021" cx="1014" cy="359" r="7.5"/>
+    <ellipse fill="url(#braking)" cx="1006" cy="682" rx="43" ry="110" opacity=".75"/>
   </g>
-  <g class="far" transform="translate(755 140) rotate(18) scale(.72)"><use class="airborne" href="#notice"/></g>
-  <g transform="translate(1750 598) rotate(-24) scale(1.18)"><use class="airborne near" href="#notice"/></g>
-  <g class="streaks" fill="#fff">
-    <path d="M0 552L520 487L0 560ZM0 585L343 530L0 590ZM0 758L457 612L0 767ZM1860 703L1482 777L1860 694ZM1860 722L1658 748L1860 716Z"/>
+  <g class="brake-lights" fill="url(#braking)">
+    <ellipse cx="1443" cy="477" rx="145" ry="71"/>
+    <ellipse cx="1741" cy="478" rx="99" ry="57"/>
+    <ellipse cx="1494" cy="766" rx="232" ry="46" transform="rotate(12 1494 766)"/>
+    <ellipse cx="1771" cy="738" rx="144" ry="33" transform="rotate(12 1771 738)"/>
+    <path fill="none" stroke="#ffed9c" stroke-width="4" stroke-linecap="round" d="M1379 462l5 18h64m14 0h59m187 0h37m7 2h18"/>
+  </g>
+  <g fill="url(#rain-lines)">
+    <rect class="drizzle" x="-100" y="-258" width="2200" height="1080"/>
+    <g transform="translate(113 -61) scale(1.6)"><rect class="drizzle near" x="-160" y="-258" width="1470" height="840"/></g>
   </g>
 </svg>
 
   </div>
   <div class="hero-inner">
-    <div class="overline"><span>FINES</span>台灣 3D 駕駛遊戲</div>
-    <h1><img src="assets/img/wordmark.svg" alt="罰單物語" width="488" height="144" fetchpriority="high"></h1>
-    <p class="lead">跟小橘開車去夜市，沿路撿星星！<br>等等，後面那台警車怎麼也跟來了？</p>
+    <div class="overline"><span>FINES</span>台灣開放世界駕駛遊戲</div>
+    <h1>罰單物語</h1>
+    <p class="lead">從夜市巷口到國道，整座晴空市任你開。<br>闖過一盞紅燈，後照鏡裡就多了兩道光。</p>
     <div class="cta">
       <a class="drive-btn" href="play/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>開始遊戲</a>
       <a class="drive-btn guide-btn" href="#how" data-how>
@@ -121,26 +136,44 @@
       </a>
     </div>
   </div>
-  <button type="button" class="motion-toggle" aria-label="暫停動畫" title="暫停動畫" hidden>
+  <div class="film-controls">
+    <a href="#in-game" class="scene-link"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3Z"/><circle cx="12" cy="13.5" r="3.5"/></svg>遊戲實景</a>
+    <button type="button" class="motion-toggle" aria-label="暫停動畫" title="暫停動畫" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>
-  </button>
+    </button>
+  </div>
 </section>
 
 <section class="band features">
-  <div class="sec-head"><span class="sec-orn" aria-hidden="true"><svg viewBox="0 0 60 100" focusable="false"><use href="#lt"/></svg></span><h2>駕駛模式</h2><p>DRIVE MODE</p></div>
+  <div class="sec-head"><span class="sec-orn" aria-hidden="true"><svg viewBox="0 0 60 100" focusable="false"><use href="#lt"/></svg></span><h2>駕駛模式</h2><p>DRIVE MODES</p></div>
   <div class="drive-modes">
-    <a href="play/?mode=stars" class="mode star-trip">
-      <img src="assets/img/orange.webp" width="384" height="384" loading="lazy" alt="">
-      <div><h3>小橘集星</h3><p>集滿三顆星，解鎖貓耳小車。</p></div><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg>
-    </a>
     <a href="play/" class="mode">
-      <img src="assets/img/explore.jpg" width="960" height="384" loading="lazy" alt="">
-      <div><h3>自由探索</h3><p>逛夜市、上國道，蒐集 22 種罰單。</p></div><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg>
+      <div class="mode-shot"><img src="assets/img/drives.webp" width="1024" height="1536" loading="lazy" alt=""></div>
+      <div class="mode-desc"><h3>自由探索</h3><p>逛夜市、上國道，收集 22 種罰單。</p><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></div>
+    </a>
+    <a href="play/?mode=stars" class="mode star-trip">
+      <div class="mode-shot"><img src="assets/img/drives.webp" width="1024" height="1536" loading="lazy" alt=""></div>
+      <div class="mode-desc"><h3>晴空集星</h3><p>沿雷達走訪三站，解鎖橘子汽水號。</p><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></div>
     </a>
     <a href="play/?mode=challenge" class="mode">
-      <img src="assets/img/clean-run.jpg" width="960" height="384" loading="lazy" alt="">
-      <div><h3>守法挑戰</h3><p>守法開滿 500 公尺，贏得晴空特仕版。</p></div><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg>
+      <div class="mode-shot"><img src="assets/img/drives.webp" width="1024" height="1536" loading="lazy" alt=""></div>
+      <div class="mode-desc"><h3>守法挑戰</h3><p>守法開滿 500 公尺，贏得晴空特仕版。</p><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></div>
     </a>
+  </div>
+</section>
+
+<section class="band gameplay" id="in-game">
+  <div class="gameplay-inner">
+    <div>
+      <div class="sec-head"><span class="sec-orn" aria-hidden="true"><svg viewBox="0 0 60 100" focusable="false"><use href="#lt"/></svg></span><h2>遊戲實景</h2><p>IN GAME</p></div>
+      <p>進入 3D 晴空市，沿著中正路開到星燈夜市。想看看不同時段的街景，可以在遊戲中按 N 切換白天、黃昏和夜晚。</p>
+      <div class="view-picker" role="group" aria-label="選擇遊戲實景" hidden>
+        <button type="button" aria-pressed="true" data-shot="game">白天</button>
+        <button type="button" aria-pressed="false" data-shot="night">夜晚</button>
+        <button type="button" aria-pressed="false" data-shot="garage">車庫</button>
+      </div>
+    </div>
+    <img class="game-still" src="docs/screenshots/game.jpg" width="1280" height="800" loading="lazy" alt="白天的晴空市遊戲畫面">
   </div>
 </section>
 
@@ -150,7 +183,7 @@
     <button type="button" class="close-how" aria-label="關閉玩法說明" hidden>×</button>
     <div class="how-intro">
       <img src="assets/img/hero-game-960.jpg" width="960" height="600" alt="晴空市中正路的遊戲畫面">
-      <p>先繫上安全帶！第一次來，可以選「小橘集星」，照雷達上的星星走，依序開過夜市、商圈和號誌塔。小橘會幫忙控制油門，記得自己打方向燈、煞車停等紅燈。<br>想自己逛就選「自由探索」，也能挑戰連續守法駕駛 500 公尺。遇到警車攔停，依提示停車收單，再到<a href="violations/">違規圖鑑</a>查原因。</p>
+      <p>先繫上安全帶！第一次來，可以選「晴空集星」，照雷達上的星星走，依序開過夜市、商圈和號誌塔。市區有油門輔助，記得自己打方向燈、煞車停等紅燈。<br>想自己逛就選「自由探索」，也能挑戰連續守法駕駛 500 公尺。遇到警車攔停，依提示停車收單，再到<a href="violations/">違規圖鑑</a>查原因。</p>
     </div>
     <div class="modes" hidden>
       <button type="button" aria-controls="keyboard">鍵盤操作</button>
