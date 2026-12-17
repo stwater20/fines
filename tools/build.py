@@ -223,7 +223,7 @@ def nav(prefix, active=""):
 </header>"""
 
 
-def footer(prefix):
+def footer(prefix, support=""):
     lts = "".join(f'<span class="f-lt" style="--d:{d}s">{lantern()}</span>' for d in (-1.1, -2.6, -0.4))
     return f"""<footer class="foot">
   <div class="foot-lts" aria-hidden="true">{lts}</div>
@@ -237,7 +237,7 @@ def footer(prefix):
       <span class="st-mark" aria-hidden="true">{use("i-shield")}</span>
       <span class="st-txt"><span>由 <b>SecTools.tw</b> 維護</span><small>第一個繁體中文開源資安推廣網站</small></span>
     </a>
-    {gh_star()}
+    {gh_star()}{support}
   </div>
   {foot_more()}
   <p class="foot-copy"><span>© {YEAR} <a href="{SECTOOLS_URL}" target="_blank" rel="noopener">SecTools.tw</a></span><span>{SITE_NAME} {SITE_EN}</span><span>Coded by <a href="{AUTHOR_URL}" target="_blank" rel="noopener">Sean S. Chen</a></span><span><a href="{GITHUB_URL}/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a></span></p>
@@ -293,22 +293,23 @@ def asset(path):
 
 SUPPORT_STYLE = """<style>
 /* Buy Me a Coffee */
-.st-support { display: flex; justify-content: center; align-items: center; box-sizing: border-box; width: 100%; padding: 16px 12px; }
-a.st-coffee {
+.st-support { display: flex; justify-content: center; align-items: center; box-sizing: border-box; width: auto; padding: 0; }
+.st-support a.st-coffee {
   display: inline-flex; align-items: center; justify-content: center;
   box-sizing: border-box; max-width: 100%; width: fit-content; min-height: 44px;
   padding: 10px 18px; gap: 8px; border: 0; border-radius: 24px;
   background: #ffdd00; color: #202419; text-decoration: none; text-transform: none;
   font: 700 15px/1.4 system-ui, sans-serif; letter-spacing: normal; white-space: nowrap;
 }
-a.st-coffee svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; }
-a.st-coffee span { font: inherit; color: inherit; letter-spacing: inherit; }
-a.st-coffee:hover { background: #ffcf00; color: #202419; text-decoration: underline; text-underline-offset: 3px; }
-a.st-coffee:focus-visible { outline: 3px solid #356c76; outline-offset: 4px; }
+.st-support a.st-coffee svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; }
+.st-support a.st-coffee span { font: inherit; color: inherit; letter-spacing: inherit; }
+.st-support a.st-coffee:hover { background: #ffcf00; color: #202419; text-decoration: underline; text-underline-offset: 3px; }
+.st-support a.st-coffee:focus-visible { outline: 3px solid #356c76; outline-offset: 4px; }
 @media print { .st-support, a.st-coffee { display: none; } }
 </style>"""
 
 def build_home():
+    support = '<div class="st-support"><a class="st-coffee" href="https://buymeacoffee.com/stwater20" target="_blank" rel="noopener noreferrer" title="Buy Me a Coffee"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h14v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 10h2a3 3 0 0 1 0 6h-2M6 5V3m4 2V2m4 3V3"/></svg><span>請我喝杯咖啡</span></a></div>'
     prefix = ""
     desc = "罰單物語是台灣 3D 交通教育遊戲。開車、騎機車，或當行人觀察違停，從模擬罰單學習交通安全。可查闖紅燈、超速、未禮讓行人等違規的法條與罰鍰。"
     title = f"{SITE_NAME}｜3D 開放世界交通違規遊戲 × 台灣罰單圖鑑"
@@ -479,8 +480,7 @@ def build_home():
 </section>
 
 </main>
-<div class="st-support"><a class="st-coffee" href="https://buymeacoffee.com/stwater20" target="_blank" rel="noopener noreferrer" title="Buy Me a Coffee"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h14v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 10h2a3 3 0 0 1 0 6h-2M6 5V3m4 2V2m4 3V3"/></svg><span>請我喝杯咖啡</span></a></div>
-{footer(prefix)}
+{footer(prefix, support=support)}
 </body>
 </html>
 """
