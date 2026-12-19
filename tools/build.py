@@ -292,7 +292,7 @@ def asset(path):
 # ---------------------------------------------------------------- pages
 
 SUPPORT_STYLE = """<style>
-/* Buy Me a Coffee */
+/* Ko-fi */
 .st-support { display: flex; justify-content: center; align-items: center; box-sizing: border-box; width: auto; padding: 0; }
 .st-support a.st-coffee {
   display: inline-flex; align-items: center; justify-content: center;
@@ -309,7 +309,7 @@ SUPPORT_STYLE = """<style>
 </style>"""
 
 def build_home():
-    support = '<div class="st-support"><a class="st-coffee" href="https://buymeacoffee.com/stwater20" target="_blank" rel="noopener noreferrer" title="Buy Me a Coffee"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h14v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 10h2a3 3 0 0 1 0 6h-2M6 5V3m4 2V2m4 3V3"/></svg><span>請我喝杯咖啡</span></a></div>'
+    support = '<div class="st-support"><a class="st-coffee" href="https://ko-fi.com/stwater20" target="_blank" rel="noopener noreferrer" title="Ko-fi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h14v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 10h2a3 3 0 0 1 0 6h-2M6 5V3m4 2V2m4 3V3"/></svg><span>請我喝杯咖啡</span></a></div>'
     prefix = ""
     desc = "罰單物語是台灣 3D 交通教育遊戲。開車、騎機車，或當行人觀察違停，從模擬罰單學習交通安全。可查闖紅燈、超速、未禮讓行人等違規的法條與罰鍰。"
     title = f"{SITE_NAME}｜3D 開放世界交通違規遊戲 × 台灣罰單圖鑑"
