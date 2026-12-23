@@ -1390,3 +1390,47 @@ body.is-touch #ui .hud-br { bottom: calc(12px + var(--sab) + 116px + 10px + 54px
 /* 狀態圖示有六個：觸控版的頭燈按鈕本身就會亮，圖示省略；窄視窗把小地圖放寬到同寬 */
 body.is-touch #ui #st-lamp { display: none; }
 @media (max-width: 600px) { body:not(.is-touch) #ui .radar-map { width: 112px; height: 112px; } }
+
+/* 小額贊助：咖啡圖示加文字，罰單畫面與選單共用；罰單上只是最後一行小字，不搶「收下罰單」 */
+#ui a.coffee { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+#ui a.coffee .ico { flex: none; width: 17px; height: 17px; }
+#ui .tk-support { display: flex; justify-content: center; align-items: center; gap: 2px 8px; margin: -8px 0 0; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); animation: pillIn .4s var(--ta) var(--spring) both; }
+#ui .tk-support a.coffee { min-height: 40px; padding: 0 6px; color: inherit; font: 600 15px/1.3 var(--sans); text-decoration: none; pointer-events: auto; }
+#ui .tk-support a.coffee:hover { text-decoration: underline; text-underline-offset: 4px; }
+#ui .tk-support a.coffee:focus-visible { outline: 3px solid var(--lantern-hi); border-radius: 8px; }
+#ui .tk-support small { font: 500 13px/1.4 var(--sans); }
+#ui .finish-panel p { text-wrap: balance; }
+
+/* 選單「排行榜」：白天、夜晚、雨天各自的遊戲紀錄與官方資料 */
+#ui .rk-tabs { display: flex; gap: 8px; margin: 0 0 14px; }
+#ui .rk-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; min-width: 104px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); font: 700 16px/1 var(--sans); cursor: pointer; pointer-events: auto; }
+#ui .rk-tabs button[aria-pressed=true] { background: #ffe137; }
+#ui .rk-tabs button:focus-visible { outline: 3px solid var(--lantern-hi); outline-offset: 2px; }
+#ui .rk-tabs .ico { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#ui .rk-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+#ui .rk { --rk: #1A4A9E; --rk-bg: #E3EBF8; min-width: 0; padding: 14px 16px; border-radius: 12px; background: #fff; border: 1px solid rgba(57, 85, 134,.2); }
+#ui .rk-game { --rk: #B8362B; --rk-bg: #FBE4E0; }
+#ui .rk h3 { margin: 0 0 6px; font: 900 18px/1.4 var(--sans); color: var(--ink); }
+#ui .rk h3 small { display: block; font: 500 13.5px/1.6 var(--sans); color: var(--ink-2); }
+#ui .rk ol { counter-reset: rk; margin: 0; padding: 0; list-style: none; }
+#ui .rk li { counter-increment: rk; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 2px 6px; align-items: baseline; padding: 6px 0; font: 500 14px/1.5 var(--sans); color: var(--ink); }
+#ui .rk li::before { content: counter(rk); font: 900 16px/1.4 var(--sans); color: var(--ink-2); }
+#ui .rk li:nth-child(-n+3)::before { color: var(--rk); }
+#ui .rk li b { word-break: keep-all; overflow-wrap: anywhere; font-weight: 700; font-size: 15px; }
+#ui .rk li a { color: inherit; text-underline-offset: 3px; pointer-events: auto; }
+#ui .rk li span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#ui .rk li small { display: inline-block; min-width: 50px; text-align: right; font-size: 13px; color: var(--ink-2); }
+#ui .rk li i { grid-column: 2 / -1; height: 5px; border-radius: 3px; background: var(--rk-bg); overflow: hidden; }
+#ui .rk li i::after { content: ""; display: block; width: var(--w); height: 100%; border-radius: inherit; background: var(--rk); }
+#ui .rk-tip { margin: 8px 0 0; padding: 9px 12px; border-radius: 8px; background: var(--rk-bg); font: 500 14px/1.65 var(--sans); color: var(--ink); }
+#ui .rk-tip b { display: block; color: var(--rk); }
+#ui .rk-tip span { display: inline-block; margin-right: 16px; }
+#ui .rk-none { margin: 4px 0; font: 500 15px/1.7 var(--sans); color: var(--ink-2); }
+#ui .rk-src { margin: 12px 0 0; font: 500 13px/1.7 var(--sans); color: var(--ink-2); }
+#ui .rk-src a { color: #1A4A9E; font-weight: 600; pointer-events: auto; white-space: nowrap; }
+@media (max-width: 700px) {
+  #ui .rk-two { grid-template-columns: 1fr; }
+  #ui .rk-tabs button { flex: 1; min-width: 0; padding: 0 6px; }
+}
+/* 五個分頁：窄螢幕與橫向手機只留短名 */
+@media (max-width: 760px), (max-height: 480px) { #ui .seg .lg { display: none; } }

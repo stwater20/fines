@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from notices import NOTICES, REVIEWED, TABLE
 from violations_data import VIOLATIONS, PLAYABLE, CATEGORIES, LAW_PCODE, SEARCH_ALIASES, REAL_LIFE, rarity  # noqa: E402
 from guides_data import GUIDES  # noqa: E402
+import rank_data  # noqa: E402
 from sectools_data import SECTOOLS, SECTOOLS_ALL, SECTOOLS_BY_ID, SECTOOLS_CATS, SECTOOLS_FEATURED, SECTOOLS_FOOTER, SECTOOLS_FOR_VIOLATION  # noqa: E402
 BY_SLUG = {v['slug']: v for v in VIOLATIONS}
 
@@ -131,7 +132,10 @@ SPRITE = """<svg class="sprite" width="0" height="0" aria-hidden="true" focusabl
 <symbol id="i-chart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5h17"/><path d="M6 16.5v-4M10.5 16.5V8M15 16.5v-6M19.5 16.5V5"/></g></symbol>
 <symbol id="seal" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="13" fill="#E8343A"/><rect x="6.5" y="6.5" width="51" height="51" rx="9" fill="none" stroke="#FFFFFF" stroke-width="2"/><g fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="15" y="12" width="34" height="9.5" rx="1.5"/><path d="M26.3 12v9.5M37.7 12v9.5M20.5 26h6M14.5 31h18M17 36h12.5M17 41h12.5"/><rect x="17" y="45.5" width="12.5" height="7" rx="1"/><path d="M39.5 29v14M48 26v23.5q0 3-3 3h-2.5"/></g></symbol>
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.5 5.6v12.8c0 .8.9 1.3 1.6.9l10-6.4c.6-.4.6-1.3 0-1.7l-10-6.4c-.7-.5-1.6 0-1.6.8z" fill="currentColor"/></symbol>
-<symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.2 4.8 11 13M18 14v4.2A1.8 1.8 0 0 1 16.2 20H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H10" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.3"/><path d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></g></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.2A8.4 8.4 0 0 1 9.8 4a8.4 8.4 0 1 0 10.2 10.2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+<symbol id="i-rain" viewBox="0 0 24 24"><path d="M7 14.5a4.3 4.3 0 0 1-.4-8.6 5.6 5.6 0 0 1 10.7 1.2 3.8 3.8 0 0 1-.4 7.4ZM8 18l-1 3M12.5 18l-1 3M17 18l-1 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-rank" viewBox="0 0 24 24"><path d="M9 21V5h6v16M9 21H3v-9h6m6 9h6v-7h-6M2 21h20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13M12.5 6.5 18 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="i-city" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l5-2.5V21M10 21V4.5l6 3V21M16 21v-9l3.5 1.5V21"/><path d="M12.5 10h1M12.5 13.5h1M12.5 17h1M7 13h1M7 16.5h1"/></g></symbol>
 <symbol id="i-cam" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="13" height="10" rx="2.5"/><circle cx="9.5" cy="12" r="2.6"/><path d="M16 10.2l5-2.2v8l-5-2.2M5.5 4.5l1.5 2.5M10 4v3"/></g></symbol>
@@ -220,6 +224,7 @@ def nav(prefix, active=""):
     {a('violations/', '違規圖鑑', 'violations')}
     {a('learn/', '交通學院', 'learn')}
     {a('stats/', '交通數據', 'stats')}
+    {a('ranking/', '排行榜', 'ranking')}
     {a('guides/', '交通專題', 'guides')}
   </nav>
   <a href="{prefix}play/" class="nav-play">{GAMEPAD}開始遊戲</a>
@@ -240,7 +245,7 @@ def footer(prefix):
   <p>本站內容依《道路交通管理處罰條例》整理，僅供交通安全教育與遊戲參考，不構成法律意見。
   實際處罰以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" rel="noopener" target="_blank">全國法規資料庫</a>適用法規與主管機關裁決為準。</p>
   <nav class="notice-links" aria-label="網站說明">{"".join(f'<a href="{prefix}{slug}/">{info[0]}</a>' for slug, info in NOTICES.items())}</nav>
-  <nav class="foot-links" aria-label="頁尾選單"><a href="{prefix}./">首頁</a><a href="{prefix}violations/">違規圖鑑</a><a href="{prefix}learn/">交通學院</a><a href="{prefix}stats/">交通數據</a><a href="{prefix}guides/">專題</a><a href="{prefix}play/">開始遊戲</a></nav>
+  <nav class="foot-links" aria-label="頁尾選單"><a href="{prefix}./">首頁</a><a href="{prefix}violations/">違規圖鑑</a><a href="{prefix}learn/">交通學院</a><a href="{prefix}stats/">交通數據</a><a href="{prefix}ranking/">排行榜</a><a href="{prefix}guides/">專題</a><a href="{prefix}play/">開始遊戲</a></nav>
   <div class="foot-made">
     <a class="foot-st" href="{SECTOOLS_URL}" target="_blank" rel="noopener">
       <span class="st-mark" aria-hidden="true">{use("i-shield")}</span>
@@ -448,7 +453,8 @@ def build_home():
     <div>
       <h3>{phr(S.HOME_H)}</h3>
       <p>{S.HOME_P}</p>
-      <a class="btn-primary sm" href="stats/">{use("i-chart")}<span>看完整圖表分析</span></a>
+      <p class="btn-row"><a class="btn-primary sm" href="stats/">{use("i-chart")}<span>看完整圖表分析</span></a>
+      <a class="btn-ghost" href="ranking/">{use("i-rank")}<span>日夜雨天排行榜</span></a></p>
     </div>
     <ul class="s-tiles">{home_tiles}</ul>
   </div>
@@ -469,7 +475,7 @@ def build_home():
   <div class="sec-head">{ORN}<h2 id="st-h">SecTools 其他作品</h2><p>MORE FROM SECTOOLS.TW</p></div>
   <p class="st-lead">罰單物語由 <a href="{SECTOOLS_URL}" target="_blank" rel="noopener">SecTools.tw</a> 製作。開完車還沒玩夠？當一回火車司機、挑戰地獄車位，或是順手查查油價和颱風假。</p>
   <div class="stgrid">{"".join(st_card(SECTOOLS_BY_ID[k]) for k in SECTOOLS_FEATURED)}</div>
-  <p class="center more"><a class="btn-ghost" href="{SECTOOLS_ALL}" target="_blank" rel="noopener"><span>看 SecTools.tw 全部作品</span>{use("i-ext")}</a></p>
+  <p class="center more"><a class="btn-ghost" href="{SECTOOLS_ALL}" target="_blank" rel="noopener"><span>看 SecTools.tw 全部作品</span>{use("i-arrow")}</a></p>
 </section>
 
 </main>
@@ -719,7 +725,7 @@ def build_play():
     three = "https://cdn.jsdelivr.net/npm/three@0.160.0/"
     imports = {"three": three + "build/three.module.js", "three/addons/": three + "examples/jsm/"}
     modules = sorted((Path(ROOT) / "assets/js/game").glob("*.js"))
-    for path in [f"assets/js/game/{m.name}" for m in modules] + ["assets/js/violations-data.js", "assets/js/sectools-data.js"]:
+    for path in [f"assets/js/game/{m.name}" for m in modules] + ["assets/js/violations-data.js", "assets/js/sectools-data.js", "assets/js/rank-data.js"]:
         imports["../" + path] = "../" + asset(path)
     importmap = f"""<script type="importmap">{json.dumps({"imports": imports}, separators=(",", ":"))}</script>
 <link rel="stylesheet" href="../{asset("assets/css/game.css")}">
@@ -768,7 +774,7 @@ def st_card(s, note=""):
     return (f'<a class="stcard c-{s["cat"]}" href="{s["url"]}" target="_blank" rel="noopener">'
             f'<span class="st-seal" aria-hidden="true">{s["seal"]}</span>'
             f'<span class="st-main"><b>{e(s["name"])}</b><small>{s["host"]}</small><span class="st-desc">{e(note or s["desc"])}</span></span>'
-            f'<span class="st-go" aria-hidden="true">{use("i-ext")}</span></a>')
+            f'<span class="st-go" aria-hidden="true">{use("i-arrow")}</span></a>')
 
 
 def guide_cards(prefix, items=None):
@@ -892,7 +898,7 @@ def build_notices():
 
 
 def build_sitemap():
-    urls = ["/", "/play/", "/violations/", "/learn/", "/stats/", "/guides/"] + [f"/violations/{v['slug']}/" for v in VIOLATIONS] + [f"/guides/{g['slug']}/" for g in GUIDES]
+    urls = ["/", "/play/", "/violations/", "/learn/", "/stats/", "/ranking/", "/guides/"] + [f"/violations/{v['slug']}/" for v in VIOLATIONS] + [f"/guides/{g['slug']}/" for g in GUIDES]
     urls += [f"/{slug}/" for slug in NOTICES]
     items = "\n".join(f"  <url><loc>{BASE_URL}{u}</loc></url>" for u in urls)
     write("sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{items}\n</urlset>\n')
@@ -918,6 +924,9 @@ def build_js_data():
           + "export const SECTOOLS_CATS = " + json.dumps([{"id": c, "name": n} for c, n in SECTOOLS_CATS], ensure_ascii=False) + ";\n"
           + "export const SECTOOLS = " + json.dumps(SECTOOLS, ensure_ascii=False, indent=1) + ";\n"
           + "export const ST = Object.fromEntries(SECTOOLS.map(s => [s.id, s]));\n")
+    write("assets/js/rank-data.js",
+          "// 由 tools/build.py 依 tools/rank_data.py 產生，請勿手動編輯\nexport const REAL = "
+          + json.dumps(rank_data.js(), ensure_ascii=False, indent=1) + ";\n")
 
 
 # ---------------------------------------------------------------- PNG（只在輸入改變時重畫）
@@ -1274,6 +1283,11 @@ def build_stats():
   </header>
   <ul class="s-tiles" aria-label="重點數字">{tiles}</ul>
   {secs}
+  <section class="block game-block">
+    <h2>{ORN}白天、夜晚、雨天各有哪些陷阱？</h2>
+    <p>把 40 萬件傷亡事故依時段和天氣重新排名，再和你在遊戲裡收到的罰單比一比。</p>
+    <a class="btn-primary sm" href="../ranking/">{use("i-rank")}<span>看排行榜</span></a>
+  </section>
   <section class="s-sec s-method block" id="method">
     <h2>{ORN}資料怎麼來的</h2>
     <ul>{S.METHOD}</ul>
@@ -1296,6 +1310,120 @@ def build_stats():
     write("stats/index.html", head(title=title, desc=desc, path=path, prefix=prefix, jsonld=ld, og_type="article") + body)
 
 
+def rank_card(kind, name, sub, body, cls=""):
+    icons = {"day": "i-sun", "night": "i-moon", "rain": "i-rain"}
+    return f'''<article class="rk-card rk-{kind}{cls}"><header><span class="rk-ico" aria-hidden="true">{use(icons[kind])}</span><h3>{name}</h3><p>{sub}</p></header>
+{body}</article>'''
+
+
+def rank_rows(rows):
+    """rows: (名稱, 數值文字, 補充, 長條比例 0–1, 連結)"""
+    out = ""
+    for name, value, note, width, slug in rows:
+        label = f'<a href="../violations/{slug}/">{e(name)}</a>' if slug else e(name)
+        out += f'<li><b>{label}</b><span class="rk-n">{value}<small>{note}</small></span><i style="--w:{width * 100:.1f}%"></i></li>'
+    return f'<ol class="rk-list">{out}</ol>'
+
+
+def build_ranking():
+    R = rank_data
+    prefix, path = "../", "/ranking/"
+    names = {k: n for k, n, _ in R.CONDITIONS}
+    pct = lambda v, d=1: f"{v * 100:.{d}f}%"
+    real = ""
+    for k, name, span in R.CONDITIONS:
+        rows = R.top(k)
+        lead = rows[0]["n"]
+        base = "夜晚" if k == "day" else "白天"
+        more = "".join(f'<li><b>{f"""<a href="../violations/{r["slug"]}/">{e(r["name"])}</a>""" if r["slug"] else e(r["name"])}</b><span>占 {pct(r["share"])}，{base} {pct(r["base"])}</span><em>{r["times"]:.1f} 倍</em></li>' for r in R.stands_out(k))
+        body = rank_rows([(r["name"], f'{r["n"]:,} 件', pct(r["share"]), r["n"] / lead, r["slug"]) for r in rows])
+        body += f'<div class="rk-more"><h4>占比比{base}高最多的原因</h4><ul>{more}</ul></div>'
+        real += rank_card(k, name, f"{span}<br>共 {R.cases(k):,} 件傷亡事故", body)
+    tickets = rank_rows([(n, f"{v:,} 件", "", v / R.TICKETS[0][1], slug) for n, v, slug in R.TICKETS])
+    game = "".join(rank_card(k, name, {"day": "遊戲裡的白天", "night": "遊戲裡的黃昏與夜晚", "rain": "遊戲裡的雨天"}[k], f'<div class="rk-mine" data-when="{k}"><p class="rk-none">正在讀取紀錄…</p></div>') for k, name, _ in R.CONDITIONS)
+    drunk = next(r for r in R.stands_out("night") if r["slug"] == "drunk-driving")
+    walk = next(r for r in R.stands_out("rain") if r["slug"] == "pedestrian-yield")
+    fatal = {k: R.fatal_per_1000(k) for k in names}
+    tiles = "".join(f'<li class="s-tile{" hot" if hot else ""}"><small>{a}</small><b>{b}<em>{c}</em></b><span>{d}</span></li>' for hot, a, b, c, d in [
+        (True, "三種情況的共同第一名", "未保持", "安全距離", f'白天 {pct(R.top("day")[0]["share"])}、夜晚 {pct(R.top("night")[0]["share"])}、雨天 {pct(R.top("rain")[0]["share"])}'),
+        (False, "夜晚：酒後駕駛的占比", f'{drunk["times"]:.1f}', "倍", f'占夜晚事故 {pct(drunk["share"])}，白天是 {pct(drunk["base"])}'),
+        (False, "雨天：沒停讓行人的占比", f'{walk["times"]:.1f}', "倍", f'占雨天事故 {pct(walk["share"])}，白天是 {pct(walk["base"])}'),
+        (False, "夜晚每千件事故的死亡事故", f'{fatal["night"]:.1f}', "件", f'白天 {fatal["day"]:.1f} 件、雨天 {fatal["rain"]:.1f} 件（24 小時內死亡）'),
+    ])
+    faq = [
+        ("白天、夜晚、雨天最常見的肇事原因是什麼？",
+         f"依警政署 {R.YEAR} 年傷亡事故資料，三種情況的前三名相同：未保持行車安全距離、恍神或分心駕駛、有號誌路口轉彎車未讓直行車。差別在占比：夜晚的酒後駕駛占比是白天的 {drunk['times']:.1f} 倍，雨天沒停讓行人的占比是白天的 {walk['times']:.1f} 倍。"),
+        ("這是最常被開罰單的排行嗎？",
+         "上面依日夜雨天分的是「肇事原因」排行，不是罰單數。目前找到的官方罰單統計沒有依時段或天氣公布，所以罰單只列全年排行。"),
+        ("遊戲排行會和其他玩家比較嗎？",
+         "不會。遊戲紀錄只存在你這台裝置的瀏覽器裡，沒有上傳，所以排的是你自己的紀錄。清除紀錄或換瀏覽器就會重新開始。"),
+    ]
+    faq_html = "".join(f"<details><summary>{e(q)}</summary><p>{e(a)}</p></details>" for q, a in faq)
+    skip = "、".join(f"{names[k]} {pct(R.skipped(k))}" for k in names)
+    ld = [{
+        "@context": "https://schema.org", "@type": "Article", "headline": R.TITLE, "description": R.DESC, "inLanguage": "zh-TW",
+        "url": BASE_URL + path, "datePublished": R.UPDATED, "dateModified": R.UPDATED, "image": BASE_URL + "/assets/img/og.png",
+        "author": AUTHOR, "publisher": PUBLISHER, "mainEntityOfPage": {"@type": "WebPage", "@id": BASE_URL + path},
+    }, {
+        "@context": "https://schema.org", "@type": "Dataset", "name": R.TITLE, "description": R.DESC, "url": BASE_URL + path, "inLanguage": "zh-TW",
+        "isAccessibleForFree": True, "license": "https://data.gov.tw/license", "temporalCoverage": str(R.YEAR),
+        "spatialCoverage": {"@type": "Place", "name": "臺灣"}, "creator": {"@type": "GovernmentOrganization", "name": R.SOURCE["org"], "url": R.SOURCE["url"]},
+        "isBasedOn": R.SOURCE["url"], "variableMeasured": "主要肇事原因件數",
+    }, {
+        "@context": "https://schema.org", "@type": "FAQPage",
+        "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq],
+    }, breadcrumb([("首頁", "/"), ("排行榜", path)])]
+    body = f"""<body class="site page stats ranking">
+{nav(prefix, 'ranking')}
+<main class="wrap" id="main">
+  {crumbs([("首頁", "../"), ("排行榜", None)])}
+  <header class="page-head">
+    <p class="eyebrow">DAY · NIGHT · RAIN</p>
+    <h1>{phr("白天、夜晚、雨天，台灣人最常栽在哪？")}</h1>
+    <p class="lead">把 {R.YEAR} 年 {R.CASES:,} 件傷亡事故依時段和天氣重新排名，再和你在遊戲裡收到的罰單比一比。</p>
+    <nav class="chips" aria-label="章節"><a href="#real">真實事件</a><a href="#tickets">全年罰單</a><a href="#game">你的遊戲紀錄</a><a href="#method">資料說明</a></nav>
+  </header>
+  <ul class="s-tiles" aria-label="重點數字">{tiles}</ul>
+  <section class="s-sec" id="real">
+    <h2>{ORN}{phr("真實事件：哪些原因最常釀成事故")}</h2>
+    <p class="s-lead">排的是警方研判的主要肇因，不是罰單數。前幾名三種情況差不多，真正的差別在每張卡片下方：那些原因到了夜晚或雨天，占比會明顯變高。</p>
+    <div class="rk-grid">{real}</div>
+  </section>
+  <section class="s-sec" id="tickets">
+    <h2>{ORN}{phr("真實事件：全年最常被開的罰單")}</h2>
+    <p class="s-lead">{R.YEAR} 年警察機關舉發件數。我們沒有找到依時段或天氣公布的官方罰單數，所以只列全年排行。<a href="../stats/">看歷年趨勢</a></p>
+    <article class="rk-card rk-wide">{tickets}</article>
+  </section>
+  <section class="s-sec" id="game">
+    <h2>{ORN}{phr("遊戲事件：你自己的排行")}</h2>
+    <p class="s-lead" id="mine-sum">紀錄只存在這台裝置的瀏覽器裡，不會上傳，也不和其他玩家比較。</p>
+    <div class="rk-grid">{game}</div>
+    <p class="center more"><a class="btn-primary sm" href="../play/">{use("i-play")}<span>去晴空市開車</span></a></p>
+  </section>
+  <section class="s-sec s-method block" id="method">
+    <h2>{ORN}資料怎麼來的</h2>
+    <ul>
+      <li>來源：<a href="{e(R.SOURCE['url'])}" target="_blank" rel="noopener">{e(R.SOURCE['name'])}</a>，政府資料開放平臺，逐案的 A1（24 小時內死亡）與 A2（受傷或超過 24 小時死亡）事故。一件事故有多位當事人時只算一次。</li>
+      <li>雨天是天候記錄為「雨」的事故，不分日夜；其餘依發生時間分成白天（06:00–17:59）與夜晚（18:00–05:59），三類不重疊。</li>
+      <li>原因是警方登記的「肇因研判子類別－主要」，屬於初步研判，不等於最後的責任認定。名稱過長的有縮短。</li>
+      <li>「其他不當駕車行為」「尚未發現肇事因素」等看不出是什麼行為的分類不列入排名，占比：{skip}。百分比的分母仍是該情況的全部事故。</li>
+      <li>「幾倍」比的是占比，不是發生機率：沒有各時段的車流量，不能推論夜晚或雨天開車的風險是幾倍。件數少於 500 件的原因不列入比較。</li>
+      <li>全年罰單件數取自內政部通報，出處見<a href="../stats/#method">交通數據</a>頁。</li>
+    </ul>
+  </section>
+  <section class="s-sec block"><h2>{ORN}常見問題</h2><div class="faq">{faq_html}</div></section>
+  <p class="note">依政府資料開放授權條款使用，排名由罰單物語整理。最後更新：<time datetime="{R.UPDATED}">{R.UPDATED}</time></p>
+</main>
+{footer(prefix)}
+<script type="importmap">{{"imports":{{"../assets/js/violations-data.js":"../{asset('assets/js/violations-data.js')}","../assets/js/game/conditions.js":"../{asset('assets/js/game/conditions.js')}"}}}}</script>
+<script type="module" src="../{asset('assets/js/ranking.js')}"></script>
+</body>
+</html>
+"""
+    write("ranking/index.html", head(title=f"{R.TITLE}｜{SITE_NAME}", desc=R.DESC, path=path, prefix=prefix, jsonld=ld, og_type="article") + body)
+
+
+
 
 if __name__ == "__main__":
     build_js_data()
@@ -1307,6 +1435,7 @@ if __name__ == "__main__":
     build_guides()
     build_learn()
     build_stats()
+    build_ranking()
     build_404()
     build_notices()
     build_sitemap()

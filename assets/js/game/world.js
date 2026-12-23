@@ -13,6 +13,7 @@ import { house, lotBuilding, arcadeRow, betel, signalTower } from './city.js';
 import { buildOldStreet } from './oldstreet.js';
 import { buildTunnel } from './tunnel.js';
 import { buildTemple } from './temple.js';
+import { buildCafe } from './cafe.js';
 import { JUNCTION } from './hsuehshan.js';
 import { Knock } from './knock.js';
 import { buildFreeway, buildCitySigns, armPlate } from './signage.js';
@@ -335,7 +336,10 @@ export function buildWorld(scene, { walking = false } = {}) {
     else if (kind === 'park') buildPark(a, b);
     else if (kind === 'market') buildMarket(a, b);
     else if (kind === 'police') buildPolice(a, b);
-    else if (kind === 'temple') buildTemple({ scene, B, world, colliders, a, b, G, signTex });
+    else if (kind === 'temple') {
+      buildTemple({ scene, B, world, colliders, a, b, G, signTex });
+      buildCafe({ scene, B, world, colliders, x: a + 74, z: b + 16.5, stop: { x: a + 74, z: b + 3.2 } }); // on the right just after setting off, no red kerb here
+    }
     else if (kind === 'tower') world.landmarks.push({ id: 'tower', name: '號誌塔', en: 'Signal Tower', ...signalTower(B, colliders, world.trees, a + G / 2, b + G / 2, G - 18) });
     if (kind) continue;
     if (arcadeNorth.has(key)) arcadeRow(B, R, colliders, { x0: a + HALF + SW + 0.3, x1: a + G - HALF - SW - 0.3, zFront: ZZ - HALF - SW - 0.3, dir: 1 });
@@ -627,6 +631,7 @@ export function buildWorld(scene, { walking = false } = {}) {
 
   // instanced trees, bucketed per quadrant (kit.js instancedTiles) so each bucket is frustum-culled.
   // 中山路 is lined with royal palms; everything else gets rounded broadleaf crowns.
+  world.trees = world.trees.filter(([x, z]) => x < world.cafe.x - 15 || x > world.cafe.x + 9 || z < world.cafe.z || z > world.cafe.z + 9); // keep the coffee shop front in view
   const treeItems = world.trees.map(([x, z, s, palm]) => {
     const it = { x, z, s, palm, kind: R() < 0.1 ? 2 : [0, 1, 3, 0, 4][Math.floor(R() * 5)], rot: R() * 6.28 };
     if (palm) it.kind = 3;
@@ -722,12 +727,13 @@ export function buildWorld(scene, { walking = false } = {}) {
   world.setNight = (k) => {
     world.lampHeadMat.color.setRGB(0.85 + k * 1.5, 0.86 + k * 1.05, 0.84 + k * 0.4);
     B.setNight(k);
+    world.cafe.setNight(k);
     roadSigns.mat.color.setScalar(1 - k * 0.28);
   };
   world.update = (t, dt) => {
     world.updateSignals(t);
     B.update(t, dt);
-    if (world.drinkSpot) world.drinkSpot.ring.material.opacity = 0.55 + Math.sin(t * 4) * 0.3;
+    for (const spot of [world.drinkSpot, world.cafe]) if (spot) spot.ring.material.opacity = 0.55 + Math.sin(t * 4) * 0.3;
     if (world.flag) world.flag.rotation.y = Math.sin(t * 2) * 0.3;
   };
 

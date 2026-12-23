@@ -107,6 +107,7 @@
 | [違規圖鑑](https://fines.sectools.tw/violations/) | <!-- n:site -->34<!-- /n --> 種違規，各自一頁：法條、罰鍰範圍、記點與吊扣、真實情境、常見問題 |
 | [交通學院](https://fines.sectools.tw/learn/) | 一張罰單的旅程、罰鍰 vs 罰金、迷思破解翻牌卡、「罰多少？」快問快答 |
 | [交通數據](https://fines.sectools.tw/stats/) | 歷年交通事故、死亡、行人與酒駕、取締件數的互動圖表與分析，每張圖都附數據表與出處 |
+| [排行榜](https://fines.sectools.tw/ranking/) | 白天、夜晚、雨天各自最常見的肇事原因、全年罰單排行，以及這台裝置上的遊戲紀錄排行 |
 | [交通專題](https://fines.sectools.tw/guides/) | 2026 年 12 月 31 日交通新制、民眾檢舉、台灣三寶、機車停等區與兩段式左轉、行人優先 |
 
 [未禮讓行人罰多少？](https://fines.sectools.tw/violations/pedestrian-yield/)的金額、車種、再犯條件及政府附表頁碼由 `tools/build.py` 的 `build_violation` 產生。更動裁罰基準時請同步檢查 `tools/violations_data.py`、遊戲模擬金額及測試，並在實際查核後調整 `tools/notices.py` 的 `REVIEWED` 日期。
@@ -128,6 +129,7 @@ python3 -m http.server 8000     # 打開 http://localhost:8000/
 - 違規資料加上 `"playable": False`，就只收錄在網站，不會匯出到遊戲，也不影響「全圖鑑」成就。README 裡的違規數量由 `tools/build.py` 更新。
 - OG 圖與 PNG 圖示只在輸入改變時重畫，紀錄在 `tools/art/manifest.json`。重畫需要 [Pillow](https://pypi.org/project/pillow/) 和 macOS 內建的黑體，其他機器請略過。要強制重畫，執行 `python3 tools/build.py --force-art`。
 - 遊戲網址加上 `?debug`（例如 `http://localhost:8000/play/?debug`），可以在主控台用 `window.__game` 觸發事件、檢查狀態。
+- 排行榜每年更新一次：從[政府資料開放平臺](https://data.gov.tw/dataset/177136)下載新年度的事故資料，執行 `python3 tools/accident_rank.py 下載的檔案.zip`，再把 `tools/rank_data.py` 的 `YEAR` 和說明改成新年度。原始檔約 43 MB，不要提交。
 - 推到 `main` 後由 GitHub Pages 自動部署到 <https://fines.sectools.tw>。
 
 ## 專案結構
@@ -141,6 +143,8 @@ fines/
 │   ├── violations_data.py      #   ★ 違規資料單一來源（法條、罰鍰、情境、FAQ）
 │   ├── *.test.mjs              #   遊戲規則測試（node --test）
 │   ├── stats_data.py           #   交通數據頁的數字、定義與出處
+│   ├── accident_rank.py        #   把警政署逐案事故資料整理成 accidents_2025.json
+│   ├── rank_data.py            #   排行榜的名稱、分類與說明
 │   ├── learn_page.py           #   交通學院內容
 │   └── guides_data.py          #   專題內容
 ├── assets/
@@ -150,9 +154,11 @@ fines/
 │   ├── js/site.js              # 選單、實景切換、玩法說明、圖鑑搜尋與收藏
 │   ├── js/stats.js             # 交通數據圖表（SVG，無外部函式庫）
 │   ├── js/learn.js             # 交通學院測驗與翻牌
+│   ├── js/ranking.js           # 排行榜頁讀取這台裝置的遊戲紀錄
+│   ├── js/rank-data.js         # 由 build.py 產生，遊戲選單的「排行榜」讀這份
 │   ├── js/violations-data.js   # 由 build.py 產生，遊戲讀這份
 │   └── js/game/                # 遊戲（Three.js ES modules）
-├── play/ violations/ learn/ stats/ guides/   # 產生出來的頁面
+├── play/ violations/ learn/ stats/ ranking/ guides/   # 產生出來的頁面
 └── docs/screenshots/           # README 截圖
 ```
 
@@ -172,11 +178,13 @@ fines/
 | `checkpoint.js` / `roadblock.js` | 夜間酒測攔檢站的判定與現場布置 |
 | `chase.js` | 警車沿街道追車的路線 |
 | `patrol.js` | 行人觀察目標、距離、朝向與重複檢舉判斷 |
+| `conditions.js` | 白天、夜晚、雨天的分類、各自會出現的三寶，以及罰單與檢舉的紀錄（排行榜頁也使用） |
 | `traffic.js` | NPC 車流、機車海、國道車流、三寶、行人 |
 | `routes.js` | 車道與路口轉彎路線 |
 | `chaos.js` | 檢舉魔人、救護車等街頭事件 |
 | `streets.js` | 街名與分區（純資料） |
 | `city.js` / `oldstreet.js` / `temple.js` | 騎樓店屋、招牌、號誌塔、紅磚老街、晴空宮 |
+| `cafe.js` | 晴空咖啡店；進店會在新分頁開啟小額贊助頁 |
 | `knock.js` | 可撞倒的路邊物件（傾倒、彈飛、碎片、自動復原） |
 | `signage.js` / `roadsigns.js` | 國道設施與台灣路牌 |
 | `batches.js` / `kit.js` | 合併幾何、貼圖圖集（效能） |

@@ -188,7 +188,7 @@ html:has(> body.site) {
 .site .nav-play:hover { transform: translateY(-2px); background: white; }
 .site .topbar :focus-visible { outline-color: white; }
 .site .nav-toggle { display: none; }
-@media (max-width: 930px) {
+@media (max-width: 980px) {
   .site .topbar { width: 100%; max-width: 100vw; gap: 8px; padding: 10px 4vw; }
   .site .brand { font-size: clamp(18px, 4.8vw, 22px); gap: 6px; margin-right: auto; }
   .site .brand-stamp { width: 29px; height: 29px; }
@@ -1298,3 +1298,48 @@ html:has(> body.site) {
 .site .fine-split div { display: flex; align-items: center; justify-content: space-between; padding: 12px 8px; gap: 16px; }
 .site .fine-split div + div { border-top: 1px dashed #14213d4a; }
 .site .fine-split dd { margin: 0; flex: none; font: 900 20px/1.5 var(--sans); }
+
+/* =====================================================================
+   排行榜 /ranking/ — 白天、夜晚、雨天三張卡
+   ===================================================================== */
+.site .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; }
+.site .rk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
+.site .rk-card {
+  --rk: #C77700; --rk-bg: #FFF3D6; display: flex; flex-direction: column; min-width: 0; padding: 20px 20px 16px; border-radius: var(--radius);
+  background: var(--solid); border: 1px solid var(--hair); box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 10px 28px rgba(35, 61, 116,.08);
+}
+.site .rk-night { --rk: #4A51A8; --rk-bg: #E7E8FA; }
+.site .rk-rain { --rk: #14748F; --rk-bg: #DDF1F6; }
+.site .rk-wide { --rk: #B8362B; --rk-bg: #FBE4E0; }
+.site .rk-card header { display: grid; grid-template-columns: 44px 1fr; gap: 2px 12px; margin: 0 0 14px; }
+.site .rk-ico { grid-row: span 2; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: var(--rk); background: var(--rk-bg); }
+.site .rk-ico .i { width: 25px; height: 25px; }
+.site .rk-card h3 { margin: 0; font: 400 22px/1.3 var(--head); color: var(--ink); }
+.site .rk-card header p { grid-column: 2; margin: 0; font-size: 13px; line-height: 1.6; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.site .rk-list { counter-reset: rk; margin: 0; padding: 0; list-style: none; }
+.site .rk-list li { counter-increment: rk; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 1px 6px; align-items: baseline; padding: 8px 0; }
+.site .rk-list li::before { content: counter(rk); font: 900 17px/1.4 var(--head); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.site .rk-list li:nth-child(-n+3)::before { color: var(--rk); font-size: 21px; }
+.site .rk-list b { word-break: keep-all; overflow-wrap: anywhere; font-size: 15px; font-weight: 700; line-height: 1.5; color: var(--ink); }
+.site .rk-card a { color: inherit; text-decoration: underline; text-decoration-color: rgba(26, 74, 158,.4); text-underline-offset: 4px; }
+.site .rk-card a:hover { color: var(--link-deep); }
+.site .rk-n { font-size: 14px; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.site .rk-n small { display: inline-block; min-width: 45px; margin-left: 4px; text-align: right; font-size: 13px; color: var(--ink-2); }
+.site .rk-n small:empty { display: none; }
+.site .rk-list i { grid-column: 2 / -1; height: 6px; border-radius: 3px; background: var(--rk-bg); overflow: hidden; }
+.site .rk-list i::after { content: ""; display: block; width: var(--w); height: 100%; border-radius: inherit; background: var(--rk); }
+.site .rk-more { margin-top: auto; padding: 12px 14px 8px; border-radius: 14px; background: var(--rk-bg); }
+.site .rk-card .rk-list { margin-bottom: 14px; }
+.site .rk-wide .rk-list { margin-bottom: 0; }
+.site .rk-more h4 { margin: 0 0 4px; font-size: 14px; font-weight: 700; color: var(--rk); }
+.site .rk-more ul { margin: 0; padding: 0; list-style: none; }
+.site .rk-more li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; align-items: center; padding: 6px 0; }
+.site .rk-more b { font-size: 14.5px; line-height: 1.5; color: var(--ink); }
+.site .rk-more span { grid-column: 1; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.site .rk-more em { grid-column: 2; grid-row: 1 / span 2; font: 900 18px/1.2 var(--head); font-style: normal; color: var(--rk); white-space: nowrap; }
+.site .rk-mine { display: flex; flex-direction: column; flex: 1; }
+.site .rk-none { margin: 4px 0 10px; font-size: 15px; color: var(--ink-2); }
+@media (min-width: 761px) { .site .rk-wide .rk-list { columns: 2; column-gap: 40px; } .site .rk-wide .rk-list li { break-inside: avoid; } }
+.ranking.site .s-tile em { white-space: nowrap; }
+@media (max-width: 1140px) { .ranking.site .s-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .site .rk-grid { grid-template-columns: 1fr; } }

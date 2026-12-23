@@ -7,6 +7,7 @@ import { LINES, HALF, RING_IN, G, getIx, lightFor, lightLeft, STOP, BOX1 } from 
 import { laneList, laneVec, nextJunction, exitsAt, turnPath, uTurnPath, along } from './routes.js';
 import { buildModels } from './models.js';
 import { Fleet, bakeGroup, rgb } from './fleet.js';
+import { SANBAO, sanbaoFor } from './conditions.js';
 
 /* 國道車流：單向環線（南側往東、東側往北、北側往西、西側往南），兩個車道、圓角轉彎 */
 const RING_LANES = [RING_IN + 2.25, RING_IN + 6.75];
@@ -42,12 +43,6 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const pickModel = () => { let r = Math.random(); for (const [k, w] of MODELS) if ((r -= w) < 0) return k; return 'sedan'; };
 const approach = (v, to, up, down) => (to > v ? Math.min(to, v + up) : Math.max(to, v - down));
 
-const SANBAO = {
-  weave: '三寶：蛇行亂切',
-  hazard: '三寶：雙黃燈臨停',
-  redrun: '三寶：闖紅燈',
-  brake: '三寶：亂急煞',
-};
 const KERB = HALF + 3.35;   // walking line on the pavement, metres from the road's centre line
 
 export class Traffic {
@@ -57,6 +52,7 @@ export class Traffic {
     this.events = events;
     this.lanes = laneList();
     this.cars = [];
+    this.condition = 'day'; // set by the game loop: decides which 三寶 turn up
     this.peds = [];
     this.strollers = [];
     this.sbTimer = 12;
@@ -190,12 +186,13 @@ export class Traffic {
     return target;
   }
 
-  yieldSpeed(car, fx, fz) { // people on a crosswalk ahead
+  /** people on a crosswalk ahead. rude: pushes through and stops only for somebody right in front of the bumper */
+  yieldSpeed(car, fx, fz, rude = false) {
     let target = Infinity;
     for (const p of this.peds) {
       if (p.state !== 'cross') continue;
       const dx = p.x - car.x, dz = p.z - car.z, ahead = dx * fx + dz * fz - car.half;
-      if (ahead > -0.5 && ahead < 15 && Math.abs(dx * fz - dz * fx) < 4.6) target = Math.min(target, Math.max(0, ahead - 2.2) * 0.8);
+      if (ahead > -0.5 && ahead < (rude ? 7 : 15) && Math.abs(dx * fz - dz * fx) < (rude ? car.width + 0.7 : 4.6)) target = Math.min(target, Math.max(0, ahead - 2.2) * 0.8);
     }
     return target;
   }
@@ -256,7 +253,7 @@ export class Traffic {
       }
     }
     // the garbage truck may be overtaken by nobody: everyone queues politely
-    target = Math.min(target, this.clearSpeed(car, all, fx, fz, two ? 0.9 : 1.6, two ? 0.15 : 0.3), this.yieldSpeed(car, fx, fz));
+    target = Math.min(target, this.clearSpeed(car, all, fx, fz, two ? 0.9 : 1.6, two ? 0.15 : 0.3), this.yieldSpeed(car, fx, fz, sb?.type === 'noyield'));
     if (car.kind === 'garbage') { // collection stops
       car.stopEvery -= dt;
       if (car.stopEvery < 0 && car.collecting <= 0 && !car.path && Math.abs(car.s % G) > 22 && Math.abs(car.s % G) < 78) { car.collecting = 7; car.stopEvery = 22; }
@@ -270,9 +267,10 @@ export class Traffic {
     }
     if (sb) {
       sb.t -= dt;
-      if (sb.type === 'weave' && !car.path) { lat = Math.sin(t * 1.5 + car.s * 0.05) * 2.9; car.yawOff = Math.cos(t * 1.5) * 0.25 * lane.dir * (lane.axis === 'v' ? 1 : -1); }
+      if ((sb.type === 'weave' || sb.type === 'drunk') && !car.path) { lat = Math.sin(t * 1.5 + car.s * 0.05) * 2.9; car.yawOff = Math.cos(t * 1.5) * 0.25 * lane.dir * (lane.axis === 'v' ? 1 : -1); }
       if (sb.type === 'hazard') { if (sb.t > 4 && !car.path) target = 0; lat = lane.curb * 1.4; blink = 3; }
       if (sb.type === 'redrun') target = Math.max(target, 14);
+      if (sb.type === 'hasty' && target >= car.vmax) target = car.vmax * 1.55; // only on a clear road: junctions, people and other cars still count
       if (sb.type === 'brake') { sb.bt = (sb.bt ?? 3) - dt; if (sb.bt < 0) { sb.hold = 1.3; sb.bt = 2.5 + Math.random() * 3; } if (sb.hold > 0) { sb.hold -= dt; target = 0; car.v = Math.max(0, car.v - 25 * dt); } }
       if (sb.t <= 0) this.clearSanbao(car);
     }
@@ -337,6 +335,7 @@ export class Traffic {
 
   updateSanbao(dt, player) {
     this.sbTimer -= dt;
+    for (const c of this.cars) if (c.sanbao && !SANBAO[c.sanbao.type][this.condition]) this.clearSanbao(c); // nobody is 沒開頭燈 once it is day again
     const active = this.cars.filter(c => c.sanbao);
     for (const c of active) {
       if (!c.sanbao.seen && Math.hypot(c.x - player.x, c.z - player.z) < 60) { c.sanbao.seen = true; this.events.sanbaoSeen?.(c); }
@@ -345,9 +344,9 @@ export class Traffic {
     this.sbTimer = 14 + Math.random() * 12;
     const cands = this.cars.filter(c => c.kind === 'car' && c.model !== 'bus' && !c.tunnel && !c.ring && !c.path && !c.sanbao && (() => { const d = Math.hypot(c.x - player.x, c.z - player.z); return d > 25 && d < 110; })());
     if (!cands.length) return;
-    const car = pick(cands), type = pick(Object.keys(SANBAO));
+    const car = pick(cands), type = sanbaoFor(this.condition);
     car.sanbao = { type, t: 28 + Math.random() * 12, reported: false };
-    this.setLabel(car, SANBAO[type], '#ff4f6d', 1.15);
+    this.setLabel(car, '三寶：' + SANBAO[type].name, '#ff4f6d', 1.15);
   }
 
   clearSanbao(car) {
@@ -473,13 +472,13 @@ export class Traffic {
         if (vis) for (const w of c.mesh.userData.wheels) w.rotation.x = c.s * c.lane.dir / 0.44;
       }
       if (!vis) continue;
-      const h = c.h + (c.yawOff || 0), two = c.kind === 'scooter';
+      const h = c.h + (c.yawOff || 0), two = c.kind === 'scooter', unlit = c.sanbao?.type === 'dark';
       if (!c.mesh?.position) {
         const L = blink && (c.ind & 1) ? 2.6 : 0.42, R = blink && (c.ind & 2) ? 2.6 : 0.42;
         const lean = c.path && two ? (c.pathTurn === 'left' ? -0.18 : 0.18) : 0;
-        F[c.model].put(c.x, 0, c.z, h, { c1: c.c1, c2: c.c2, c3: c.c3, lamp: [head, c.brake ? 3.2 : tail, L, R], pitch: c.brake && c.v > 2 ? 0.02 : 0, roll: lean });
+        F[c.model].put(c.x, 0, c.z, h, { c1: c.c1, c2: c.c2, c3: c.c3, lamp: [unlit ? 0.3 : head, c.brake ? 3.2 : unlit ? 0.25 : tail, L, R], pitch: c.brake && c.v > 2 ? 0.02 : 0, roll: lean });
       }
-      if (fx) { fx.blob(c.x, c.z, h, c.width + 0.25, c.half + 0.25, two ? 0.3 : 0.42); if (on > 0.25) fx.beam(c.x, c.z, h, c.half, two ? 0.55 : 1, on); }
+      if (fx) { fx.blob(c.x, c.z, h, c.width + 0.25, c.half + 0.25, two ? 0.3 : 0.42); if (on > 0.25 && !unlit) fx.beam(c.x, c.z, h, c.half, two ? 0.55 : 1, on); }
     }
     const person = (p, y, walking) => {
       F[p.model].put(p.x, y, p.z, p.h, { c1: p.c1, c2: p.c2, c3: p.c3, swing: walking ? Math.sin(p.step) * 0.62 : 0, s: p.s });

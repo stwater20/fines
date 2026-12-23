@@ -432,13 +432,14 @@ export function makePed({ cloth, hair, phone = false } = {}) {
 
 /** floating label sprite */
 export function makeLabel(text, bg = '#ff4f6d', fg = '#fff', scale = 1) {
-  const tex = canvasTex(256, 80, (c) => {
-    c.fillStyle = bg; c.beginPath(); c.roundRect(4, 4, 248, 60, 18); c.fill();
-    c.beginPath(); c.moveTo(118, 62); c.lineTo(138, 62); c.lineTo(128, 76); c.fill();
-    c.fillStyle = fg; c.font = `900 36px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 128, 36);
+  const w = Math.max(256, text.length * 36 + 40), mid = w / 2; // full-width characters are 36 px each
+  const tex = canvasTex(w, 80, (c) => {
+    c.fillStyle = bg; c.beginPath(); c.roundRect(4, 4, w - 8, 60, 18); c.fill();
+    c.beginPath(); c.moveTo(mid - 10, 62); c.lineTo(mid + 10, 62); c.lineTo(mid, 76); c.fill();
+    c.fillStyle = fg; c.font = `900 36px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, mid, 36);
   });
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, fog: false }));
-  s.scale.set(3.2 * scale, 1 * scale, 1);
+  s.scale.set(w / 80 * scale, 1 * scale, 1);
   s.renderOrder = 5;
   return s;
 }

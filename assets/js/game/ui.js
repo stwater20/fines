@@ -1,5 +1,5 @@
 // DOM HUD, ticket gacha reveal, codex, touch controls
-import { VIOLATIONS } from '../violations-data.js';
+import { VIOLATIONS, BY_SLUG } from '../violations-data.js';
 import { SECTOOLS, SECTOOLS_CATS, SECTOOLS_ALL } from '../sectools-data.js';
 import * as W from './world.js'; // 命名空間匯入：world.js 少了某個匯出也不會讓整個遊戲載入失敗
 import { PORTAL, EXIT, BORE, JUNCTION, PLAZA } from './hsuehshan.js';
@@ -9,6 +9,8 @@ import { ACHIEVEMENTS, SKINS, defaultStats, isUnlocked } from './progress.js';
 import { Sound } from './audio.js';
 import { dailyList } from './daily.js';
 import { CHOICES } from './quality.js';
+import { REAL } from '../rank-data.js';
+import { CONDITIONS, addRecord, rankOf, totalOf, untimed } from './conditions.js';
 import { ticketCard, canShare, shareImage, saveImage, fileName } from './share.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -75,6 +77,10 @@ function inkHTML() {
 
 /* ---------------------------------------------------------------- icons (inline SVG, 24×24, stroke = currentColor) */
 const svg = (body) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+/** 贊助 SecTools.tw 的連結：罰單畫面、選單與街上的咖啡店都連到這裡 */
+export const SUPPORT_URL = 'https://sectools.tw/support';
+const supportLink = (label, cls = '') => `<a class="coffee ${cls}" href="${SUPPORT_URL}" target="_blank" rel="noopener noreferrer">${ICON.coffee}${label}</a>`;
+
 const ICON = {
   helmet: svg('<path d="M3 16v-4a9 9 0 0 1 18 0h-9v4h8v3H5z"/>'),
   belt: svg('<circle cx="12" cy="4.8" r="2.4"/><path d="M6.6 21v-6.3a5.4 5.4 0 0 1 10.8 0V21"/><path d="m8.4 9.8 8 9"/>'),
@@ -95,7 +101,10 @@ const ICON = {
   image: svg('<rect x="3.6" y="5" width="16.8" height="14" rx="2.6"/><circle cx="8.8" cy="10" r="1.6"/><path d="m4.4 17 4.7-4.2 3.2 2.8 3.4-3.6 4.2 4.2"/>'),
   share: svg('<path d="M12 14.6V4M8.2 7.4 12 3.8l3.8 3.6"/><path d="M7.4 11H6a1.6 1.6 0 0 0-1.6 1.6v5.8A1.6 1.6 0 0 0 6 20h12a1.6 1.6 0 0 0 1.6-1.6v-5.8A1.6 1.6 0 0 0 18 11h-1.4"/>'),
   close: svg('<path d="m6.6 6.6 10.8 10.8M17.4 6.6 6.6 17.4"/>'),
-  ext: svg('<path d="M14 4.6h5.4V10M19.4 4.6l-8 8M18 14v4.1a1.3 1.3 0 0 1-1.3 1.3H5.9a1.3 1.3 0 0 1-1.3-1.3V7.3A1.3 1.3 0 0 1 5.9 6H10"/>'),
+  day: svg('<circle cx="12" cy="12" r="4.3"/><path d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/>'),
+  night: svg('<path d="M20 14.2A8.4 8.4 0 0 1 9.8 4a8.4 8.4 0 1 0 10.2 10.2Z"/>'),
+  rain: svg('<path d="M7 14.5a4.3 4.3 0 0 1-.4-8.6 5.6 5.6 0 0 1 10.7 1.2 3.8 3.8 0 0 1-.4 7.4ZM8 18l-1 3M12.5 18l-1 3M17 18l-1 3"/>'),
+  coffee: svg('<path d="M3 9h14v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 10h2a3 3 0 0 1 0 6h-2M6 5V3m4 2V2m4 3V3"/>'), // 與網站頁尾 SUPPORT 同一個圖示
   pin: svg('<path d="M12 21s-6.4-5.6-6.4-11a6.4 6.4 0 0 1 12.8 0C18.4 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.3"/>'),
 };
 // 現實提醒：暖色三角警示（燈籠橘底、墨色驚嘆號）
@@ -116,13 +125,13 @@ const MM_DAY = {   // Signal Pop: pale blocks, slate asphalt, signal-yellow free
   types: ['#E6EDF6', '#F4F7FB', '#DCE4EF', '#8E9AB0', '#7F8BA2', '#FFC21A', '#FFE08A', '#CDD6E3'],
   school: [255, 194, 26, 0.34], market: [232, 104, 136, 0.28],
   oneway: '#1B5FD6', car: '#5B6B86', sanbao: '#E8343A', garbage: '#E6A400', reporter: '#7448B0',
-  drink: '#E0638A', temple: '#D9681A', player: '#E8343A', rim: '#FFFFFF', label: '#14213D', halo: 'rgba(255,255,255,.92)', vignette: 'rgba(20,40,80,.10)',
+  drink: '#E0638A', cafe: '#8A5A35', temple: '#D9681A', player: '#E8343A', rim: '#FFFFFF', label: '#14213D', halo: 'rgba(255,255,255,.92)', vignette: 'rgba(20,40,80,.10)',
 };
 const MM_NIGHT = {
   types: ['#141B29', '#1B2436', '#222C40', '#4A5670', '#56627C', '#FFC21A', '#B08A2A', '#2E3850'],
   school: [255, 200, 60, 0.24], market: [255, 110, 150, 0.24],
   oneway: '#6FB1F0', car: '#B8C4D8', sanbao: '#FF6A6A', garbage: '#FFC93A', reporter: '#B99AF0',
-  drink: '#FF86AA', temple: '#FFA24A', player: '#FF5A5F', rim: '#FFFFFF', label: '#E6EEF9', halo: 'rgba(12,18,30,.85)', vignette: 'rgba(0,0,0,.25)',
+  drink: '#FF86AA', cafe: '#E0B078', temple: '#FFA24A', player: '#FF5A5F', rim: '#FFFFFF', label: '#E6EEF9', halo: 'rgba(12,18,30,.85)', vignette: 'rgba(0,0,0,.25)',
 };
 const MM = 320; // radar canvas backing size (px)
 const ARC = 235.6; // 270° of r=50 circle
@@ -318,7 +327,7 @@ export class UI {
       $('.qc-a small', root).textContent = '模擬檢舉';
       $('.qc-b small', root).textContent = '累計';
       $('.keys-hint', root).innerHTML = '<span><kbd>W S</kbd>前後走</span><span><kbd>A D</kbd>轉向</span><span><kbd>Space</kbd>快走</span><span><kbd>R</kbd>檢舉</span><span><kbd>Tab</kbd>選單</span>';
-      root.querySelectorAll('.t-acts [data-tap]:not([data-tap=KeyR],[data-tap=Tab])').forEach(el => el.remove());
+      root.querySelectorAll('.t-acts [data-tap]:not([data-tap=KeyR],[data-tap=KeyF],[data-tap=Tab])').forEach(el => el.remove());
       $('.t-left .t-acts', root).setAttribute('aria-label', '模擬檢舉');
       $('.t-right .t-acts', root).setAttribute('aria-label', '遊戲選單');
       button('[data-tap=KeyR]', '檢舉', ICON.report);
@@ -351,7 +360,9 @@ export class UI {
       b.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'mouse' && e.buttons & 1) on(e); });
       b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
     });
-    t.querySelectorAll('[data-tap]').forEach(b => b.addEventListener('pointerdown', (e) => {
+    // 互動可能會開新分頁：要在 click 裡直接執行，手機瀏覽器才不會擋
+    $('[data-tap=KeyF]', t)?.addEventListener('click', () => this.onInteract?.());
+    t.querySelectorAll('[data-tap]:not([data-tap=KeyF])').forEach(b => b.addEventListener('pointerdown', (e) => {
       e.preventDefault(); this.input.tap(b.dataset.tap);
       b.classList.add('on'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('on'), 180);
     }));
@@ -697,6 +708,7 @@ export class UI {
         this.save.collected[v.slug] = (this.save.collected[v.slug] || 0) + 1;
         this.save.total += tk.charge;
         this.save.tickets += 1;
+        addRecord(this.save, tk.when || 'day', 'got', v.slug);
         storeSave(this.save);
         this.refreshTotals();
         results.push(tk);
@@ -740,16 +752,17 @@ export class UI {
                     </div>
                     <footer class="tc-meta">${(tk.tags || []).map(x => `<span class="tc-tag">${x}</span>`).join('')}<span class="tc-where">地點：${tk.place}</span><span class="tc-when">${tk.time}</span></footer>
                   </div>
-                  ${v.remind ? `<aside class="tc-remind" aria-label="現實提醒"><span class="rm-ico" aria-hidden="true">${CAUTION}</span><div class="rm-txt"><b>現實提醒 · <a href="../game-rules/" target="_blank" rel="noopener">判定說明 ↗</a></b><p>${v.remind}</p></div></aside>` : ''}
+                  ${v.remind ? `<aside class="tc-remind" aria-label="現實提醒"><span class="rm-ico" aria-hidden="true">${CAUTION}</span><div class="rm-txt"><b>現實提醒 · <a href="../game-rules/" target="_blank" rel="noopener">判定說明</a></b><p>${v.remind}</p></div></aside>` : ''}
                   <div class="tc-holo" aria-hidden="true"><i></i></div>
                 </article>
                 <div class="tc-fx front" aria-hidden="true">${calm ? '' : confettiHTML(v.rarity, 1)}</div>
               </div>
               <div class="tk-act">
-                <a class="gbtn" href="../violations/${v.slug}/" target="_blank" rel="noopener">查看法條與情境${ICON.ext}</a>
+                <a class="gbtn" href="../violations/${v.slug}/" target="_blank" rel="noopener">查看法條與情境</a>
                 <button type="button" class="gbtn primary btn-go">${last ? '收下罰單' : `下一張（${i + 1}/${tickets.length}）`}</button>
               </div>
               <p class="tk-pics"><button type="button" class="tk-pic" data-pic="save">${ICON.image}存成圖片</button>${canShare() ? `<button type="button" class="tk-pic" data-pic="share">${ICON.share}分享</button>` : ''}<span role="status"></span></p>
+              <p class="tk-support">${supportLink('小額贊助')}<small>支持作者，與罰單無關</small></p>
             </div>
           </div>`;
         m.classList.add('show');
@@ -828,12 +841,12 @@ export class UI {
       <header class="sh-head">
         <div class="sh-title"><small>選單 · MENU</small><h2 id="menu-title"></h2></div>
         <div class="seg" role="tablist" aria-label="選單分頁"><i class="seg-thumb" aria-hidden="true"></i>
-          <button type="button" role="tab" data-tab="codex"></button><button type="button" role="tab" data-tab="ach"></button><button type="button" role="tab" data-tab="garage"></button><button type="button" role="tab" data-tab="more"></button>
+          <button type="button" role="tab" data-tab="codex"></button><button type="button" role="tab" data-tab="ach"></button><button type="button" role="tab" data-tab="rank"></button><button type="button" role="tab" data-tab="garage"></button><button type="button" role="tab" data-tab="more"></button>
         </div>
         <button type="button" class="gbtn icon x" aria-label="關閉選單">${ICON.close}</button>
       </header>
       <div class="sh-body" id="menu-body"></div>
-      <footer class="sh-foot"><button type="button" class="gbtn sm tour-change" hidden>晴空集星</button><button type="button" class="gbtn primary sm run-change"></button><button type="button" class="gbtn danger sm reset">清除紀錄</button><span class="sh-help"><a href="../">回首頁</a><a href="../#how" target="_blank" rel="noopener">玩法說明 ↗</a><a href="../violations/" target="_blank" rel="noopener">違規圖鑑 ↗</a><a href="../game-rules/" target="_blank" rel="noopener">判定說明 ↗</a><a href="../privacy/" target="_blank" rel="noopener">隱私權政策 ↗</a><a href="../disclaimer/" target="_blank" rel="noopener">免責聲明 ↗</a><a href="https://sectools.tw/support" target="_blank" rel="noopener noreferrer">小額贊助 ↗</a></span></footer>
+      <footer class="sh-foot"><button type="button" class="gbtn sm tour-change" hidden>晴空集星</button><button type="button" class="gbtn primary sm run-change"></button><button type="button" class="gbtn danger sm reset">清除紀錄</button><span class="sh-help"><a href="../">回首頁</a><a href="../#how" target="_blank" rel="noopener">玩法說明</a><a href="../violations/" target="_blank" rel="noopener">違規圖鑑</a><a href="../game-rules/" target="_blank" rel="noopener">判定說明</a><a href="../privacy/" target="_blank" rel="noopener">隱私權政策</a><a href="../disclaimer/" target="_blank" rel="noopener">免責聲明</a>${supportLink('小額贊助')}</span></footer>
     </div>`;
     m.querySelector('.x').onclick = () => this.toggleMenu(null, false);
     m.querySelectorAll('.seg [data-tab]').forEach(b => (b.onclick = () => this.toggleMenu(b.dataset.tab, true)));
@@ -865,6 +878,25 @@ export class UI {
     th.style.transform = `translateX(${b.offsetLeft}px)`;
   }
 
+  /** 排行榜：同一種情況的遊戲紀錄和官方資料並排 */
+  _rankBody() {
+    const s = this.save, when = this.rankWhen || this.condition || 'day', c = CONDITIONS.find(q => q.id === when), real = REAL.conditions[when], old = untimed(s);
+    const row = (name, n, note, w, slug) => `<li><b>${slug ? `<a href="../violations/${slug}/" target="_blank" rel="noopener">${name}</a>` : name}</b><span>${n}<small>${note}</small></span><i style="--w:${(w * 100).toFixed(1)}%"></i></li>`;
+    const got = rankOf(s, when, 'got').filter(([k]) => BY_SLUG[k]), all = totalOf(s, when, 'got'), seen = rankOf(s, when, 'seen').slice(0, 4);
+    return `<div class="rk-tabs" role="group" aria-label="時段與天氣">${CONDITIONS.map(q => `<button type="button" data-when="${q.id}" aria-pressed="${q.id === when}">${ICON[q.id]}${q.name}</button>`).join('')}</div>
+      <div class="rk-two">
+        <section class="rk rk-game"><h3>遊戲事件<small>你在${c.name}收到 ${fmt(all)} 張罰單</small></h3>
+          ${got.length ? `<ol>${got.slice(0, 6).map(([k, n]) => row(BY_SLUG[k].name, `${fmt(n)} 張`, `${Math.round(n / all * 100)}%`, n / got[0][1], k)).join('')}</ol>` : `<p class="rk-none">${c.name}還沒收過罰單。要小心：${c.watch.join('、')}。</p>`}
+          ${seen.length ? `<p class="rk-tip"><b>你檢舉過</b>${seen.map(([k, n]) => `<span>${k} ×${fmt(n)}</span>`).join('')}</p>` : ''}
+        </section>
+        <section class="rk rk-real"><h3>真實事件<small>${REAL.year} 年 ${fmt(real.cases)} 件傷亡事故的主要肇因</small></h3>
+          <ol>${real.top.map(([name, n, share, slug]) => row(name, `${fmt(n)} 件`, `${share.toFixed(1)}%`, n / real.top[0][1], slug)).join('')}</ol>
+          <p class="rk-tip"><b>占比明顯比${when === 'day' ? '夜晚' : '白天'}高</b>${real.more.map(([name, x]) => `<span>${name} ${x.toFixed(1)} 倍</span>`).join('')}</p>
+        </section>
+      </div>
+      <p class="rk-src">遊戲紀錄只存在這台裝置，不和其他玩家比較。${old ? `另有 ${fmt(old)} 張是加入統計前收到的，沒有時段紀錄。` : ''}真實事件是肇事原因，不是罰單數；雨天不分日夜，另外兩類不含雨天。資料來源：${REAL.source}。<a href="../ranking/" target="_blank" rel="noopener">看完整排行與說明</a></p>`;
+  }
+
   toggleMenu(tab, force) {
     const m = this.el.codexM;
     const wasOpen = this.isMenuOpen();
@@ -872,6 +904,7 @@ export class UI {
     this._gvo = null;
     if (!open) {
       m.classList.remove('show', 'garage');
+      this.rankWhen = null; // next time, open the 排行榜 on the current conditions
       if (!this.el.ticket.classList.contains('show')) this.root.classList.remove('modal-open');
       if (wasOpen) { restoreFocus(this._menuFocus); this._menuFocus = null; }
       this.onMenu?.(false);
@@ -884,8 +917,8 @@ export class UI {
     const s = this.save;
     const got = Object.keys(s.collected).length;
     const achGot = ACHIEVEMENTS.filter(a => s.ach[a.id]).length;
-    const labels = { codex: `罰單圖鑑 <b>${got}/${VIOLATIONS.length}</b>`, ach: `任務與成就 <b>${achGot}/${ACHIEVEMENTS.length}</b>`, garage: '車庫', more: '設定與更多' };
-    m.querySelector('#menu-title').textContent = { codex: '罰單圖鑑', ach: '任務與成就', garage: '車庫', more: '設定與更多' }[this.menuTab];
+    const labels = { codex: `<span class="lg">罰單</span>圖鑑 <b>${got}/${VIOLATIONS.length}</b>`, ach: `任務<span class="lg">與成就</span> <b>${achGot}/${ACHIEVEMENTS.length}</b>`, rank: '排行榜', garage: '車庫', more: '<span class="lg">設定與</span>更多' };
+    m.querySelector('#menu-title').textContent = { codex: '罰單圖鑑', ach: '任務與成就', rank: '排行榜', garage: '車庫', more: '設定與更多' }[this.menuTab];
     m.querySelectorAll('.seg [data-tab]').forEach(b => { b.innerHTML = labels[b.dataset.tab]; b.setAttribute('aria-selected', String(b.dataset.tab === this.menuTab)); });
     let body = '';
     if (this.menuTab === 'codex') {
@@ -908,11 +941,13 @@ export class UI {
         const reward = a.reward ? SKINS.find(k => k.id === a.reward) : null;
         return `<div class="ac ${done ? 'done' : ''}"><span class="ai" aria-hidden="true">${done ? a.icon : '🔒'}</span><div><b>${a.name}</b><small>${a.desc}</small>${reward ? `<em>獎勵：${reward.name}</em>` : ''}</div></div>`;
       }).join('')}</div>`;
+    } else if (this.menuTab === 'rank') {
+      body = this._rankBody();
     } else if (this.menuTab === 'more') {
       // 晴空市的鄰居：SecTools.tw 的其他作品（另開分頁；選單開著時遊戲是暫停的）
       const quality = s.quality || 'auto';
       body = `<h3 class="mh">畫面品質<small>${quality === 'auto' ? '依裝置速度自動調整' : '固定使用這個設定'}</small></h3><div class="qset" role="group" aria-label="畫面品質">${CHOICES.map(([id, name]) => `<button type="button" data-q="${id}" aria-pressed="${id === quality}">${name}</button>`).join('')}</div>
-        <h3 class="mh">SecTools 其他作品</h3><p class="menu-sum">罰單物語由 <a href="https://sectools.tw/" target="_blank" rel="noopener">SecTools.tw</a> 製作。開完車還沒玩夠？下面這些也是我們做的，會在新分頁打開，遊戲先幫你暫停。</p>${SECTOOLS_CATS.map(c => `<h3 class="stc-h">${c.name}</h3><div class="stg">${SECTOOLS.filter(t => t.cat === c.id).map(t => `<a class="stc c-${t.cat}" href="${t.url}" target="_blank" rel="noopener" data-st="${t.id}"><span class="st-seal" aria-hidden="true">${t.seal}</span><span class="st-m"><b>${t.name}</b><small>${t.host}</small><em>${t.desc}</em></span></a>`).join('')}</div>`).join('')}<p class="st-all"><a class="gbtn sm" href="${SECTOOLS_ALL}" target="_blank" rel="noopener" data-st="all">看 SecTools.tw 全部作品 ↗</a></p>`;
+        <h3 class="mh">SecTools 其他作品</h3><p class="menu-sum">罰單物語由 <a href="https://sectools.tw/" target="_blank" rel="noopener">SecTools.tw</a> 製作。開完車還沒玩夠？下面這些也是我們做的，會在新分頁打開，遊戲先幫你暫停。</p>${SECTOOLS_CATS.map(c => `<h3 class="stc-h">${c.name}</h3><div class="stg">${SECTOOLS.filter(t => t.cat === c.id).map(t => `<a class="stc c-${t.cat}" href="${t.url}" target="_blank" rel="noopener" data-st="${t.id}"><span class="st-seal" aria-hidden="true">${t.seal}</span><span class="st-m"><b>${t.name}</b><small>${t.host}</small><em>${t.desc}</em></span></a>`).join('')}</div>`).join('')}<p class="st-all"><a class="gbtn sm" href="${SECTOOLS_ALL}" target="_blank" rel="noopener" data-st="all">看 SecTools.tw 全部作品</a></p>`;
     } else {
       body = `<p class="menu-sum">選擇你的座駕　·　達成成就解鎖更多造型</p><div class="ggrid2">${SKINS.map(k => {
         const ok = isUnlocked(s, k);
@@ -933,6 +968,7 @@ export class UI {
     m.querySelectorAll('#menu-body [data-st]').forEach(a => a.addEventListener('click', () => { // 成就「晴空市的鄰居」
       s.stats.stVisit = (s.stats.stVisit || 0) + 1; storeSave(s);
     }));
+    m.querySelectorAll('[data-when]').forEach(b => b.addEventListener('click', () => { this.rankWhen = b.dataset.when; this.toggleMenu('rank', true); this._refocus(`[data-when="${this.rankWhen}"]`); }));
     m.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => { s.quality = b.dataset.q; storeSave(s); this.toggleMenu('more', true); this._refocus(`[data-q="${s.quality}"]`); }));
     m.querySelectorAll('.gk:not(.locked)').forEach(card => {
       const id = card.dataset.skin;
@@ -1068,6 +1104,24 @@ export class UI {
     await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
     dialog.remove();
     return dialog.returnValue || (riding ? 'city' : 'back');
+  }
+
+  /** 晴空咖啡：直接在新分頁打開小額贊助頁；被瀏覽器擋下時，用視窗裡的連結再開一次 */
+  async cafe() {
+    const page = window.open(SUPPORT_URL, '_blank');
+    if (page) page.opener = null;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'finish-panel cafe-panel';
+    dialog.setAttribute('aria-labelledby', 'cafe-heading');
+    dialog.innerHTML = `<div class="finish-mark">晴空咖啡</div>
+      <h2 id="cafe-heading">${page ? '謝謝光臨！' : '請作者喝杯咖啡？'}</h2>
+      <p>${page ? '小額贊助頁已在新分頁打開。' : '按下面的按鈕，會在新分頁打開小額贊助頁。'}<br>這是支持作者，不是繳罰單；不贊助也能玩到全部內容。</p>
+      <form method="dialog">${supportLink(page ? '再開一次贊助頁' : '小額贊助', 'gbtn')}<button class="gbtn primary">${this.role === 'walk' ? '繼續逛街' : '繼續上路'}</button></form>`;
+    this.root.append(dialog);
+    dialog.showModal();
+    dialog.querySelector('button').focus();
+    await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
+    dialog.remove();
   }
 
   async showFinish(reward) {
@@ -1223,6 +1277,7 @@ export class UI {
       if (!c.reported && near(c.x, c.z)) dot(c.x, c.z, 4, pal.sanbao, pal.rim);
     }
     if (drink && near(drink.x, drink.z)) dot(drink.x, drink.z, 3.6, pal.drink, pal.rim);
+    if (extra.cafe && near(extra.cafe.x, extra.cafe.z)) dot(extra.cafe.x, extra.cafe.z, 3.8, pal.cafe, pal.rim);
     if (extra.temple && near(extra.temple.x, extra.temple.z)) dot(extra.temple.x, extra.temple.z, 3.8, pal.temple, pal.rim);
     for (const c of cars || []) {
       if (!near(c.x, c.z)) continue;

@@ -33,6 +33,7 @@ import { Roadblock } from './roadblock.js';
 import { keepGap } from './rules.js';
 import { hookBox, approachOf } from './layout.js';
 import { settleDaily } from './daily.js';
+import { CONDITIONS, SANBAO, addRecord, conditionOf } from './conditions.js';
 
 /* ---------------- renderer ---------------- */
 const params = new URLSearchParams(location.search);
@@ -268,7 +269,7 @@ function onViolation(slug, data = {}) {
   sound.alert();
   const dup = state.pending.find(p => p.v.slug === slug);
   if (dup) { for (const t of tags) if (!dup.tags.includes(t)) dup.tags.push(t); return; }
-  state.pending.push({ v, charge: chargeFor(v, data), place: zoneAt(player.x, player.z).name, time: nowStr(), tags });
+  state.pending.push({ v, charge: chargeFor(v, data), place: zoneAt(player.x, player.z).name, time: nowStr(), tags, when: conditionOf(cur.night, cur.wet) });
   if (police.state === 'idle') state.dispatchAt = world.time + 3.5;
 }
 
@@ -334,6 +335,7 @@ if (walking) {
 }
 
 const targetPoint = new THREE.Vector3();
+const CAFE_TIP = '按 F 進店，開啟小額贊助頁';
 function walkingTarget() {
   return patrol.focus(player, .74, c => {
     targetPoint.set(c.x, 1.4, c.z).project(camera);
@@ -349,6 +351,7 @@ function reportParking() {
   }
   focus.c.marker.visible = false;
   stats().walkReports++;
+  addRecord(save(), conditionOf(cur.night, cur.wet), 'seen', '違規停車');
   flashEl.classList.remove('go'); void flashEl.offsetWidth; flashEl.classList.add('go');
   sound.shutter();
   ui.info('模擬檢舉成功！' + focus.c.lesson);
@@ -380,6 +383,7 @@ function updateWalker(dt) {
 }
 
 function walkingHint() {
+  if (nearCafe()) ui.prompt('☕ 晴空咖啡', CAFE_TIP, null, 'interact'); else ui.hidePrompt();
   const focus = walkingTarget();
   for (const c of patrol.cases) c.marker.visible = c === focus?.c;
   ui.setPatrol(patrol);
@@ -510,7 +514,7 @@ function tyreMarks(dt) {
 const checkpoint = new Checkpoint(), roadblock = walking ? null : new Roadblock(scene);
 function updateCheckpoint(dt, res) {
   const p = player, ready = cur.night > 0.75 && police.state === 'idle' && !state.pending.length && !tour.active && !challenge.active && !chaos.amb.active && !mountainRoad(p.x, p.z);
-  const keep = [world.drinkSpot, world.temple].filter(Boolean);
+  const keep = [world.drinkSpot, world.temple, world.cafe].filter(Boolean);
   const e = checkpoint.advance(dt, p, res.info, ready, keep);
   if (e === 'open') { roadblock.open(checkpoint.site); traffic.extras = roadblock.people; }
   if (e === 'closed') { roadblock.close(); traffic.extras = null; }
@@ -724,6 +728,7 @@ function applyTod(dt, snap = false) {
   world.setNight(cur.night);
   document.body.classList.toggle('night', cur.night > 0.6);
   ui.setNight?.(cur.night > 0.5);
+  ui.condition = conditionOf(T.night, T.wet);
 }
 /** keep the shadow box on the player, moved in whole shadow texels so that edges do not crawl */
 const sunX = new THREE.Vector3(), sunY = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -840,6 +845,7 @@ function handleTaps() {
     if (state.paused) continue;
     if (walking && code !== 'KeyM' && code !== 'KeyN') {
       if (code === 'KeyR') reportParking();
+      if (code === 'KeyF') interact();
       continue;
     }
     if (riding && code === 'KeyB') {
@@ -860,20 +866,49 @@ function handleTaps() {
     if (code === 'KeyC') state.camMode = (state.camMode + 1) % 3;
     if (code === 'KeyM') { sound.setMuted(!sound.muted); ui.info(sound.muted ? '音效已關閉' : '音效已開啟'); }
     if (code === 'KeyL') { player.lights = !player.lights; sound.tick(); ui.info(player.lights ? '頭燈已開啟' : '頭燈已關閉'); }
-    if (code === 'KeyN') { state.tod = (state.tod + 1) % TOD.length; ui.info(`🕒 切換為${TOD[state.tod].name}${TOD[state.tod].wet && !walking ? '，路面濕滑，煞車距離變長' : ''}`); }
+    if (code === 'KeyN') changeTod();
     if (code === 'KeyH') { if (!riding && save().skin === 'garbage') state.hornElise = 6; else sound.horn(); }
     if (code === 'KeyR') {
       const r = traffic.report(player);
       if (r === 'none') ui.info('📹 附近沒有可以檢舉的三寶');
       else if (r === 'dup') ui.info('📹 這位三寶你已經檢舉過了');
-      else { stats().reports++; sound.shutter(); ui.info(`📹 模擬檢舉成功（累計 ${stats().reports} 件）`); }
+      else { stats().reports++; addRecord(save(), conditionOf(cur.night, cur.wet), 'seen', SANBAO[r.sanbao.type].name); storeSave(save()); sound.shutter(); ui.info(`📹 模擬檢舉成功（累計 ${stats().reports} 件）`); }
     }
-    if (code === 'KeyF' && nearDrink()) {
-      player.drunk = 45; player.duiReported = false;
-      ui.info('🍺 你喝了一杯啤酒……（這是酒駕情境示範）');
-      sound.blip([392, 330], 0.2, 'triangle', 0.1);
-    }
+    if (code === 'KeyF') interact();
   }
+}
+/** next time of day or weather, with what usually goes wrong in it */
+function changeTod() {
+  const before = conditionOf(TOD[state.tod].night, TOD[state.tod].wet);
+  state.tod = (state.tod + 1) % TOD.length;
+  const T = TOD[state.tod], now = conditionOf(T.night, T.wet), c = CONDITIONS.find(q => q.id === now);
+  ui.info(`🕒 切換為${T.name}${T.wet && !walking ? '，路面濕滑，煞車距離變長' : ''}`);
+  if (now !== before) ui.info(`${c.icon} ${c.name}要小心：${c.watch.join('、')}`);
+}
+/** F, or the touch button: whatever the player is standing at */
+function interact() {
+  if (state.paused || state.finish) return;
+  if (nearCafe()) visitCafe();
+  else if (!walking && nearDrink()) {
+    player.drunk = 45; player.duiReported = false;
+    ui.info('🍺 你喝了一杯啤酒……（這是酒駕情境示範）');
+    sound.blip([392, 330], 0.2, 'triangle', 0.1);
+  }
+}
+ui.onInteract = interact;
+/** 晴空咖啡: the author's 小額贊助 page in a new tab, with the game paused behind a small dialog */
+async function visitCafe() {
+  state.paused = state.finish = true;
+  player.vf = player.vl = player.vx = player.vz = player.speed = player.kmh = 0;
+  for (const key in input.keys) input.keys[key] = false;
+  sound.engine(0, false);
+  sound.blip([784, 988, 1175], .12, 'triangle', .1);
+  await ui.cafe();
+  state.paused = state.finish = false;
+}
+function nearCafe() {
+  const c = walking ? world.cafe.door : world.cafe;
+  return police.state === 'idle' && Math.hypot(player.x - c.x, player.z - c.z) < (walking ? 4 : 4.5) && player.kmh < (walking ? 20 : 5);
 }
 const nearDrink = () => world.drinkSpot && Math.hypot(player.x - world.drinkSpot.x, player.z - world.drinkSpot.z) < 4.5 && player.kmh < 5;
 
@@ -1032,6 +1067,7 @@ function frame(now) {
     traffic.update(dt, world.time, [player, ...parked], player);
   } else if (!state.paused) {
     updatePlayer(dt);
+    traffic.condition = conditionOf(cur.night, cur.wet);
     traffic.update(dt, world.time, [player, police.active ? police : { x: 1e5, z: 1e5 }], player);
     // stopping where the police (or an officer at the checkpoint) tell you to is never a parking offence
     const suppress = police.active || state.dispatchAt > 0 || checkpoint.busy;
@@ -1058,6 +1094,7 @@ function frame(now) {
     if (!policePrompt) {
       if (testPrompt) ui.prompt(testPrompt.title, testPrompt.sub, testPrompt.k);
       else if (ambPrompt) ui.prompt(ambPrompt.title, ambPrompt.sub, null, 'amb');
+      else if (nearCafe()) ui.prompt('☕ 晴空咖啡', CAFE_TIP, null, 'interact');
       else if (police.state === 'idle' && nearDrink()) ui.prompt('夜市啤酒攤', '按 F 模擬飲酒，酒後勿駕車', null, 'interact');
       else ui.hidePrompt();
     }
@@ -1103,7 +1140,7 @@ function frame(now) {
   mmT -= dt;
   if (mmT <= 0) {
     mmT = 0.1;
-    ui.drawMinimap(player, police.active ? police : null, traffic.cars, walking ? null : world.drinkSpot, { tour, cases: patrol?.cases, amb: chaos.amb.active ? chaos.amb.mesh.position : null, temple: world.temple, reporters: chaos.reporters, districts: worldMod.DISTRICTS });
+    ui.drawMinimap(player, police.active ? police : null, traffic.cars, walking ? null : world.drinkSpot, { tour, cases: patrol?.cases, amb: chaos.amb.active ? chaos.amb.mesh.position : null, temple: world.temple, cafe: world.cafe, reporters: chaos.reporters, districts: worldMod.DISTRICTS });
   }
   if (state.paused && !state.garageCam && frames % 4) return; // a dialog covers the street: redraw it now and then
   drawStreet(dt, blink);
