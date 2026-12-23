@@ -1341,5 +1341,5 @@ html:has(> body.site) {
 .site .rk-none { margin: 4px 0 10px; font-size: 15px; color: var(--ink-2); }
 @media (min-width: 761px) { .site .rk-wide .rk-list { columns: 2; column-gap: 40px; } .site .rk-wide .rk-list li { break-inside: avoid; } }
 .ranking.site .s-tile em { white-space: nowrap; }
-@media (max-width: 1140px) { .ranking.site .s-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ranking.site .s-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } /* four tiles: two rows of two at every width */
 @media (max-width: 1000px) { .site .rk-grid { grid-template-columns: 1fr; } }
