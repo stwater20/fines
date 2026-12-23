@@ -1057,6 +1057,21 @@ html:has(> body.site) {
 }
 @media (prefers-reduced-motion: reduce) { .gh-star:hover .gh-n svg { animation: none; } }
 
+/* 小額贊助（SecTools.tw 共用元件）：頁尾最後一個、最不搶眼的連結；手機排成獨立一列 */
+.st-support { display: flex; justify-content: center; align-items: center; box-sizing: border-box; width: auto; padding: 0; }
+.st-support a.st-coffee {
+  display: inline-flex; align-items: center; justify-content: center;
+  box-sizing: border-box; max-width: 100%; width: fit-content; min-height: 44px;
+  padding: 8px; gap: 6px; border: 0; border-radius: 4px;
+  background: transparent; color: inherit; text-decoration: none; text-transform: none;
+  font: 500 14px/1.4 system-ui, sans-serif; letter-spacing: normal; white-space: nowrap;
+}
+.st-support a.st-coffee svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; }
+.st-support a.st-coffee span { font: inherit; color: inherit; letter-spacing: inherit; }
+.st-support a.st-coffee:hover { background: transparent; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.st-support a.st-coffee:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+@media print { .st-support, a.st-coffee { display: none; } }
+
 /* =====================================================================
    交通數據 /stats/ — charts on solid paper, warm glass chrome
    ===================================================================== */

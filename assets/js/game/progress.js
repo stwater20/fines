@@ -12,7 +12,7 @@ export const ACHIEVEMENTS = [
   { id: 'first-ticket', icon: '🎫', name: '罰單初體驗', desc: '收到人生第一張罰單', check: (s) => s.tickets >= 1 },
   { id: 'collector-10', icon: '📒', name: '罰單收藏家', desc: '收集 10 種不同罰單', check: (s) => collectedCount(s) >= 10, reward: 'itasha' },
   { id: 'collector-all', icon: '👑', name: '罰單全圖鑑', desc: `收集全部 ${VIOLATIONS.length} 種罰單`, check: (s) => collectedCount(s) >= VIOLATIONS.length, reward: 'gold' },
-  { id: 'sectools', icon: '🧭', name: '晴空市的鄰居', desc: '在選單「更多遊戲」逛一個 SecTools.tw 作品', check: (s) => (s.stats.stVisit || 0) >= 1 },
+  { id: 'sectools', icon: '🧭', name: '晴空市的鄰居', desc: '在選單「設定與更多」逛一個 SecTools.tw 作品', check: (s) => (s.stats.stVisit || 0) >= 1 },
   { id: 'star-tour', icon: '⭐', name: '晴空之旅', desc: '在晴空集星模式依序收集三顆星', check: s => s.stats.starTrips > 0, reward: 'mikan' },
   { id: 'clean-run', icon: '🏁', name: '晴空好駕駛', desc: `完成 ${GOAL} 公尺守法挑戰`, check: s => s.stats.cleanRun, reward: 'sky' },
   { id: 'clean-2', icon: '😇', name: '模範駕駛', desc: '連續守法行駛 2 公里', check: (s) => (s.best || 0) >= 2, reward: 'taxi' },
@@ -35,6 +35,12 @@ export const ACHIEVEMENTS = [
   { id: 'ambulance', icon: '🚑', name: '生命通道', desc: '成功避讓救護車', check: (s) => s.stats.ambulanceYield >= 1 },
   { id: 'knock-20', icon: '🎳', name: '路邊保齡球', desc: '撞倒 20 個三角錐、路燈或路樹（現實中請勿模仿）', check: (s) => (s.stats.knocked || 0) >= 20 },
   { id: 'oldst', icon: '🧱', name: '老街散步', desc: '開進晴空老街，記得慢行 30', check: (s) => s.stats.oldst },
+  { id: 'stops', icon: '🚦', name: '線後停好停滿', desc: '紅燈時停在停止線與機慢車停等區後方 10 次', check: (s) => s.stats.goodStops >= 10 },
+  { id: 'lanes', icon: '🔀', name: '國道紳士', desc: '在國道先打方向燈再變換車道 10 次', check: (s) => s.stats.laneChanges >= 10 },
+  { id: 'hook', icon: '🛵', name: '待轉達人', desc: '騎機車完成 3 次兩段式左轉', check: (s) => s.stats.hookTurns >= 3 },
+  { id: 'breath', icon: '🚔', name: '開車不喝酒', desc: '在酒測攔檢站停車受檢，酒測值 0', check: (s) => s.stats.breathTests >= 1 },
+  { id: 'rain', icon: '☔', name: '雨天慢慢開', desc: '雨天開著頭燈行駛 1 公里', check: (s) => s.stats.rainLit >= 1000 },
+  { id: 'stamps', icon: '📅', name: '集章七格', desc: '完成 7 個每日任務', check: (s) => s.stats.stamps >= 7, reward: 'camper' },
   { id: 'night', icon: '🌙', name: '夜行者', desc: '在夜晚開 1 公里', check: (s) => s.stats.nightDrive >= 1000 },
 ];
 
@@ -45,12 +51,14 @@ export const SKINS = [
   { id: 'taxi', name: '計程車小黃', desc: '台灣街頭的黃色風景。', unlock: 'clean-2' },
   { id: 'pickup', name: '發財車', desc: '載滿高麗菜的國民貨車。', unlock: 'reporter-5' },
   { id: 'garbage', name: '垃圾車', desc: '按 H 播放《給愛麗絲》，全城的人都會追著你跑。', unlock: 'garbage' },
+  { id: 'camper', name: '露營車', desc: '帶著衝浪板和小窗簾，開到哪就住到哪。', unlock: 'stamps' },
   { id: 'itasha', name: '痛車', desc: '貼滿閃亮貼紙的應援車，附彩虹底盤燈。', unlock: 'collector-10' },
   { id: 'gold', name: '黃金罰單號', desc: '用罰單堆出來的榮耀。', unlock: 'collector-all' },
 ];
 
 export function defaultStats() {
-  return { tunnelTrips: 0, patrols: 0, walkReports: 0, starTrips: 0, cleanRun: false, stVisit: 0, drive: 0, beltFirst: false, signalTurns: 0, yields: 0, reports: 0, reportedBy: 0, sanbaoSeen: 0, maxKmh: 0, camFlash: 0, mailed: 0, quickStop: 0, maxBatch: 0, ringSides: [], market: false, temple: false, garbage: 0, ambulanceYield: 0, nightDrive: 0, knocked: 0, oldst: false };
+  return { tunnelTrips: 0, patrols: 0, walkReports: 0, starTrips: 0, cleanRun: false, stVisit: 0, drive: 0, beltFirst: false, signalTurns: 0, yields: 0, reports: 0, reportedBy: 0, sanbaoSeen: 0, maxKmh: 0, camFlash: 0, mailed: 0, quickStop: 0, maxBatch: 0, ringSides: [], market: false, temple: false, garbage: 0, ambulanceYield: 0, nightDrive: 0, knocked: 0, oldst: false,
+    goodStops: 0, laneChanges: 0, hookTurns: 0, breathTests: 0, nightLit: 0, rainLit: 0, stamps: 0 };
 }
 
 export function isUnlocked(save, skin) {

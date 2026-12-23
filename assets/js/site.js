@@ -130,7 +130,9 @@
       el.classList.toggle('collected', got);
       if (got) count++;
     }
-    filter.querySelector('b').textContent = `${count}/${cards.length}`;
+    // 只收錄在網站、遊戲無法觸發的項目（data-site-only）不列入收藏總數
+    const total = cards.filter(({ el }) => !('siteOnly' in el.dataset)).length;
+    filter.querySelector('b').textContent = `${count}/${total}`;
     update();
   }
 

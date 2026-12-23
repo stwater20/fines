@@ -1,13 +1,15 @@
 // Stylised vehicles, pedestrians and labels
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { toon, box, outline, outlineBox, canvasTex, FONT } from './toon.js';
+import { toon, box, outline, outlineBox, canvasTex, FONT, OUTLINE } from './toon.js';
+import { sedan, ambulance, camper, wheelModel, decals, HEAD as S_HEAD, TAIL as S_TAIL, LEFT, RIGHT } from './models.js';
+import { bakedToon, bakeGroup, rgb } from './fleet.js';
 
 const wheelGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.38, 14);
 wheelGeo.rotateZ(Math.PI / 2);
 const capGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.4, 10).rotateZ(Math.PI / 2);
 const glass = () => toon(0x3d5a8c);
-const HEAD = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.1, 1.7) });
+export const HEAD = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.1, 1.7) });
 export const TAIL = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 0.15, 0.2) });
 const IND_OFF = new THREE.MeshBasicMaterial({ color: 0x8a6a2a });
 const IND_ON = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.8, 0.2) });
@@ -171,24 +173,45 @@ function hatchback(color, racing = false) {
   return finish(g);
 }
 
-/** Sedan facing +z */
-export function makeCar(color = 0xff8fb1, { police = false, player = false, roofColor } = {}) {
-  const g = new THREE.Group();
-  const body = box(2.1, 0.75, 4.3, police ? 0xf6f8ff : color, { t: 0.07 });
-  body.position.y = 0.72; g.add(body);
-  const skirt = box(2.14, 0.28, 4.34, police ? 0x1f3f9e : new THREE.Color(color).multiplyScalar(0.7).getHex(), { outline: false });
-  skirt.position.y = 0.42; g.add(skirt);
-  const cabin = box(1.78, 0.72, 2.3, glass(), { t: 0.06 });
-  cabin.position.set(0, 1.44, -0.25); g.add(cabin);
-  const roof = box(1.84, 0.14, 2.1, roofColor ?? (police ? 0xf6f8ff : (player ? 0xffe3ec : color)), { t: 0.05 });
-  roof.position.set(0, 1.86, -0.3); g.add(roof);
-  if (police) {
-    const stripe = box(2.16, 0.22, 3.6, 0x2a5bd7, { outline: false }); stripe.position.set(0, 0.85, 0); g.add(stripe);
-    sidePanels(g, textTex('警察 POLICE', '#2a5bd7', '#fff'), 2.16, 2.6, 0.9, 0.2, 0.62);
-    addBeacon(g, 2.03, -0.3, [4, 0.3, 0.4], [0.3, 0.8, 4.5]);
+/* ------------------------------------------------------------------ single vehicles from models.js */
+/** mesh of the lamp triangles painted with one slot */
+function lampMesh(lamps, slot, mat) {
+  const p = [];
+  for (const i of lamps.i) if (lamps.s[i] === slot) p.push(lamps.p[i * 3], lamps.p[i * 3 + 1], lamps.p[i * 3 + 2]);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.computeVertexNormals();
+  return new THREE.Mesh(geo, mat);
+}
+/** a model as an ordinary group with turning wheels: { c1, c2, c3 } paint, wheels: { x, r, z: [front, back] } */
+function modelGroup({ body, lamps, decal }, colors, { x = 0.93, r = 0.37, z = [1.34, -1.32] } = {}) {
+  const g = new THREE.Group(), paint = [[1, 1, 1], ...['c1', 'c2', 'c3'].map(k => rgb(colors[k] ?? 0xffffff))];
+  const geo = body.build(), c = geo.attributes.color;
+  body.s.forEach((slot, k) => { const q = paint[slot]; c.setXYZ(k, c.getX(k) * q[0], c.getY(k) * q[1], c.getZ(k) * q[2]); });
+  const shell = new THREE.Mesh(geo, bakedToon()); shell.castShadow = shell.receiveShadow = true;
+  g.add(shell, new THREE.Mesh(body.outline(), OUTLINE));
+  g.add(lampMesh(lamps, S_HEAD, HEAD), lampMesh(lamps, S_TAIL, TAIL));
+  const left = lampMesh(lamps, LEFT, IND_OFF), right = lampMesh(lamps, RIGHT, IND_OFF); g.add(left, right);
+  if (!decal.empty) g.add(new THREE.Mesh(decal.build(), new THREE.MeshBasicMaterial({ map: decals().tex })));
+  const wheels = [];
+  for (const wz of z) for (const s of [-1, 1]) {
+    const m = wheelModel(r, 0.25, s), w = new THREE.Mesh(m.build(), bakedToon());
+    w.position.set(s * x, r, wz); w.rotation.order = 'YXZ'; w.castShadow = true; w.add(new THREE.Mesh(m.outline(0.03), OUTLINE)); g.add(w); wheels.push(w);
   }
-  addRunningGear(g);
-  return finish(g);
+  g.userData = { indicators: { left: [left], right: [right] }, wheels, shell };
+  return g;
+}
+
+/** sedan facing +z */
+export function makeCar(color = 0xff8fb1, { police = false, roofColor, taxi = false } = {}) {
+  const g = modelGroup(sedan({ bare: true, taxi, d: taxi ? decals().d : null }), { c1: police ? 0xf6f8ff : color, c2: roofColor });
+  if (police) {
+    sidePanels(g, canvasTex(1024, 128, (c, w, h) => {
+      c.fillStyle = '#1b4fc4'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffffff'; c.fillRect(0, h - 16, w, 6);
+      for (let k = 0; k < 8; k++) for (const x of [k * 20, w - 160 + k * 20]) { c.fillStyle = k % 2 ? '#ffffff' : '#e8343a'; c.fillRect(x, 12, 20, 40); c.fillStyle = k % 2 ? '#e8343a' : '#ffffff'; c.fillRect(x, 52, 20, 40); }
+      c.fillStyle = '#ffffff'; c.font = `900 78px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('警察 POLICE', w / 2, h / 2);
+    }), 2.014, 3.5, 0.69, 0, 0.42);
+    addBeacon(g, 1.72, -0.36, [4, 0.3, 0.4], [0.3, 0.8, 4.5]);
+  }
+  return g;
 }
 
 function addBeacon(g, y, z, c1, c2) {
@@ -200,14 +223,7 @@ function addBeacon(g, y, z, c1, c2) {
   g.userData.beacon = { red: a, blue: b };
 }
 
-export function makeTaxi() {
-  const g = makeCar(0xffcf1f, { roofColor: 0xffcf1f });
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.36, 0.34), [toon(0xffffff), toon(0xffffff), toon(0xffffff), toon(0xffffff),
-    new THREE.MeshBasicMaterial({ map: textTex('計程車', '#fff7d0', '#1d2a6b', 128, 48, 30) }), new THREE.MeshBasicMaterial({ map: textTex('TAXI', '#fff7d0', '#1d2a6b', 128, 48, 30) })]);
-  sign.position.set(0, 2.12, -0.3); outlineBox(sign, 1, 0.36, 0.34, 0.04); g.add(sign);
-  sidePanels(g, textTex('晴空計程車行', '#ffcf1f', '#1d2a6b', 256, 48, 30), 2.12, 2.2, 0.9, 0.3, 0.42);
-  return g;
-}
+export const makeTaxi = () => makeCar(0xffc91f, { taxi: true });
 
 export function makePickup() {
   const g = new THREE.Group();
@@ -242,7 +258,7 @@ export function makeGarbage() {
 }
 
 export function makeItasha() {
-  const g = makeCar(0xffb3d9, { roofColor: 0x9fd8ff });
+  const g = makeCar(0xffb3d9);
   const tex = canvasTex(512, 128, (c) => {
     const gr = c.createLinearGradient(0, 0, 512, 0); gr.addColorStop(0, '#ff8fc8'); gr.addColorStop(0.5, '#b49cff'); gr.addColorStop(1, '#7fd8ff');
     c.fillStyle = gr; c.fillRect(0, 0, 512, 128);
@@ -251,7 +267,7 @@ export function makeItasha() {
     c.font = `900 54px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.lineWidth = 8; c.strokeStyle = '#ff4f9a'; c.strokeText('罰單物語 ♡', 256, 66); c.fillText('罰單物語 ♡', 256, 66);
   });
-  sidePanels(g, tex, 2.12, 3.8, 0.78, 0, 0.62);
+  sidePanels(g, tex, 2.014, 3.7, 0.69, 0, 0.46);
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 4.6), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.6, 2.2), transparent: true, opacity: 0.55 }));
   glow.rotation.x = -Math.PI / 2; glow.position.y = 0.08; g.add(glow);
   g.userData.underglow = glow;
@@ -264,10 +280,10 @@ function star(c, x, y, r) {
 }
 
 export function makeGold() {
-  const g = makeCar(0xffcf4a, { roofColor: 0xfff1b0 });
-  g.traverse(o => { if (o.isMesh && o.material.isMeshToonMaterial && o.material.color.getHex() === 0xffcf4a) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0x6a4200); } });
+  const g = makeCar(0xffcf4a), shell = g.userData.shell;
+  shell.material = shell.material.clone(); shell.material.emissive = new THREE.Color(0x4a2f00);
   const emb = new THREE.Mesh(new THREE.CircleGeometry(0.45, 24), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (c) => { c.fillStyle = '#b2362f'; c.beginPath(); c.arc(64, 64, 60, 0, 7); c.fill(); c.fillStyle = '#ffe7a8'; c.font = `900 80px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('罰', 64, 70); }) }));
-  emb.rotation.x = -Math.PI / 2; emb.position.set(0, 1.105, 1.3); g.add(emb);
+  emb.rotation.x = -Math.PI / 2; emb.position.set(0, 0.955, 1.42); emb.rotation.x += 0.12; g.add(emb);
   return g;
 }
 
@@ -307,11 +323,18 @@ function makeMikan() {
   return g;
 }
 
+/** the player's car: static parts merged; lamps and wheels stay separate */
 export function makeSkin(id, color) {
+  const g = skin(id, color);
+  g.userData.live = new Set([HEAD, TAIL]);
+  return bakeGroup(g);
+}
+function skin(id, color) {
   switch (id) {
     case 'mikan': return makeMikan();
     case 'sky': return hatchback(0x19aefa, true);
     case 'taxi': return makeTaxi();
+    case 'camper': return modelGroup(camper({ bare: true }), { c1: 0x35b7a6, c2: 0xfff6e2 }, { x: 0.96, r: 0.37, z: [1.36, -1.34] });
     case 'pickup': return makePickup();
     case 'garbage': return makeGarbage();
     case 'itasha': return makeItasha();
@@ -321,15 +344,16 @@ export function makeSkin(id, color) {
 }
 
 export function makeAmbulance() {
-  const g = new THREE.Group();
-  const body = box(2.2, 2.2, 3.6, 0xffffff, { t: 0.08 }); body.position.set(0, 1.55, -0.6); g.add(body);
-  const cab = box(2.2, 1.5, 1.6, 0xffffff, { t: 0.08 }); cab.position.set(0, 1.2, 1.9); g.add(cab);
-  const win = box(2.0, 0.6, 0.1, glass(), { outline: false }); win.position.set(0, 1.55, 2.72); g.add(win);
-  const stripe = box(2.24, 0.3, 5.3, 0xe8323f, { outline: false }); stripe.position.set(0, 1.0, 0.2); g.add(stripe);
-  sidePanels(g, canvasTex(256, 96, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 96); c.fillStyle = '#e8323f'; c.fillRect(20, 38, 56, 20); c.fillRect(38, 20, 20, 56); c.font = `900 40px ${FONT}`; c.fillText('救護車', 96, 64); }), 2.2, 2.6, 1.9, -0.6, 0.95);
-  addBeacon(g, 2.72, 0.8, [4, 0.3, 0.4], [3, 3, 3]);
-  addRunningGear(g, { w: 2.2, front: 2.71, back: -2.41, y: 0.8, wheelZ: [1.8, -1.5], wheelX: 1.07 });
-  return finish(g);
+  const g = modelGroup(ambulance({ bare: true }), { c1: 0xffffff }, { x: 0.98, r: 0.4, z: [1.75, -1.5] });
+  const tex = canvasTex(512, 192, (c) => {
+    c.fillStyle = '#fff'; c.fillRect(0, 0, 512, 192); c.fillStyle = '#e8323f';
+    c.fillRect(36, 74, 116, 44); c.fillRect(72, 38, 44, 116);
+    c.font = `900 82px ${FONT}`; c.textBaseline = 'middle'; c.fillText('救護車', 190, 78);
+    c.font = `800 40px ${FONT}`; c.fillText('119 AMBULANCE', 190, 148);
+  });
+  sidePanels(g, tex, 2.13, 3.0, 1.95, -0.72, 1.12);
+  addBeacon(g, 2.78, 0.7, [4, 0.3, 0.4], [3, 3, 3]);
+  return g;
 }
 
 /** Scooter with rider, facing +z */

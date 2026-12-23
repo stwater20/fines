@@ -7,6 +7,9 @@ import { GOAL } from './challenge.js';
 import { STOPS } from './tour.js';
 import { ACHIEVEMENTS, SKINS, defaultStats, isUnlocked } from './progress.js';
 import { Sound } from './audio.js';
+import { dailyList } from './daily.js';
+import { CHOICES } from './quality.js';
+import { ticketCard, canShare, shareImage, saveImage, fileName } from './share.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const fmt = (n) => n.toLocaleString('zh-TW');
@@ -88,6 +91,9 @@ const ICON = {
   horn: svg('<path d="M3.6 9.6h3.6L13.6 5v14l-6.4-4.6H3.6z"/><path d="M17 9.2a4 4 0 0 1 0 5.6M19.5 6.6a7.6 7.6 0 0 1 0 10.8"/>'),
   cup: svg('<path d="M7.4 4h9.2l-1.1 14.4a2.2 2.2 0 0 1-2.2 2h-2.6a2.2 2.2 0 0 1-2.2-2z"/><path d="M7.8 9h8.4"/>'),
   menu: svg('<rect x="4" y="4" width="6.6" height="6.6" rx="1.8"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="1.8"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="1.8"/><rect x="13.4" y="13.4" width="6.6" height="6.6" rx="1.8"/>'),
+  lamp: svg('<path d="M11.4 5.8c4.7 0 8.2 2.6 8.2 6.2s-3.5 6.2-8.2 6.2c-1-1.7-1.5-3.8-1.5-6.2s.5-4.5 1.5-6.2z"/><path d="m3.6 7.6 3.6 1M3 12h3.8M3.6 16.4l3.6-1"/>'),
+  image: svg('<rect x="3.6" y="5" width="16.8" height="14" rx="2.6"/><circle cx="8.8" cy="10" r="1.6"/><path d="m4.4 17 4.7-4.2 3.2 2.8 3.4-3.6 4.2 4.2"/>'),
+  share: svg('<path d="M12 14.6V4M8.2 7.4 12 3.8l3.8 3.6"/><path d="M7.4 11H6a1.6 1.6 0 0 0-1.6 1.6v5.8A1.6 1.6 0 0 0 6 20h12a1.6 1.6 0 0 0 1.6-1.6v-5.8A1.6 1.6 0 0 0 18 11h-1.4"/>'),
   close: svg('<path d="m6.6 6.6 10.8 10.8M17.4 6.6 6.6 17.4"/>'),
   ext: svg('<path d="M14 4.6h5.4V10M19.4 4.6l-8 8M18 14v4.1a1.3 1.3 0 0 1-1.3 1.3H5.9a1.3 1.3 0 0 1-1.3-1.3V7.3A1.3 1.3 0 0 1 5.9 6H10"/>'),
   pin: svg('<path d="M12 21s-6.4-5.6-6.4-11a6.4 6.4 0 0 1 12.8 0C18.4 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.3"/>'),
@@ -97,7 +103,7 @@ const CAUTION = '<svg viewBox="0 0 24 24"><path d="M10.4 3.9a1.85 1.85 0 0 1 3.2
 const STAR = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.9l-5.8 3.2 1.4-6.4-4.9-4.4 6.5-.7z"/></svg>';
 
 // 觸控裝置上把「按 R」改寫成對應按鈕名稱
-const TOUCH_LABEL = { R: '檢舉', B: '安全帶', F: '互動', H: '喇叭', Tab: '選單', Q: '左燈', E: '右燈' };
+const TOUCH_LABEL = { R: '檢舉', B: '安全帶', F: '互動', H: '喇叭', Tab: '選單', Q: '左燈', E: '右燈', L: '頭燈' };
 function touchify(html) {
   if (!html || !isTouch()) return html;
   return html.replace(/按\s*(?:<kbd>)?(Tab|[A-Z])(?:<\/kbd>)?\s*/g, (m, k) => (TOUCH_LABEL[k] ? `點「${TOUCH_LABEL[k]}」` : m));
@@ -170,7 +176,7 @@ export class UI {
           <small class="m-count" id="m-count">0 張罰單</small>
           <div class="wanted" id="wanted" role="img" aria-label="通緝等級 0"><span class="w-lab">通緝</span><span class="stars">${STAR.repeat(5)}</span></div>
         </div>
-        <div class="keys-hint"><span><kbd>WASD</kbd>駕駛</span><span><kbd>Q E</kbd>方向燈</span><span><kbd>Tab</kbd>選單</span><span><kbd>R</kbd>檢舉</span><span><kbd>H</kbd>喇叭</span><span><kbd>N</kbd>日夜</span><span><kbd>C</kbd>視角</span><span><kbd>M</kbd>音效</span></div>
+        <div class="keys-hint"><span><kbd>WASD</kbd>駕駛</span><span><kbd>Q E</kbd>方向燈</span><span><kbd>L</kbd>頭燈</span><span><kbd>Tab</kbd>選單</span><span><kbd>R</kbd>檢舉</span><span><kbd>H</kbd>喇叭</span><span><kbd>N</kbd>日夜</span><span><kbd>C</kbd>視角</span><span><kbd>M</kbd>音效</span></div>
       </div>
       <div class="hud hud-bl">
         <p class="belt-tip" id="belt-tip"><i aria-hidden="true"></i><span>${'按 <kbd>B</kbd> 繫上安全帶'}</span></p>
@@ -179,6 +185,7 @@ export class UI {
           <div class="status">
             <div class="st" id="st-left" title="左方向燈 Q">${ICON.sigL}</div>
             <div class="st" id="st-belt" title="安全帶 B">${ICON.belt}</div>
+            <div class="st" id="st-lamp" title="頭燈 L">${ICON.lamp}</div>
             <div class="st" id="st-phone" title="手機 P">${ICON.phone}</div>
             <div class="st" id="st-drunk" title="酒精">${ICON.drunk}</div>
             <div class="st" id="st-right" title="右方向燈 E">${ICON.sigR}</div>
@@ -236,8 +243,9 @@ export class UI {
           </div>
         </div>
         <div class="t-side t-right">
-          <div class="t-acts" role="group" aria-label="喇叭、互動、選單與方向燈">
+          <div class="t-acts" role="group" aria-label="喇叭、頭燈、選單與方向燈">
             <button type="button" class="tb act" data-tap="KeyH" aria-label="喇叭">${ICON.horn}<span>喇叭</span></button>
+            <button type="button" class="tb act" data-tap="KeyL" aria-label="頭燈">${ICON.lamp}<span>頭燈</span></button>
             <button type="button" class="tb act" data-tap="KeyF" aria-label="互動">${ICON.cup}<span>互動</span></button>
             <button type="button" class="tb act" data-tap="Tab" aria-label="選單">${ICON.menu}<span>選單</span></button>
             <button type="button" class="tb act" data-tap="KeyE" aria-label="右方向燈">${ICON.sigR}<span>右燈</span></button>
@@ -268,7 +276,7 @@ export class UI {
     this.el.pFill = $('.pbar i', this.el.prompt);
     this.el.hintTxt = $('.h-txt', this.el.hint);
     this.el.stars = [...this.el.wanted.querySelectorAll('.star')];
-    this.st = ['left', 'belt', 'phone', 'drunk', 'right'].reduce((o, k) => (o[k] = $('#st-' + k, root), o), {});
+    this.st = ['left', 'belt', 'lamp', 'phone', 'drunk', 'right'].reduce((o, k) => (o[k] = $('#st-' + k, root), o), {});
     this.mm = this.el.minimap.getContext('2d');
     this._measureRadar();
     addEventListener('resize', () => {
@@ -300,8 +308,8 @@ export class UI {
       button('[data-k=space]', '急煞', ICON.brake);
       $('.msg.me', root).textContent = '快到了（騎車中）';
       button('[data-tap=KeyH]', '手機', ICON.phone).dataset.tap = 'KeyP';
-      $('.t-right .t-acts', root).setAttribute('aria-label', '手機、互動、選單與方向燈');
-      $('.keys-hint', root).innerHTML = '<span><kbd>WASD</kbd>騎乘</span><span><kbd>B</kbd>安全帽</span><span><kbd>Q E</kbd>方向燈</span><span><kbd>Tab</kbd>選單</span><span><kbd>P</kbd>手機</span><span><kbd>R</kbd>檢舉</span>';
+      $('.t-right .t-acts', root).setAttribute('aria-label', '手機、頭燈、選單與方向燈');
+      $('.keys-hint', root).innerHTML = '<span><kbd>WASD</kbd>騎乘</span><span><kbd>B</kbd>安全帽</span><span><kbd>Q E</kbd>方向燈</span><span><kbd>L</kbd>頭燈</span><span><kbd>Tab</kbd>選單</span><span><kbd>P</kbd>手機</span><span><kbd>R</kbd>檢舉</span>';
     }
     if (this.role === 'walk') {
       $('.q-h strong', root).textContent = '街角觀察員';
@@ -348,7 +356,7 @@ export class UI {
       b.classList.add('on'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('on'), 180);
     }));
     // 觸控按鈕同步顯示方向燈／安全帶狀態
-    this._tbState = { L: $('[data-tap="KeyQ"]', t), R: $('[data-tap="KeyE"]', t), B: $('[data-tap="KeyB"]', t) };
+    this._tbState = { L: $('[data-tap="KeyQ"]', t), R: $('[data-tap="KeyE"]', t), B: $('[data-tap="KeyB"]', t), H: $('[data-tap="KeyL"]', t) };
   }
 
   /* ------------------------------------------------------------ HUD values */
@@ -432,12 +440,13 @@ export class UI {
     nxt.classList.add('on');
   }
 
-  setStatus({ belt, phone, sigL, sigR, blink, drunk }) {
-    const key = `${+!!belt}${+!!phone}${+!!sigL}${+!!sigR}${+!!blink}${+(drunk > 0)}`;
+  setStatus({ belt, phone, sigL, sigR, blink, drunk, lights, dark }) {
+    const key = `${+!!lights}${+!!dark}${+!!belt}${+!!phone}${+!!sigL}${+!!sigR}${+!!blink}${+(drunk > 0)}`;
     if (key === this._stKey) return;
     this._stKey = key;
     this.st.belt.classList.toggle('warn', !belt); this.st.belt.classList.toggle('ok', !!belt);
     this.st.phone.classList.toggle('warn', !!phone);
+    this.st.lamp.classList.toggle('ok', !!lights); this.st.lamp.classList.toggle('warn', !!dark && !lights);
     this.st.drunk.classList.toggle('warn', drunk > 0);
     this.st.left.classList.toggle('armed', !!sigL); this.st.left.classList.toggle('blink', !!(sigL && blink));
     this.st.right.classList.toggle('armed', !!sigR); this.st.right.classList.toggle('blink', !!(sigR && blink));
@@ -448,6 +457,7 @@ export class UI {
       tb.L.classList.toggle('armed', !!sigL); tb.L.classList.toggle('blink', !!(sigL && blink));
       tb.R.classList.toggle('armed', !!sigR); tb.R.classList.toggle('blink', !!(sigR && blink));
       tb.B.classList.toggle('warn', !belt); tb.B.classList.toggle('ok', !!belt);
+      tb.H.classList.toggle('warn', !!dark && !lights); tb.H.classList.toggle('ok', !!lights);
     }
   }
 
@@ -583,6 +593,7 @@ export class UI {
       this._pOn = true; this._pk = kind;
       p.className = `gl prompt show k-${kind}`;
       this.root.classList.add('prompting');
+      this.root.classList.toggle('interact', kind === 'interact');
     }
     if (title !== this._pt) {
       this._pt = title;
@@ -603,7 +614,7 @@ export class UI {
     if (!this._pOn) return;
     this._pOn = false; this._pk = null; this._pt = null; this._ps = null; this._pb = null; this._pq = null;
     this.el.prompt.classList.remove('show');
-    this.root.classList.remove('prompting');
+    this.root.classList.remove('prompting', 'interact');
   }
 
   setDrunk(level) {
@@ -663,7 +674,7 @@ export class UI {
         if (/^(Shift|Control|Alt|Meta|OS|Tab|CapsLock|Fn)/.test(e.code)) return;
         if (!cur.settled) { e.preventDefault(); cur.settle(true); return; }
         const enter = e.code === 'Enter' || e.code === 'NumpadEnter';
-        if (enter && e.target?.closest?.('a')) return; // 焦點在「查看法條」連結上：讓 Enter 正常開啟
+        if ((enter || e.code === 'Space') && e.target?.closest?.('a, .tk-pic')) return; // 焦點在連結或存圖按鈕上：讓按鍵正常作用
         if ((enter || e.code === 'Space') && performance.now() - cur.at > 250) { e.preventDefault(); cur.go(); }
       };
       m.addEventListener('click', onClick, true);
@@ -738,6 +749,7 @@ export class UI {
                 <a class="gbtn" href="../violations/${v.slug}/" target="_blank" rel="noopener">查看法條與情境${ICON.ext}</a>
                 <button type="button" class="gbtn primary btn-go">${last ? '收下罰單' : `下一張（${i + 1}/${tickets.length}）`}</button>
               </div>
+              <p class="tk-pics"><button type="button" class="tk-pic" data-pic="save">${ICON.image}存成圖片</button>${canShare() ? `<button type="button" class="tk-pic" data-pic="share">${ICON.share}分享</button>` : ''}<span role="status"></span></p>
             </div>
           </div>`;
         m.classList.add('show');
@@ -771,6 +783,17 @@ export class UI {
         };
         cur = card;
         btn.addEventListener('click', () => { if (card.settled) card.go(); });
+        const said = m.querySelector('.tk-pics span');
+        let picture; // drawn once, on the first click
+        m.querySelectorAll('.tk-pic').forEach(b => b.addEventListener('click', async () => {
+          b.disabled = true; said.textContent = '';
+          try {
+            const blob = await (picture ||= ticketCard(tk));
+            if (b.dataset.pic === 'save') { saveImage(blob, fileName(v)); said.textContent = '已存成圖片'; }
+            else await shareImage(blob, v);
+          } catch (e) { picture = null; console.warn('ticket picture failed', e); said.textContent = '圖片沒做成，請再試一次'; }
+          b.disabled = false;
+        }));
 
         if (calm) { // 減少動態：不跳數字、不震動、不掃燈，整張淡入
           sfx('ticketStamp');
@@ -810,7 +833,7 @@ export class UI {
         <button type="button" class="gbtn icon x" aria-label="關閉選單">${ICON.close}</button>
       </header>
       <div class="sh-body" id="menu-body"></div>
-      <footer class="sh-foot"><button type="button" class="gbtn sm tour-change" hidden>晴空集星</button><button type="button" class="gbtn primary sm run-change"></button><button type="button" class="gbtn danger sm reset">清除紀錄</button><span class="sh-help"><a href="../">回首頁</a><a href="../#how" target="_blank" rel="noopener">玩法說明 ↗</a><a href="../violations/" target="_blank" rel="noopener">違規圖鑑 ↗</a><a href="../game-rules/" target="_blank" rel="noopener">判定說明 ↗</a><a href="../privacy/" target="_blank" rel="noopener">隱私權政策 ↗</a><a href="../disclaimer/" target="_blank" rel="noopener">免責聲明 ↗</a></span></footer>
+      <footer class="sh-foot"><button type="button" class="gbtn sm tour-change" hidden>晴空集星</button><button type="button" class="gbtn primary sm run-change"></button><button type="button" class="gbtn danger sm reset">清除紀錄</button><span class="sh-help"><a href="../">回首頁</a><a href="../#how" target="_blank" rel="noopener">玩法說明 ↗</a><a href="../violations/" target="_blank" rel="noopener">違規圖鑑 ↗</a><a href="../game-rules/" target="_blank" rel="noopener">判定說明 ↗</a><a href="../privacy/" target="_blank" rel="noopener">隱私權政策 ↗</a><a href="../disclaimer/" target="_blank" rel="noopener">免責聲明 ↗</a><a href="https://sectools.tw/support" target="_blank" rel="noopener noreferrer">小額贊助 ↗</a></span></footer>
     </div>`;
     m.querySelector('.x').onclick = () => this.toggleMenu(null, false);
     m.querySelectorAll('.seg [data-tab]').forEach(b => (b.onclick = () => this.toggleMenu(b.dataset.tab, true)));
@@ -861,8 +884,8 @@ export class UI {
     const s = this.save;
     const got = Object.keys(s.collected).length;
     const achGot = ACHIEVEMENTS.filter(a => s.ach[a.id]).length;
-    const labels = { codex: `罰單圖鑑 <b>${got}/${VIOLATIONS.length}</b>`, ach: `成就 <b>${achGot}/${ACHIEVEMENTS.length}</b>`, garage: '車庫', more: '更多遊戲' };
-    m.querySelector('#menu-title').textContent = { codex: '罰單圖鑑', ach: '成就', garage: '車庫', more: 'SecTools 其他作品' }[this.menuTab];
+    const labels = { codex: `罰單圖鑑 <b>${got}/${VIOLATIONS.length}</b>`, ach: `任務與成就 <b>${achGot}/${ACHIEVEMENTS.length}</b>`, garage: '車庫', more: '設定與更多' };
+    m.querySelector('#menu-title').textContent = { codex: '罰單圖鑑', ach: '任務與成就', garage: '車庫', more: '設定與更多' }[this.menuTab];
     m.querySelectorAll('.seg [data-tab]').forEach(b => { b.innerHTML = labels[b.dataset.tab]; b.setAttribute('aria-selected', String(b.dataset.tab === this.menuTab)); });
     let body = '';
     if (this.menuTab === 'codex') {
@@ -878,14 +901,18 @@ export class UI {
           : `<div class="cc locked"><small>${no}</small><b>？？？</b><span class="cst">${'★'.repeat(v.rarity)}</span><em class="cc-hint">${hintFor(v)}</em></div>`;
       }).join('')}</div>`;
     } else if (this.menuTab === 'ach') {
-      body = `<p class="menu-sum">已達成 <b>${achGot}</b> / ${ACHIEVEMENTS.length}　·　部分成就會解鎖車庫造型</p><div class="agrid">${ACHIEVEMENTS.map(a => {
+      const daily = dailyList(s);
+      body = `<h3 class="mh">今日任務<small>每天三個，和大家一樣　·　集章 <b>${s.stats.stamps || 0}</b></small></h3><div class="dgrid">${daily.map(d => `<div class="dm ${d.done ? 'done' : ''}"><span aria-hidden="true">${d.icon}</span><div><b>${d.name}</b><i style="--v:${(d.value / d.n).toFixed(3)}"></i><small>${d.done ? '完成，已蓋章' : `${fmt(d.value)} / ${fmt(d.n)} ${d.unit}`}</small></div></div>`).join('')}</div>
+        <h3 class="mh">成就</h3><p class="menu-sum">已達成 <b>${achGot}</b> / ${ACHIEVEMENTS.length}　·　部分成就會解鎖車庫造型</p><div class="agrid">${ACHIEVEMENTS.map(a => {
         const done = s.ach[a.id];
         const reward = a.reward ? SKINS.find(k => k.id === a.reward) : null;
         return `<div class="ac ${done ? 'done' : ''}"><span class="ai" aria-hidden="true">${done ? a.icon : '🔒'}</span><div><b>${a.name}</b><small>${a.desc}</small>${reward ? `<em>獎勵：${reward.name}</em>` : ''}</div></div>`;
       }).join('')}</div>`;
     } else if (this.menuTab === 'more') {
       // 晴空市的鄰居：SecTools.tw 的其他作品（另開分頁；選單開著時遊戲是暫停的）
-      body = `<p class="menu-sum">罰單物語由 <a href="https://sectools.tw/" target="_blank" rel="noopener">SecTools.tw</a> 製作。開完車還沒玩夠？下面這些也是我們做的，會在新分頁打開，遊戲先幫你暫停。</p>${SECTOOLS_CATS.map(c => `<h3 class="stc-h">${c.name}</h3><div class="stg">${SECTOOLS.filter(t => t.cat === c.id).map(t => `<a class="stc c-${t.cat}" href="${t.url}" target="_blank" rel="noopener" data-st="${t.id}"><span class="st-seal" aria-hidden="true">${t.seal}</span><span class="st-m"><b>${t.name}</b><small>${t.host}</small><em>${t.desc}</em></span></a>`).join('')}</div>`).join('')}<p class="st-all"><a class="gbtn sm" href="${SECTOOLS_ALL}" target="_blank" rel="noopener" data-st="all">看 SecTools.tw 全部作品 ↗</a></p>`;
+      const quality = s.quality || 'auto';
+      body = `<h3 class="mh">畫面品質<small>${quality === 'auto' ? '依裝置速度自動調整' : '固定使用這個設定'}</small></h3><div class="qset" role="group" aria-label="畫面品質">${CHOICES.map(([id, name]) => `<button type="button" data-q="${id}" aria-pressed="${id === quality}">${name}</button>`).join('')}</div>
+        <h3 class="mh">SecTools 其他作品</h3><p class="menu-sum">罰單物語由 <a href="https://sectools.tw/" target="_blank" rel="noopener">SecTools.tw</a> 製作。開完車還沒玩夠？下面這些也是我們做的，會在新分頁打開，遊戲先幫你暫停。</p>${SECTOOLS_CATS.map(c => `<h3 class="stc-h">${c.name}</h3><div class="stg">${SECTOOLS.filter(t => t.cat === c.id).map(t => `<a class="stc c-${t.cat}" href="${t.url}" target="_blank" rel="noopener" data-st="${t.id}"><span class="st-seal" aria-hidden="true">${t.seal}</span><span class="st-m"><b>${t.name}</b><small>${t.host}</small><em>${t.desc}</em></span></a>`).join('')}</div>`).join('')}<p class="st-all"><a class="gbtn sm" href="${SECTOOLS_ALL}" target="_blank" rel="noopener" data-st="all">看 SecTools.tw 全部作品 ↗</a></p>`;
     } else {
       body = `<p class="menu-sum">選擇你的座駕　·　達成成就解鎖更多造型</p><div class="ggrid2">${SKINS.map(k => {
         const ok = isUnlocked(s, k);
@@ -906,6 +933,7 @@ export class UI {
     m.querySelectorAll('#menu-body [data-st]').forEach(a => a.addEventListener('click', () => { // 成就「晴空市的鄰居」
       s.stats.stVisit = (s.stats.stVisit || 0) + 1; storeSave(s);
     }));
+    m.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => { s.quality = b.dataset.q; storeSave(s); this.toggleMenu('more', true); this._refocus(`[data-q="${s.quality}"]`); }));
     m.querySelectorAll('.gk:not(.locked)').forEach(card => {
       const id = card.dataset.skin;
       card.querySelector('.use')?.addEventListener('click', () => { this.onSkin?.(id, s.color); this.toggleMenu('garage', true); this._refocus(`.gk[data-skin="${id}"] .using, .gk[data-skin="${id}"] [data-color].on`); });
@@ -1255,7 +1283,7 @@ export class UI {
 function hintFor(v) {
   const h = {
     signal: '路口的燈號……', speed: '油門踩到底？', pedestrian: '斑馬線上的人們', marking: '注意地上的線與標誌',
-    parking: '路邊的紅色', behavior: '駕駛座上的小動作', highway: '城市外圍的環狀道路', accident: '碰撞與警察',
+    parking: '路邊的紅色', scooter: '換騎機車試試看', behavior: '駕駛座上的小動作', highway: '城市外圍的環狀道路', accident: '碰撞與警察',
   };
   return h[v.category] || '';
 }

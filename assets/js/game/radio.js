@@ -12,11 +12,16 @@ export function radioLine(s, ctx = {}) {
     `交通小常識：救護車鳴笛時要讓出通道，這不是禮貌，是法律。`,
     `市長談話：斑馬線上的行人不是 NPC。好吧在這裡是，但你懂我的意思。`,
     `交通小常識：台灣紅燈不能右轉，除非有允許的標誌或箭頭燈號。`,
+    `交通小常識：看到「機慢車兩段左轉」標誌，機車請先直行，到右前方待轉。`,
+    `交通小常識：拒絕酒測罰 18 萬元，還會移置保管車輛、吊銷駕照。`,
+    `交通小常識：小型車在高速公路，車距至少保持時速的一半。時速 100 公里就是 50 公尺。`,
+    `交通小常識：停等紅燈時，車頭過了停止線就算越線，還沒到路口中央也一樣。`,
   ];
   if (s.tickets > 0) lines.push(`快訊：一名駕駛今日累計罰鍰達 NT$ ${fmt(s.total)}，市府考慮為這位駕駛立銅像。`);
   if (s.tickets > 10) lines.push(`熱門話題：交通隊表示「那台車又來了」，目前已成立專案小組。`);
   if (ctx.clean > 1) lines.push(`即時：本市出現連續守法 ${ctx.clean.toFixed(1)} 公里的模範駕駛，警察們都很閒。`);
-  if (ctx.night) lines.push(`深夜電台：夜晚記得開大燈，你看得到別人，別人也看得到你……的違規。`);
+  if (ctx.wet) lines.push(`雨天路況：路面濕滑，煞車距離變長。放慢車速，記得開頭燈。`);
+  if (ctx.night) lines.push(`深夜電台：夜晚記得開大燈，你看得到別人，別人也看得到你……的違規。`, `夜間勤務：今晚市區設有酒測攔檢站，看到告示請減速，停進黃框受檢。`);
   // 廣告時間：晴空市的鄰居 SecTools.tw（約三成的機會插播；深夜換成宵夜，酒駕情境推計程車）
   if (Math.random() < 0.3) {
     const ads = [
@@ -29,7 +34,7 @@ export function radioLine(s, ctx = {}) {
       `廣告時間：下一個連假還有幾天？請最少假、休最長假的攻略在這。taiwan-holiday-countdown.sectools.tw`,
       `廣告時間：聽到〈少女的祈禱〉才衝下樓？台北、新北都有「垃圾車倒數」。tpe-trash-countdown.sectools.tw`,
       `廣告時間：密碼也要守法。查查你的密碼有沒有外洩：password.sectools.tw`,
-      `本節目由 SecTools.tw 贊助播出。按 Tab 打開選單，「更多遊戲」裡還有好多作品。`,
+      `本節目由 SecTools.tw 贊助播出。按 Tab 打開選單，「設定與更多」裡還有好多作品。`,
     ];
     if (ctx.night) ads.push(`深夜廣告：凌晨四點肚子餓？「半夜四點牛肉麵」顧火、撈麵、擺料。beef-noodle-4am.sectools.tw`);
     if (ctx.drunk) return ads[4];

@@ -144,8 +144,11 @@ export function house(B, R, p) {
     }
   }
 
-  c = T(0, (Y0 + top) / 2, 0);
-  hull(B.outline, c[0], c[1], c[2], w, top - Y0, d, 0.14, ry);
+  if (A) { // the open arcade must stay outside the hull, or the hull's inner faces show as dark slabs between the shops
+    c = T(0, Y0 + G + U / 2, 0); hull(B.outline, c[0], c[1], c[2], w, U, d, 0.14, ry);
+    c = T(0, Y0 + G / 2, -A / 2); hull(B.outline, c[0], c[1], c[2], w, G, d - A, 0.1, ry);
+    c = T(0, Y0 + G - 0.06, d / 2 - A / 2); box(B.glow, c[0], c[1], c[2], Math.min(2.4, w * 0.4), 0.07, 0.24, [1.5, 1.36, 1.05], ry, { py: false }); // arcade lamp
+  } else { c = T(0, (Y0 + top) / 2, 0); hull(B.outline, c[0], c[1], c[2], w, top - Y0, d, 0.14, ry); }
   const pts = [T(-w / 2, 0, -d / 2), T(w / 2, 0, -d / 2), T(w / 2, 0, d / 2), T(-w / 2, 0, d / 2)];
   return { x0: Math.min(...pts.map(q => q[0])), x1: Math.max(...pts.map(q => q[0])), z0: Math.min(...pts.map(q => q[2])), z1: Math.max(...pts.map(q => q[2])), top };
 }

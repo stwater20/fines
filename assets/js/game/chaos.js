@@ -1,14 +1,15 @@
 // Taiwan street chaos: 檢舉魔人 (citizen reporters) and ambulance events
 import * as THREE from 'three';
 import { makePed, makeAmbulance, makeLabel } from './vehicles.js';
-import { intersections, HALF, CITY, laneDir } from './world.js';
+import { intersections, HALF, CITY, laneDir } from './layout.js';
+import { bakeGroup } from './fleet.js';
 
 export class Chaos {
   constructor(scene, hooks) {
     this.hooks = hooks; // { report(slug), info(text), sound, onAmbulanceYield() }
     this.reporters = [];
     for (let k = 0; k < 3; k++) {
-      const mesh = makePed({ phone: true, cloth: [0x2b2b38, 0x6b4bd8, 0x3d6b4a][k] });
+      const mesh = bakeGroup(makePed({ phone: true, cloth: [0x2b2b38, 0x6b4bd8, 0x3d6b4a][k] }));
       const label = makeLabel('檢舉魔人', '#ffcf3a', '#3a2608', 0.85);
       label.position.set(0, 2.6, 0);
       mesh.add(label);

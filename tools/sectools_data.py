@@ -53,5 +53,7 @@ SECTOOLS_FOOTER = ["train", "car", "airplane", "taxi", "oil-price", "password"]
 # 違規頁的延伸推薦：只放真正對得上的情境（例如喝了酒就搭計程車）
 SECTOOLS_FOR_VIOLATION = {
     "drunk-driving": ("taxi", "喝了酒就把方向盤交出去：搭計程車前，可以先估一下車資。"),
+    "breath-test-refusal": ("taxi", "喝了酒就別開車。搭計程車前，可以先估一下車資。"),
+    "bicycle-dui": ("taxi", "喝了酒，自行車也別騎。搭計程車前，可以先估一下車資。"),
     "red-curb-parking": ("car", "紅線不能停，就把車停進合法車格；停車技術可以先在遊戲裡練熟。"),
 }

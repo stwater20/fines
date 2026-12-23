@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { Geo, TiledGeo, instancedTiles, Atlas, box, cyl, rr, text, vtext, fit, SIGN_FONT } from './kit.js';
 import { toon, OUTLINE } from './toon.js';
+import { streetShade } from './env.js';
+import { parkedScooter } from './models.js';
 
 // Old-street plaques, wooden boards and the tower plaque use the same loaded 黑體 (Noto Sans TC 900) as the road signs:
 // a serif stack fell back to synthetic-bold PMingLiU on Windows and to a random serif on Android.
@@ -234,16 +236,11 @@ function lanternGeo() {
   box(g, 0, -1.18, 0, 0.06, 0.26, 0.06, [0.9, 0.12, 0.08]);
   return g.build();
 }
-function scooterGeo() {
-  const g = new Geo(), black = 0x202226, seat = 0x2b2622, body = 0xffffff, metal = 0x9aa0a8;
-  box(g, 0, 0.55, -0.1, 0.5, 0.42, 1.1, body);            // floor / body
-  box(g, 0, 0.84, -0.32, 0.44, 0.16, 0.66, seat);         // seat
-  box(g, 0, 0.78, 0.46, 0.46, 0.75, 0.22, body);          // front shield
-  box(g, 0, 1.2, 0.5, 0.62, 0.06, 0.08, metal);           // handlebar
-  box(g, 0, 1.1, 0.6, 0.18, 0.14, 0.08, [1.2, 1.15, 1.0]); // headlight
-  box(g, 0, 0.62, -0.72, 0.36, 0.14, 0.14, 0xd9432b);     // tail light
-  for (const z of [0.6, -0.62]) box(g, 0, 0.26, z, 0.2, 0.5, 0.5, black, 0, { ny: false }); // chunky toon wheels
-  return g.build();
+/** parked scooter split in two: bodywork takes the instance colour, seat, wheels and lamps keep their own */
+function scooterGeos() {
+  const m = parkedScooter(), geo = m.build(), slot = m.s, idx = [...geo.index.array];
+  const pick = (paint) => { const g = geo.clone(), i = []; for (let k = 0; k < idx.length; k += 3) if ((slot[idx[k]] === 1) === paint) i.push(idx[k], idx[k + 1], idx[k + 2]); g.setIndex(i); return g; };
+  return { paint: pick(true), rest: pick(false), edge: m.outline(0.03) };
 }
 
 /* ------------------------------------------------------------------ batches */
@@ -373,13 +370,14 @@ export function makeBatches(R) {
   B.finish = (scene) => {
     const mats = {};
     const add = (geo, mat, opts) => { const m = geo.mesh(mat, opts); if (m) scene.add(m); return m; };
-    mats.solid = new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap });
+    mats.solid = streetShade(new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap }), 'solid');
     add(B.solid, mats.solid, { shadow: true });
     add(B.solidNS, mats.solid, { shadow: false });
-    mats.facade = new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap, map: windowTexture(), emissive: 0xffffff, emissiveMap: nightTexture(R), emissiveIntensity: 0 });
+    mats.facade = streetShade(new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap, map: windowTexture(), emissive: 0xffffff, emissiveMap: nightTexture(R), emissiveIntensity: 0 }), 'facade');
     add(B.facade, mats.facade, { shadow: true });
     const dt = det.texture(), dg = detG.texture();
     mats.detail = new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap, map: dt, emissive: 0xffffff, emissiveMap: dg, emissiveIntensity: 0.25, alphaTest: 0.5, side: THREE.DoubleSide });
+    streetShade(mats.detail, 'detail');
     add(B.detail, mats.detail);
     add(B.outline, OUTLINE, { receive: false });
     mats.sign = new THREE.MeshBasicMaterial({ map: shop.texture() });
@@ -418,8 +416,9 @@ export function makeBatches(R) {
     }
     if (B.scooters.length) {
       const Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
-      const tiles = instancedTiles(scene, scooterGeo(), mats.solid, B.scooters, (s, M) => M.compose(P.set(s.x, 0.2, s.z), Q.setFromAxisAngle(Y, s.ry), S), { color: (s) => c.set(s.col) });
-      for (const { mesh, items } of tiles) items.forEach((it, n) => { if (it.prop) it.prop.inst.push({ im: mesh, n }); });
+      const place = (s, M) => M.compose(P.set(s.x, 0.2, s.z), Q.setFromAxisAngle(Y, s.ry), S), { paint, rest, edge } = scooterGeos();
+      for (const [geo, mat, opts] of [[paint, mats.solid, { color: (s) => c.set(s.col), shadow: true, far: 130 }], [rest, mats.solid, { far: 130 }], [edge, OUTLINE, { receive: false, far: 45 }]])
+        for (const { mesh, items } of instancedTiles(scene, geo, mat, B.scooters, place, opts)) items.forEach((it, n) => { if (it.prop) it.prop.inst.push({ im: mesh, n }); });
     }
     // steam (points with per-particle alpha / size)
     const parts = [];
@@ -479,8 +478,8 @@ export function makeBatches(R) {
     if (!m) return;
     m.facade.emissiveIntensity = k * 1.15;
     m.detail.emissiveIntensity = 0.22 + k * 1.25;
-    m.sign.color.setScalar(0.96 + k * 0.75);
-    m.glow.color.setScalar(0.9 + k * 1.7);
+    m.sign.color.setScalar(0.96 + k * 0.22); // painted boards stay readable: below the bloom threshold
+    m.glow.color.setScalar(0.9 + k * 0.9);
     m.paper.emissiveIntensity = 0.12 + k * 1.5;
     // Lantern paper stays below the bloom threshold (luminance < 1.35) so it reads orange, not cream:
     // night ≈ #FF9942 / #FF8236 ribs, vermilion-tinted ones ≈ #FF6B2B. The glow comes from the halo sprites.

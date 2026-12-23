@@ -7,7 +7,12 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildWorld, roadInfo, zoneAt, G } from './world.js';
 import * as worldMod from './world.js'; // optional exports: roadNameAt, DISTRICTS
 import { Patrol } from './patrol.js';
-import { makeCar, makeRider, makeWalker, makeLabel, makeSkin, setIndicators, TAIL } from './vehicles.js';
+import { makeCar, makeRider, makeWalker, makeLabel, makeSkin, setIndicators, TAIL, HEAD } from './vehicles.js';
+import { bakeGroup } from './fleet.js';
+import { updateLOD } from './kit.js';
+import { ENV } from './env.js';
+import { Fx } from './fx.js';
+import { TIERS, AutoQuality, tierOf } from './quality.js';
 import { Traffic } from './traffic.js';
 import { makeShowroom, SHOWROOM } from './showroom.js';
 import { Rules } from './rules.js';
@@ -20,8 +25,14 @@ import { radioLine } from './radio.js';
 import { DriveChallenge } from './challenge.js';
 import { StarTour } from './tour.js';
 import { makeStarMarker } from './star-marker.js';
+import { streetRoute, steerPoint } from './chase.js';
 import { SPOT, RETURN, BORE, JUNCTION, PORTAL, EXIT, PLAZA, CRUISE, TunnelTrip, mountainRoad } from './hsuehshan.js';
 import { HEAVY } from './knock.js';
+import { Checkpoint, TEST } from './checkpoint.js';
+import { Roadblock } from './roadblock.js';
+import { keepGap } from './rules.js';
+import { hookBox, approachOf } from './layout.js';
+import { settleDaily } from './daily.js';
 
 /* ---------------- renderer ---------------- */
 const params = new URLSearchParams(location.search);
@@ -33,9 +44,8 @@ const challenge = new DriveChallenge();
 const tour = new StarTour();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const canvas = document.getElementById('scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-renderer.setSize(innerWidth, innerHeight);
+const coarse = matchMedia('(pointer: coarse)').matches;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); // the composer target is multisampled instead
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -48,22 +58,39 @@ const hemi = new THREE.HemisphereLight(0xcfe4ff, 0xa6c48a, 1.55);
 scene.add(hemi);
 const sunL = new THREE.DirectionalLight(0xfff1dc, 2.4);
 sunL.castShadow = true;
-sunL.shadow.mapSize.set(2048, 2048);
 Object.assign(sunL.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 300 });
 sunL.shadow.bias = -0.0008;
 sunL.shadow.normalBias = 0.04;
 scene.add(sunL, sunL.target);
 
-const composer = new EffectComposer(renderer);
+let tier = -1;
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.6, 0.5, 1.35);
+const bloomSize = bloom.setSize.bind(bloom);
+bloom.setSize = (w, h) => { const k = TIERS[tier]?.bloom || 0.5; bloomSize(w * k, h * k); };
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
-addEventListener('resize', () => {
+/* picture quality: a fixed tier or the automatic governor (quality.js) */
+const governor = new AutoQuality(coarse ? 2 : TIERS.length - 1);
+function applyTier(n) {
+  if (n === tier) return;
+  tier = n;
+  const T = TIERS[n];
+  for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== T.samples) { t.samples = T.samples; t.dispose(); }
+  if (sunL.shadow.mapSize.x !== T.shadow) { sunL.shadow.mapSize.set(T.shadow, T.shadow); sunL.shadow.map?.dispose(); sunL.shadow.map = null; }
+  bloom.enabled = T.bloom > 0;
+  resize();
+}
+function resize() {
+  const dpr = Math.min(devicePixelRatio, TIERS[tier].dpr);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
-});
+  renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight);
+  composer.setPixelRatio(dpr); composer.setSize(innerWidth, innerHeight);
+}
+applyTier(governor.tier);
+addEventListener('resize', resize);
 
 /* ---------------- world ---------------- */
 const world = buildWorld(scene, { walking });
@@ -72,7 +99,7 @@ scene.add(starMarker);
 // knocked-over street furniture: the car loses some speed, the camera shakes, chips fly; leaving a
 // knocked-down pole / lamp / tree behind counts as a collision (肇事) like before
 world.knock.onKnock = (prop, speed, K, o) => {
-  if (o !== player) return;
+  if (o.owner !== player) return;
   player.vf *= K.slow; player.vl *= K.slow;
   state.shake = Math.max(state.shake, Math.min(0.8, (1 - K.slow) * 2.2 + speed / 60));
   sound.knock(prop.kind, speed);
@@ -81,15 +108,8 @@ world.knock.onKnock = (prop, speed, K, o) => {
 };
 world.time = 0;
 
-const starGeo = new THREE.BufferGeometry();
-const sp = [];
-for (let i = 0; i < 600; i++) {
-  const th = Math.random() * Math.PI * 2, ph = Math.random() * 1.3;
-  sp.push(Math.cos(th) * Math.sin(ph) * 850, Math.cos(ph) * 850, Math.sin(th) * Math.sin(ph) * 850);
-}
-starGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
-scene.add(stars);
+const fx = new Fx(scene);
+fx.lamps(world.lamps);
 
 /* ---------------- input ---------------- */
 const input = {
@@ -129,13 +149,15 @@ const player = {
   x: -1.5 * G, z: G + (walking ? 9.35 : 3), h: Math.PI / 2, vf: 0, vl: 0, steer: 0, steerIn: 0,
   kmh: 0, speed: 0, vx: 0, vz: 0, r: 2.0,
   belt: false, phone: false, sigL: false, sigR: false, drunk: 0, duiReported: false, handbrake: false,
+  lights: riding || assist, // scooters run with their lamp on; the tunnel trip starts with headlights lit
 };
 if (assist) Object.assign(player, SPOT);
 let car = null;
 // 玩家車的煞車燈與倒車燈：煞車時尾燈大亮，倒車時亮白燈
 const TAIL_ON = new THREE.Color(4.2, 0.32, 0.28);
-const PLAYER_TAIL = TAIL.clone();
+const PLAYER_TAIL = TAIL.clone(), PLAYER_HEAD = HEAD.clone();
 const REV_LAMP = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 2.8) });
+const HEAD_OFF = new THREE.Color(0.62, 0.68, 0.76);
 const headlight = new THREE.SpotLight(0xfff0d0, 0, 80, 0.6, 0.55, 1.2);
 headlight.position.set(0, 1.2, 2.2);
 headlight.target.position.set(0, 0, 22);
@@ -146,15 +168,25 @@ function setSkin(id, color) {
   car = riding ? makeRider() : walking ? makeWalker() : makeSkin(id, color);
   car.rotation.order = 'YXZ'; // yaw, then pitch (brake dive) and roll in the car's own frame
   const tails = [];
-  car.traverse(o => { if (o.isMesh && o.material === TAIL) { o.material = PLAYER_TAIL; tails.push(o); } });
-  if (role === 'car') car.userData.revLamps = tails.slice(0, 2).map(t => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.13, 0.05), REV_LAMP);
-    m.position.copy(t.position); m.position.x *= 0.5; m.visible = false; t.parent.add(m); return m;
+  car.traverse(o => {
+    if (!o.isMesh) return;
+    if (o.material === TAIL) { o.material = PLAYER_TAIL; tails.push(o); }
+    if (o.material === HEAD) o.material = PLAYER_HEAD;
   });
+  if (role === 'car' && tails.length) { // white reversing lamps inside the tail lamps
+    const box = new THREE.Box3(); car.updateMatrixWorld(true);
+    for (const t of tails) box.union(t.geometry.computeBoundingBox() ?? t.geometry.boundingBox);
+    car.userData.revLamps = [-1, 1].map(side => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.13, 0.05), REV_LAMP);
+      m.position.set(side * box.max.x * 0.42, (box.min.y + box.max.y) / 2, box.min.z - 0.01); m.visible = false; car.add(m); return m;
+    });
+  }
   car.traverse(part => part.layers.enable(SHOWROOM));
   if (!walking) car.add(headlight, headlight.target);
   scene.add(car);
-  player.r = car.userData.radius || 2.0;
+  // footprint: a row of circles (see bodies); cars used to be one 2 m circle that scraped things it never touched
+  Object.assign(player, role === 'car' ? { half: id === 'garbage' ? 3.1 : 2.15, width: 1.08, r: 1.12 } : { half: riding ? 0.88 : 0.38, width: riding ? 0.36 : 0.38, r: riding ? 0.62 : 0.38 });
+  player.size = role === 'car' ? 2 : car.userData.radius || 1;
   if (role === 'car') {
     save().skin = id; save().color = color;
     storeSave(save());
@@ -164,7 +196,7 @@ function setSkin(id, color) {
 setSkin(save().skin, save().color);
 
 /* ---------------- police ---------------- */
-const police = { mesh: makeCar(0xffffff, { police: true }), active: false, state: 'idle', x: 0, z: 0, h: 0, v: 0, r: 2.0, timer: 0, still: 0, far: 0, stuck: 0, lastX: 0, lastZ: 0 };
+const police = { mesh: makeCar(0xffffff, { police: true }), active: false, state: 'idle', x: 0, z: 0, h: 0, v: 0, r: 1.12, half: 2.16, width: 1.0, timer: 0, still: 0, far: 0, stuck: 0, lastX: 0, lastZ: 0 };
 police.mesh.visible = false;
 scene.add(police.mesh);
 
@@ -243,6 +275,9 @@ function onViolation(slug, data = {}) {
 const rules = new Rules(world, traffic, onViolation, (ev) => {
   if (ev === 'signalTurn') stats().signalTurns++;
   if (ev === 'yield') { stats().yields++; ui.info('🚶 停讓行人，好駕駛！'); }
+  if (ev === 'goodStop') { if (++stats().goodStops <= 3) ui.info('🚦 停在線後，把停等區留給機車，漂亮！'); }
+  if (ev === 'laneChange') { stats().laneChanges++; ui.info('🛣️ 先打燈再變換車道，安全！'); }
+  if (ev === 'hookTurn') { stats().hookTurns++; ui.info('🛵 兩段式左轉完成！'); sound.blip([659, 784], .1, 'triangle', .08); }
 });
 chaos = new Chaos(scene, {
   report: (slug) => rules.report(slug, { cool: 5 }),
@@ -250,6 +285,7 @@ chaos = new Chaos(scene, {
   sound,
   onAmbulanceYield: () => { stats().ambulanceYield++; },
 });
+traffic.amb = chaos.amb;
 
 /* ---------------- collisions ---------------- */
 function collide(o, boxes, circles, onHit) {
@@ -294,12 +330,7 @@ if (walking) {
     parked.push({ x: c.x, z: c.z, r: 2.1 });
     parkingBoxes.push({ x0: c.x - 2.2, x1: c.x + 2.2, z0: c.z - 1, z1: c.z + 1 });
   }
-  for (const c of traffic.cars) {
-    if (parked.some(o => Math.hypot(c.x - o.x, c.z - o.z) < 5)) {
-      c.s += 100;
-      traffic.place(c);
-    }
-  }
+  for (const c of traffic.cars) if (c.lane && parked.some(o => Math.hypot(c.x - o.x, c.z - o.z) < 9)) { c.s += 100; c.plan = null; traffic.place(c); }
 }
 
 const targetPoint = new THREE.Vector3();
@@ -336,7 +367,7 @@ function updateWalker(dt) {
   p.x += Math.sin(p.h) * step;
   p.z += Math.cos(p.h) * step;
   collide(p, world.colliders.boxes, world.colliders.circles);
-  collide(p, parkingBoxes, traffic.cars);
+  collide(p, parkingBoxes, traffic.cars.flatMap(Traffic.bodies));
   const edge = worldMod.CITY + 3.5;
   p.x = THREE.MathUtils.clamp(p.x, -edge, edge);
   p.z = THREE.MathUtils.clamp(p.z, -edge, edge);
@@ -371,6 +402,7 @@ function updatePlayer(dt) {
   p.steer += (steerT - p.steer) * Math.min(1, dt * 7);
   const spd = Math.abs(p.vf);
   const assisted = assist && mountainRoad(p.x, p.z);
+  const grip = 1 - 0.34 * cur.wet; // wet road: longer braking distance, the tail steps out sooner
   const heavy = assisted ? 1 : riding ? .85 : save().skin === 'garbage' ? 0.7 : save().skin === 'pickup' ? 0.85 : 1;
   if (up) {
     const delta = (p.vf < -0.5 ? 26 : 11 * heavy * Math.max(0.12, 1 - p.vf / (54 * heavy))) * dt;
@@ -378,7 +410,7 @@ function updatePlayer(dt) {
   }
   // 煞車：先停住，按住約 0.4 秒後才開始倒車，「煞車」和「倒車」分得清楚
   if (down) {
-    if (p.vf > 0.5) p.vf -= 28 * dt;
+    if (p.vf > 0.5) p.vf -= 28 * grip * dt;
     else if (p.vf < -0.3 || (p.revHold = (p.revHold || 0) + dt) > 0.4) p.vf -= 8 * dt;
     else p.vf -= Math.sign(p.vf) * Math.min(Math.abs(p.vf), 28 * dt);
   } else p.revHold = 0;
@@ -396,17 +428,30 @@ function updatePlayer(dt) {
   let yaw = p.vf * Math.tan(p.steer * maxSteer) / (riding ? 2.3 : 2.7 / Math.sqrt(heavy));
   if (p.handbrake && !riding) yaw *= 1.6;
   p.h += yaw * dt;
+  const hook = riding && rules.hook;
+  if (hook && hook.waited && !up && !down && Math.abs(p.vf) < 0.6) { // waiting box: turn the scooter to face the way it will leave
+    const d = Math.atan2(hook.box.hx, hook.box.hz) - p.h;
+    p.h += Math.max(-1.7 * dt, Math.min(1.7 * dt, Math.atan2(Math.sin(d), Math.cos(d))));
+  }
   const sliding = !riding && p.handbrake;
-  p.vl += -yaw * p.vf * (sliding ? 0.35 : 0.05) * dt;
-  p.vl *= Math.exp(-(sliding ? 1.4 : 8) * dt);
+  p.vl += -yaw * p.vf * (sliding ? 0.35 : 0.05 + 0.1 * cur.wet) * dt;
+  p.vl *= Math.exp(-(sliding ? 1.4 : 8 * grip * grip) * dt);
   const fx = Math.sin(p.h), fz = Math.cos(p.h), rx = -Math.cos(p.h), rz = Math.sin(p.h);
   p.vx = fx * p.vf + rx * p.vl; p.vz = fz * p.vf + rz * p.vl;
   const ox = p.x, oz = p.z;
   p.x += p.vx * dt; p.z += p.vz * dt;
-  const cars = traffic.cars.concat(police.active ? [police] : []);
+  const cars = [...traffic.cars, ...(police.active ? [police] : []), ...(roadblock?.site ? [roadblock.parked] : [])].filter(c => Math.abs(c.x - p.x) < 12 && Math.abs(c.z - p.z) < 12).flatMap(Traffic.bodies);
   let hit = null;
-  collide(p, world.colliders.boxes, world.colliders.circles, (nx, nz, obj) => { hit = hit || { nx, nz, obj }; });
-  collide(p, [], cars, (nx, nz, obj) => { hit = { nx, nz, obj, car: true }; });
+  for (const b of Traffic.bodies(p)) {
+    const x0 = b.x, z0 = b.z, off = (b.x - p.x) * fx + (b.z - p.z) * fz;
+    Object.assign(b, { vx: p.vx, vz: p.vz, owner: p });
+    collide(b, world.colliders.boxes, world.colliders.circles, (nx, nz, obj) => { hit = hit || { nx, nz, obj }; });
+    collide(b, [], cars, (nx, nz, obj) => { hit = { nx, nz, obj, car: true }; });
+    const mx = b.x - x0, mz = b.z - z0;
+    if (!mx && !mz) continue;
+    p.x += mx; p.z += mz;
+    if (off) p.h += Math.max(-0.05, Math.min(0.05, (mx * fz - mz * fx) / off * 0.35)); // a corner that is pushed aside turns the car
+  }
   if (hit) {
     const impact = Math.abs(p.vx * hit.nx + p.vz * hit.nz);
     if (impact > 3) {
@@ -428,7 +473,9 @@ function updatePlayer(dt) {
   // 煞車燈、倒車燈、車頭下沉，加上 HUD 與倒車提示音，讓煞車和倒車一眼就看得出來
   const braking = !frozen && ((down && p.vf > 0.3) || (up && p.vf < -0.3) || (p.handbrake && spd > 0.5));
   const reversing = p.vf < -0.3;
+  p.braking = braking && down;
   PLAYER_TAIL.color.copy(braking ? TAIL_ON : TAIL.color);
+  PLAYER_HEAD.color.copy(p.lights ? HEAD.color : HEAD_OFF);
   for (const m of car.userData.revLamps || []) m.visible = reversing;
   const dive = braking ? 0.05 * Math.min(1, spd / 6) : up && p.vf > 0 && p.vf < 18 ? -0.018 : 0;
   p.pitch = (p.pitch || 0) + (dive - (p.pitch || 0)) * Math.min(1, dt * 7);
@@ -441,7 +488,74 @@ function updatePlayer(dt) {
   if (!riding) car.userData.wheels[1].rotation.y = p.steer * .4;
 }
 
+/** rubber, tyre smoke and spray for this frame */
+let spray = 0;
+function tyreMarks(dt) {
+  const p = player, v = Math.abs(p.vf), dry = 1 - cur.wet, car4 = role === 'car';
+  const slip = Math.abs(p.vl) > 2.1 || (p.handbrake && v > 5) || (p.braking && v > 13);
+  const s = Math.sin(p.h), c = Math.cos(p.h), back = car4 ? 1.32 : 0.6, off = car4 ? 0.93 : 0;
+  spray += dt * (cur.wet > 0.4 ? v * 1.5 : slip ? 26 : 0);
+  for (const [k, side] of car4 ? [[0, 1], [1, -1]] : [[0, 0]]) {
+    const x = p.x - s * back + c * side * off, z = p.z - c * back - s * side * off;
+    fx.skid(k, x, z, slip && v > 2, (0.55 + Math.min(0.45, Math.abs(p.vl) * 0.08)) * (0.35 + 0.65 * dry), car4 ? 0.12 : 0.05);
+    if (spray > 1 && v > 2) {
+      if (cur.wet > 0.4) fx.puff(x, 0.2, z, p.vx * 0.35 + c * side * 1.2, p.vz * 0.35 - s * side * 1.2, { size: 0.5 + v * 0.02, life: 0.45, alpha: 0.22 + Math.min(0.2, v * 0.008), water: 1, up: 1.7 });
+      else fx.puff(x, 0.25, z, p.vx * 0.2, p.vz * 0.2, { size: 0.9, life: 0.9, alpha: 0.34 });
+    }
+  }
+  if (spray > 1) spray = Math.random() * 0.4;
+}
+
+/* ---------------- breath-test checkpoint (nights) ---------------- */
+const checkpoint = new Checkpoint(), roadblock = walking ? null : new Roadblock(scene);
+function updateCheckpoint(dt, res) {
+  const p = player, ready = cur.night > 0.75 && police.state === 'idle' && !state.pending.length && !tour.active && !challenge.active && !chaos.amb.active && !mountainRoad(p.x, p.z);
+  const keep = [world.drinkSpot, world.temple].filter(Boolean);
+  const e = checkpoint.advance(dt, p, res.info, ready, keep);
+  if (e === 'open') { roadblock.open(checkpoint.site); traffic.extras = roadblock.people; }
+  if (e === 'closed') { roadblock.close(); traffic.extras = null; }
+  if (roadblock.update(dt, world.time, p)) sound.knock('cone', p.speed);
+  if (e === 'sober') { stats().breathTests++; ui.info('🚔 酒測值 0.00，謝謝配合！開車不喝酒。'); sound.blip([784, 1047], .12, 'triangle', .1); }
+  if (e === 'drunk') {
+    const first = !p.duiReported; p.duiReported = true;
+    if (first) rules.report(riding ? 'scooter-dui' : 'drunk-driving', { cool: 0 });
+    ui.info('🚔 酒測值超標！當場禁止駕駛，警察幫你叫了計程車。');
+    setTimeout(() => issueTickets(false, true).then(() => { p.drunk = 0; p.duiReported = false; ui.info('休息到酒退了才回來開車。下次請先叫車。'); }), 900);
+  }
+  if (e === 'refused') { rules.report('breath-test-refusal', { cool: 0 }); ui.info('🚔 不停車受檢，等於拒絕酒測！'); }
+  const s = checkpoint.site;
+  if (!s || police.state !== 'idle') return null;
+  if (s.state === 'test') return { title: '🚔 酒測中', sub: '請保持停車，對著儀器吹氣', k: s.t / TEST };
+  if (s.state === 'open' && s.seen) {
+    const { rel, lat } = checkpoint.at(p);
+    return { title: '🚔 酒測攔檢站', sub: rel > -8 ? (lat > 2.4 ? '請靠到黃框所在的車道' : '停進黃框內受檢') : `減速，前方 ${Math.max(1, Math.round(-rel))} 公尺停車受檢`, k: null };
+  }
+  return null;
+}
+
+/** what the driver should know right now, most urgent first */
+function streetHint(res) {
+  const p = player, hook = rules.hook;
+  if (hook?.waited) {
+    const lamp = worldMod.lightFor(hook.ix, hook.box.axis, world.time);
+    return lamp === 'g' ? '綠燈了，直行通過路口' : `待轉中 · 等前方綠燈${lamp === 'r' ? `（${Math.ceil(worldMod.lightLeft(hook.ix, hook.box.axis, world.time))} 秒）` : ''}`;
+  }
+  if (hook) return '停進白框待轉區，不用切到對向';
+  if (res.dark && !p.lights) return '光線不足，按 <kbd>L</kbd> 開頭燈';
+  if (cur.night > 0.35 && !p.lights) return '天快黑了，按 <kbd>L</kbd> 開頭燈';
+  if (res.gap < keepGap(p.kmh) && p.kmh > 50) return `與前車 ${Math.round(res.gap)} m · 請保持 ${keepGap(p.kmh)} m`;
+  if (riding && p.sigL && res.signal && hookBox(res.signal.ix, approachOf(p.h))) return '機車兩段式左轉：先直行到路口右前方的待轉區';
+  return '';
+}
+
 /* ---------------- police AI ---------------- */
+/** where to steer: straight at the player if nothing is in the way, otherwise along the streets */
+function chasePoint(P, tx, tz) {
+  const near = Math.hypot(tx - P.x, tz - P.z) < 26, open = clearView(P.x, P.z, tx, tz, 1.5) === 1;
+  if (near && open) return { x: tx, z: tz, max: Infinity };
+  const way = steerPoint(streetRoute(P.x, P.z, tx, tz, P.h), P.v);
+  return open && way.straight ? { x: tx, z: tz, max: Infinity } : way;
+}
 const PULL_T = 12; // 被攔停後有 12 秒可以靠邊停車
 function spawnPolice() {
   const p = player, fx = Math.sin(p.h), fz = Math.cos(p.h);
@@ -480,9 +594,9 @@ function updatePolice(dt) {
   const dist = Math.hypot(p.x - P.x, p.z - P.z);
   let target = { x: p.x, z: p.z }, want = 0, prompting = false;
   if (P.state === 'chase') {
-    target = { x: p.x - Math.sin(p.h) * 7, z: p.z - Math.cos(p.h) * 7 };
+    target = chasePoint(P, p.x - Math.sin(p.h) * 7, p.z - Math.cos(p.h) * 7);
     // 警車比玩家慢一點：遠處最多 30 m/s（108 km/h），靠近時只比玩家快一些
-    want = dist > 40 ? 30 : Math.min(30, Math.max(5, p.speed * 0.9 + dist * 0.25));
+    want = Math.min(target.max, dist > 40 ? 30 : Math.min(30, Math.max(5, p.speed * 0.9 + dist * 0.25)));
     if (dist < 13) { P.state = 'pull'; P.timer = PULL_T; state.pullStart = world.time; sound.alert(); }
     P.far = dist > 320 ? P.far + dt : 0;
     if (P.far > 12) { mailedTickets(); return false; }
@@ -515,7 +629,7 @@ function updatePolice(dt) {
   let dh = Math.atan2(Math.sin(desired - P.h), Math.cos(desired - P.h));
   if (Math.hypot(tx, tz) < 2) dh = Math.atan2(Math.sin(p.h - P.h), Math.cos(p.h - P.h));
   P.h += Math.max(-1.8 * dt, Math.min(1.8 * dt, dh * 2.6 * dt));
-  if (Math.abs(dh) > 1.2) want = Math.min(want, 12);
+  if (Math.abs(dh) > 1.2) want = Math.min(want, 6);
   P.v += Math.sign(want - P.v) * Math.min(Math.abs(want - P.v), (want > P.v ? 11 : 26) * dt);
   P.x += Math.sin(P.h) * P.v * dt; P.z += Math.cos(P.h) * P.v * dt;
   collide(P, world.colliders.boxes, world.colliders.circles);
@@ -534,9 +648,10 @@ function updatePolice(dt) {
   return prompting;
 }
 
-async function issueTickets(mailed) {
+async function issueTickets(mailed, here = false) { // here: handed over at the checkpoint, no patrol car involved
   const list = state.pending.splice(0);
-  if (!list.length) { police.state = 'leave'; police.timer = 6; return; }
+  if (!list.length) { if (!here) { police.state = 'leave'; police.timer = 6; } return; }
+  if (here) state.dispatchAt = 0;
   stats().maxBatch = Math.max(stats().maxBatch, list.length);
   state.paused = true;
   if (!mailed) { player.vf = 0; player.vl = 0; }
@@ -544,7 +659,7 @@ async function issueTickets(mailed) {
   await ui.showTickets(list, mailed);
   sound.tick();
   state.paused = state.menu;
-  if (!mailed) { police.state = 'leave'; police.timer = 6; police.h = player.h; }
+  if (!mailed && !here) { police.state = 'leave'; police.timer = 6; police.h = player.h; }
   checkAchievements();
 }
 function mailedTickets() {
@@ -572,38 +687,72 @@ function checkAchievements() {
     }
     storeSave(s);
   }
+  for (const m of settleDaily(s)) {
+    ui.info(`📅 今日任務達成：${m.name}（集章 ${s.stats.stamps}）`);
+    sound.blip([659, 784, 988], .12, 'triangle', .12); storeSave(s);
+  }
 }
 
 /* ---------------- time of day ---------------- */
 const TOD = [
-  { name: '白天', top: 0x2694ed, mid: 0x7fd9ff, hor: 0xfff8e7, fog: 0xc2e6fa, hs: 0xfff8eb, hg: 0xbac8ef, hi: 1.65, sc: 0xffefcf, si: 2.35, night: 0, sun: [4, 3.3, 2.2] },
-  { name: '黃昏', top: 0x4a5fa8, mid: 0xf0a383, hor: 0xffc27a, fog: 0xf3c39a, hs: 0xffd4a8, hg: 0x9a7c66, hi: 1.3, sc: 0xffa860, si: 2.1, night: 0.45, sun: [4, 2.2, 1.0] },
-  { name: '夜晚', top: 0x0b0f2a, mid: 0x1f2450, hor: 0x5a3a5a, fog: 0x251f3a, hs: 0x8a7fb8, hg: 0x3a2e3a, hi: 0.85, sc: 0xa8b4ff, si: 0.6, night: 1, sun: [1.6, 1.7, 2.3] },
+  { name: '白天', top: 0x2694ed, mid: 0x7fd0ff, hor: 0xf4f6ea, fog: 0xc6e4f4, hs: 0xfff8eb, hg: 0xbac8ef, sc: 0xffefcf, lit: 0xffffff, dim: 0xb4cdec, glow: 0xfff2cf, hi: 1.65, si: 2.35, night: 0, wet: 0, cover: 0.42, sun: [-60, 88, -52] },
+  { name: '黃昏', top: 0x4a5fa8, mid: 0xf0a383, hor: 0xffc27a, fog: 0xf0bd94, hs: 0xffd4a8, hg: 0x9a7c86, sc: 0xffa860, lit: 0xffd9b0, dim: 0xb27a9a, glow: 0xffb066, hi: 1.3, si: 2.3, night: 0.45, wet: 0, cover: 0.6, sun: [-88, 34, -46] },
+  { name: '夜晚', top: 0x0b0f2a, mid: 0x1f2450, hor: 0x5a3a5a, fog: 0x251f3a, hs: 0x8a7fb8, hg: 0x3a2e3a, sc: 0xa8b4ff, lit: 0x4a4a78, dim: 0x23244a, glow: 0x9aa8e8, hi: 1.05, si: 0.6, night: 1, wet: 0, cover: 0.3, sun: [-70, 52, -64] },
+  { name: '雨天', top: 0x5f7486, mid: 0x8b9dab, hor: 0xb4bfc6, fog: 0x9fadb7, hs: 0xdfe9f2, hg: 0x8b99a8, sc: 0xdfe8f0, lit: 0xb9c4cc, dim: 0x7e8d9a, glow: 0xc8d2da, hi: 1.75, si: 0.7, night: 0.22, wet: 1, cover: 1, sun: [-60, 88, -52] },
 ];
-const cur = { top: new THREE.Color(), mid: new THREE.Color(), hor: new THREE.Color(), fog: new THREE.Color(), hs: new THREE.Color(), hg: new THREE.Color(), sc: new THREE.Color(), sun: new THREE.Color(), hi: 1.55, si: 2.4, night: 0 };
-const tmpC = new THREE.Color();
+const TOD_COLORS = ['top', 'mid', 'hor', 'fog', 'hs', 'hg', 'sc', 'lit', 'dim', 'glow'], TOD_VALUES = ['hi', 'si', 'night', 'wet', 'cover'];
+const cur = { hi: 1.55, si: 2.4, night: 0, wet: 0, cover: 0.4, sun: new THREE.Vector3(-60, 88, -52) };
+for (const key of TOD_COLORS) cur[key] = new THREE.Color();
+const tmpC = new THREE.Color(), tmpV = new THREE.Vector3();
+let settled = -1;
 function applyTod(dt, snap = false) {
   const T = TOD[state.tod];
-  if (!snap && Math.abs(cur.night - T.night) < 0.001 && cur.top.getHex() === T.top) return;
+  if (!snap && settled === state.tod) return;
   const k = snap ? 1 : 1 - Math.exp(-dt * 1.6);
-  for (const key of ['top', 'mid', 'hor', 'fog', 'hs', 'hg', 'sc']) cur[key].lerp(tmpC.setHex(T[key]), k);
-  cur.sun.lerp(tmpC.setRGB(...T.sun), k);
-  cur.hi += (T.hi - cur.hi) * k; cur.si += (T.si - cur.si) * k; cur.night += (T.night - cur.night) * k;
+  for (const key of TOD_COLORS) cur[key].lerp(tmpC.setHex(T[key]), k);
+  for (const key of TOD_VALUES) cur[key] += (T[key] - cur[key]) * k;
+  cur.sun.lerp(tmpV.set(...T.sun), k);
+  settled = Math.abs(cur.hi - T.hi) + Math.abs(cur.night - T.night) + Math.abs(cur.wet - T.wet) + cur.sun.distanceTo(tmpV) * 0.01 < 0.004 ? state.tod : -1;
   const u = world.sky.material.uniforms;
-  u.top.value.copy(cur.top); u.mid.value.copy(cur.mid); u.hor.value.copy(cur.hor);
-  scene.fog.color.copy(cur.fog);
+  for (const key of ['top', 'mid', 'hor', 'lit', 'dim', 'glow']) u[key].value.copy(cur[key]);
+  u.cover.value = cur.cover; u.sun.value.copy(cur.sun).normalize();
+  ENV.night.value = cur.night; ENV.wet.value = cur.wet; ENV.sheen.value.copy(cur.mid).lerp(cur.hor, 0.4);
+  scene.fog.color.copy(cur.fog); scene.fog.near = 190 - cur.wet * 130; scene.fog.far = 900 - cur.wet * 420;
   hemi.color.copy(cur.hs); hemi.groundColor.copy(cur.hg); hemi.intensity = cur.hi;
   sunL.color.copy(cur.sc); sunL.intensity = cur.si;
-  world.sunDisk.material.color.copy(cur.sun);
-  stars.material.opacity = Math.max(0, cur.night - 0.3);
+  fx.lampK.value = Math.max(0, cur.night - 0.2) * 1.25;
   world.setNight(cur.night);
   document.body.classList.toggle('night', cur.night > 0.6);
   ui.setNight?.(cur.night > 0.5);
+}
+/** keep the shadow box on the player, moved in whole shadow texels so that edges do not crawl */
+const sunX = new THREE.Vector3(), sunY = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+function placeSun(x, z) {
+  const d = tmpV.copy(cur.sun).normalize(), texel = 140 / sunL.shadow.mapSize.x;
+  sunX.crossVectors(UP, d).normalize(); sunY.crossVectors(d, sunX);
+  const a = Math.round((x * sunX.x + z * sunX.z) / texel) * texel, b = Math.round((x * sunY.x + z * sunY.z) / texel) * texel, c = x * d.x + z * d.z;
+  sunL.target.position.set(0, 0, 0).addScaledVector(sunX, a).addScaledVector(sunY, b).addScaledVector(d, c);
+  sunL.position.copy(sunL.target.position).addScaledVector(d, 150);
 }
 applyTod(0, true);
 
 /* ---------------- camera ---------------- */
 let showroom, orbit = 0;
+/** how far (0–1) the straight line from a to b runs before it enters a building */
+function clearView(ax, az, bx, bz, y) {
+  let best = 1;
+  const dx = bx - ax, dz = bz - az;
+  for (const b of world.colliders.boxes) {
+    if (b.kind === 'wall' || (b.top ?? 99) < y) continue;
+    const m = 0.5, x0 = b.x0 - m, x1 = b.x1 + m, z0 = b.z0 - m, z1 = b.z1 + m;
+    if (Math.max(ax, bx) < x0 || Math.min(ax, bx) > x1 || Math.max(az, bz) < z0 || Math.min(az, bz) > z1) continue;
+    if (ax > x0 && ax < x1 && az > z0 && az < z1) continue; // hugging the wall: nothing to gain
+    const tx0 = (x0 - ax) / (dx || 1e-6), tx1 = (x1 - ax) / (dx || 1e-6), tz0 = (z0 - az) / (dz || 1e-6), tz1 = (z1 - az) / (dz || 1e-6);
+    const near = Math.max(Math.min(tx0, tx1), Math.min(tz0, tz1)), far = Math.min(Math.max(tx0, tx1), Math.max(tz0, tz1));
+    if (near < far && near > 0 && near < best) best = near;
+  }
+  return Math.max(0.25, best);
+}
 const camPos = new THREE.Vector3(player.x - 10.5, 4.6, player.z);
 const camLook = new THREE.Vector3(player.x + 4, 1.4, player.z);
 function updateCamera(dt) {
@@ -618,7 +767,7 @@ function updateCamera(dt) {
     showroom.rotation.y = p.h;
     orbit = reducedMotion.matches ? 0 : orbit + dt * .42;
     const a = p.h - .73 - orbit;
-    const r = (p.r / 2) * 7.1 * Math.max(1, .80 / camera.aspect);
+    const r = (p.size / 2) * 7.1 * Math.max(1, .80 / camera.aspect);
     camera.position.set(p.x + Math.sin(a) * r, 1 + r * .32, p.z + Math.cos(a) * r);
     camera.lookAt(p.x, 1.1, p.z);
     return;
@@ -647,6 +796,10 @@ function updateCamera(dt) {
   }
   const k = 1 - Math.exp(-dt * (state.camMode === 2 ? 8 : 5));
   camPos.lerp(want, k);
+  if (!covered && state.camMode !== 2) { // never look through a building: pull the camera in front of the wall
+    const free = clearView(p.x, p.z, camPos.x, camPos.z, camPos.y);
+    if (free < 1) { camPos.x = p.x + (camPos.x - p.x) * free; camPos.z = p.z + (camPos.z - p.z) * free; camPos.y = Math.max(camPos.y, up + (1 - free) * 1.6); }
+  }
   const offset = walking ? (narrow ? .84 : .55) : 0;
   camLook.lerp(new THREE.Vector3(p.x + fx * ahead + fz * offset, 1.4, p.z + fz * ahead - fx * offset), 1 - Math.exp(-dt * 10));
   camera.position.copy(camPos);
@@ -706,7 +859,8 @@ function handleTaps() {
     if (code === 'KeyE') { player.sigR = !player.sigR; player.sigL = false; sound.tick(); }
     if (code === 'KeyC') state.camMode = (state.camMode + 1) % 3;
     if (code === 'KeyM') { sound.setMuted(!sound.muted); ui.info(sound.muted ? '音效已關閉' : '音效已開啟'); }
-    if (code === 'KeyN') { state.tod = (state.tod + 1) % TOD.length; ui.info(`🕒 切換為${TOD[state.tod].name}`); }
+    if (code === 'KeyL') { player.lights = !player.lights; sound.tick(); ui.info(player.lights ? '頭燈已開啟' : '頭燈已關閉'); }
+    if (code === 'KeyN') { state.tod = (state.tod + 1) % TOD.length; ui.info(`🕒 切換為${TOD[state.tod].name}${TOD[state.tod].wet && !walking ? '，路面濕滑，煞車距離變長' : ''}`); }
     if (code === 'KeyH') { if (!riding && save().skin === 'garbage') state.hornElise = 6; else sound.horn(); }
     if (code === 'KeyR') {
       const r = traffic.report(player);
@@ -728,7 +882,8 @@ function track(dt, res) {
   const s = stats(), d = player.speed * dt;
   s.drive += d; state.sessionDrive += d;
   s.maxKmh = Math.max(s.maxKmh, player.kmh);
-  if (cur.night > 0.7) s.nightDrive += d;
+  if (cur.night > 0.7) { s.nightDrive += d; if (player.lights) s.nightLit += d; }
+  if (cur.wet > 0.6 && player.lights) s.rainLit += d;
   if (res.zone.id === 'market') s.market = true;
   if (res.zone.id === 'oldst') s.oldst = true;
   if (world.temple && Math.hypot(world.temple.x - player.x, world.temple.z - player.z) < 40) s.temple = true;
@@ -799,7 +954,7 @@ function driveTunnel(info) {
   const p = player;
   const lead = traffic.lead;
   const gap = lead.mesh.visible && (lead.x - p.x) * lead.dir > 0 && Math.abs(p.z - lead.z) < 2.45
-    ? Math.max(0, Math.floor((lead.x - p.x) * lead.dir - lead.r - p.r)) : Infinity;
+    ? Math.max(0, Math.floor((lead.x - p.x) * lead.dir - lead.half - p.half)) : Infinity;
   const progress = tunnel.advance(p, info, wantedLevel(), gap);
   const show = progress && !tour.active && !challenge.active;
   if (show) ui.setTunnel(progress, gap, assist);
@@ -819,6 +974,7 @@ function driveTunnel(info) {
   if (info.mountain && p.x >= PLAZA && p.z > 0 && !state.paused) reachToucheng();
   if (!progress) return '';
   if (progress.leaving) return progress.dir > 0 ? '前方抵達頭城' : '前方接環線 · 減速慢行';
+  if (!p.lights) return '進隧道前按 <kbd>L</kbd> 開頭燈';
   if (progress.entering) return !p.belt ? '雪隧試駕 · 小型車距至少 50 m' : '頭燈已開啟 · 入隧道後禁止變換車道';
   return progress.warning || '小型車距 50 m 以上 · 禁止變換車道';
 }
@@ -854,17 +1010,19 @@ async function reachToucheng() {
 }
 
 /* ---------------- loop ---------------- */
-let last = performance.now(), blinkT = 0, mmT = 0;
+let last = performance.now(), blinkT = 0, mmT = 0, frames = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
-  last = now;
+  const choice = save().quality || 'auto';
+  if (choice !== 'auto') applyTier(tierOf(choice)); else if (!state.paused && !document.hidden) applyTier(governor.frame(now - last));
+  last = now; ENV.time.value += dt; frames++;
   handleTaps();
   if (!state.paused) world.time += dt;
   world.update(world.time, dt);
   world.knock.update(dt, player);
   applyTod(dt);
-  headlight.intensity = mountainRoad(player.x, player.z) ? 38 : cur.night * 140;
+  headlight.intensity = !player.lights ? 0 : mountainRoad(player.x, player.z) ? 38 : Math.max(cur.night * 46, cur.wet * 14);
   if (!state.garageCam && camera.layers.isEnabled(SHOWROOM)) {
     camera.layers.set(0);
     orbit = 0;
@@ -875,11 +1033,15 @@ function frame(now) {
   } else if (!state.paused) {
     updatePlayer(dt);
     traffic.update(dt, world.time, [player, police.active ? police : { x: 1e5, z: 1e5 }], player);
-    const suppress = police.state === 'pull' || police.state === 'ticket';
+    // stopping where the police (or an officer at the checkpoint) tell you to is never a parking offence
+    const suppress = police.active || state.dispatchAt > 0 || checkpoint.busy;
+    rules.env.night = cur.night; rules.env.wet = cur.wet; rules.env.checkpoint = !!checkpoint.site && checkpoint.site.state !== 'done';
     const res = rules.update(dt, player, suppress);
     if (player.cancelSignals) { player.sigL = player.sigR = false; player.cancelSignals = false; }
     const policePrompt = updatePolice(dt);
     const ambPrompt = chaos.update(dt, world.time, player, res.info);
+    const testPrompt = updateCheckpoint(dt, res);
+    tyreMarks(dt);
     // 區域名稱：新區域要停留 1.5 秒才顯示，避免在邊界來回跳通知
     if (res.zone.id !== state.zoneId) {
       if (state.zoneCand !== res.zone.id) { state.zoneCand = res.zone.id; state.zoneCandT = 0; }
@@ -894,16 +1056,17 @@ function frame(now) {
     ui.setClean(state.clean);
     track(dt, res);
     if (!policePrompt) {
-      if (ambPrompt) ui.prompt(ambPrompt.title, ambPrompt.sub, null, 'amb');
+      if (testPrompt) ui.prompt(testPrompt.title, testPrompt.sub, testPrompt.k);
+      else if (ambPrompt) ui.prompt(ambPrompt.title, ambPrompt.sub, null, 'amb');
       else if (police.state === 'idle' && nearDrink()) ui.prompt('夜市啤酒攤', '按 F 模擬飲酒，酒後勿駕車', null, 'interact');
       else ui.hidePrompt();
     }
     const sb = traffic.cars.find(c => c.sanbao && !c.sanbao.reported && Math.hypot(c.x - player.x, c.z - player.z) < 40);
     const routeHint = driveTunnel(res.info);
-    ui.hint(routeHint || (sb ? '⚠ 三寶就在附近！按 <kbd>R</kbd> 用行車紀錄器檢舉' : ''));
+    ui.hint(routeHint || streetHint(res) || (sb ? '⚠ 三寶就在附近！按 <kbd>R</kbd> 用行車紀錄器檢舉' : ''));
     sound.engine(player.speed, input.keys.up);
     state.radioT = (state.radioT ?? 25) - dt;
-    if (!res.info.mountain && state.radioT < 0) { state.radioT = 50 + Math.random() * 30; ui.radio(radioLine(save(), { clean: state.clean, night: TOD[state.tod].night > 0.5, drunk: player.drunk > 0 })); }
+    if (!res.info.mountain && state.radioT < 0) { state.radioT = 50 + Math.random() * 30; ui.radio(radioLine(save(), { clean: state.clean, night: TOD[state.tod].night > 0.5, wet: cur.wet > 0.5, drunk: player.drunk > 0 })); }
     state.achT -= dt;
     if (state.achT < 0) { state.achT = 0.5; checkAchievements(); }
     if (challenge.active && !state.paused) {
@@ -926,10 +1089,8 @@ function frame(now) {
   else updateCamera(dt);
   frameCamera(dt);
   const p = player;
-  sunL.position.set(p.x - 60, 110, p.z - 50);
-  sunL.target.position.set(p.x, 0, p.z);
+  placeSun(p.x, p.z);
   world.sky.position.set(p.x, 0, p.z);
-  stars.position.set(p.x, 0, p.z);
   starMarker.update(tour, reducedMotion.matches ? 0 : world.time);
   document.body.classList.toggle('fast', p.kmh > 110);
   blinkT += dt;
@@ -937,17 +1098,35 @@ function frame(now) {
   setIndicators(car, player.sigL, player.sigR, blink);
   if (car.userData.underglow) car.userData.underglow.material.color.setHSL((performance.now() / 5000) % 1, 1, 0.75);
   if (walking) walkingHint();
-  else ui.setStatus({ belt: riding ? player.helmet : player.belt, phone: player.phone, sigL: player.sigL, sigR: player.sigR, blink, drunk: player.drunk });
+  else ui.setStatus({ belt: riding ? player.helmet : player.belt, phone: player.phone, sigL: player.sigL, sigR: player.sigR, blink, drunk: player.drunk, lights: player.lights, dark: cur.night > 0.35 || cur.wet > 0.5 });
   ui.setDrunk(Math.max(0, player.drunk));
   mmT -= dt;
   if (mmT <= 0) {
     mmT = 0.1;
     ui.drawMinimap(player, police.active ? police : null, traffic.cars, walking ? null : world.drinkSpot, { tour, cases: patrol?.cases, amb: chaos.amb.active ? chaos.amb.mesh.position : null, temple: world.temple, reporters: chaos.reporters, districts: worldMod.DISTRICTS });
   }
+  if (state.paused && !state.garageCam && frames % 4) return; // a dialog covers the street: redraw it now and then
+  drawStreet(dt, blink);
   composer.render();
 }
+const viewDir = new THREE.Vector3();
+/** queue this frame's instances: traffic, people, contact shadows and light pools */
+function drawStreet(dt, blink) {
+  const p = player, night = cur.night, on = Math.max(night, cur.wet * 0.8);
+  camera.getWorldDirection(viewDir);
+  const L = Math.hypot(viewDir.x, viewDir.z);
+  const view = L > 0.05 ? { x: camera.position.x, z: camera.position.z, fx: viewDir.x / L, fz: viewDir.z / L } : { x: p.x, z: p.z, fx: 0, fz: 0 };
+  if (!state.garageCam) {
+    fx.blob(p.x, p.z, p.h, p.width + 0.25, p.half + 0.25, walking ? 0.3 : riding ? 0.34 : 0.46, car.position.y + 0.095);
+    if (!walking && on > 0.2 && p.lights) fx.beam(p.x, p.z, p.h, p.half, riding ? 0.7 : 1.15, on * 0.8);
+    if (police.active) { fx.blob(police.x, police.z, police.h, 1.25, 2.4, 0.44); if (on > 0.2) fx.beam(police.x, police.z, police.h, 2.16, 1, on); }
+  }
+  updateLOD(view.x, view.z, TIERS[tier].reach);
+  traffic.draw(view, { night, rain: cur.wet, blink, t: world.time, fx });
+  fx.update(dt, camera, innerHeight, TIERS[tier].rain);
+}
 requestAnimationFrame(frame);
-window.__fines = { player, police, state, world, traffic, rules, chaos, ui, camera, renderer, composer, car };
+window.__fines = { player, police, state, world, traffic, rules, chaos, ui, camera, renderer, composer, get car() { return car; } };
 
 setInterval(() => storeSave(save()), 5000);
 addEventListener('pagehide', () => storeSave(save()));
@@ -956,4 +1135,4 @@ addEventListener('pagehide', () => storeSave(save()));
 if (role === 'car') selectMode(params.get('mode'));
 
 // 開發用：?debug 可從主控台觸發事件
-if (params.has('debug')) window.__game = { tunnel, patrol, rules, ui, state, challenge, tour, onViolation, issueTickets, police, radioLine, player, camera, scene, renderer, world, traffic, composer };
+if (params.has('debug')) window.__game = { tunnel, patrol, rules, ui, state, challenge, tour, onViolation, issueTickets, police, radioLine, player, camera, scene, renderer, world, traffic, composer, fx, cur, ENV, governor, applyTod, checkpoint, roadblock, chaos, sound, drawStreet, get tier() { return tier; } };

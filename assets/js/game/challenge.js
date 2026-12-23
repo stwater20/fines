@@ -30,10 +30,11 @@ export class DriveChallenge {
 }
 
 // Missions use the same live signals and road checks as the ticket system.
-export function drivingHint(car, { info, zone, redEntry, wrongWay }, wanted) {
+export function drivingHint(car, { info, zone, redEntry, wrongWay, dark }, wanted) {
   if (wanted) return '請先停車收單';
   if (!car.belt) return '先繫安全帶';
   if (car.phone) return '收起手機';
+  if (dark && car.lights === false) return '按 L 開頭燈';
   if (car.drunk > 0) return '等酒意退去';
   if (redEntry) return '闖紅燈';
   if (wrongWay) return '行駛方向錯誤';

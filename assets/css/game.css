@@ -6,6 +6,8 @@ body.game {
   --lantern: var(--acid);
   --lantern-hi: #fff797;
   --glass-lantern: var(--acid);
+  /* No backdrop-filter anywhere above the canvas: the scene changes every frame, so the browser has to
+     re-blur it every frame. On a 120 Hz screen that alone took the game from 60+ fps down to 30. */
   --hud-glass: #0d0e13e8;
   --pill-glass: #101014f7;
   --hud-fg: white;
@@ -27,9 +29,6 @@ body.game {
   --m: 16px;
   --spring: cubic-bezier(.2, .9, .3, 1.16);
   --out: cubic-bezier(.2, .8, .25, 1);
-}
-@media (pointer: coarse) {
-  body.game { --glass-blur: blur(12px) saturate(160%); }
 }
 /* ================================================================ base */
 html, body.game { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #C1D2E9; }
@@ -77,7 +76,6 @@ body.fast #ui::before {
 #ui .gl {
   position: relative; isolation: isolate;
   background: var(--hud-glass);
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   border: 1px solid var(--hud-edge);
   box-shadow: var(--hud-hi), var(--hud-shadow);
   color: var(--hud-fg);
@@ -96,7 +94,6 @@ body.fast #ui::before {
   font: 400 16px/1.2 var(--head); font-synthesis: none; letter-spacing: .06em; color: var(--b-fg);
   text-decoration: none; white-space: nowrap; cursor: pointer; pointer-events: auto;
   background: var(--b-bg); border: 1px solid var(--b-edge); box-shadow: var(--b-sh);
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   transition: transform .2s var(--spring), box-shadow .2s ease-out, filter .2s ease-out;
 }
 #ui .gbtn::before { /* 上緣高光 */
@@ -186,7 +183,7 @@ body.fast #ui::before {
 /* ---------------------------------------------------------------- radar + status */
 #ui .radar { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 32px; }
 #ui .radar-map {
-  position: relative; width: 188px; height: 188px; border-radius: 24px; overflow: hidden;
+  position: relative; width: 204px; height: 204px; border-radius: 24px; overflow: hidden;
   background: #D3DDEA;
   box-shadow: inset 0 0 0 1px rgba(57, 85, 134,.18), 0 1px 0 rgba(255,255,255,.6);
 }
@@ -203,9 +200,9 @@ body.fast #ui::before {
   font: 400 12px/1 var(--head); font-synthesis: none; color: #fff; background: #B5361F;
   box-shadow: 0 0 0 2px rgba(255,255,255,.85), 0 2px 6px rgba(37, 55, 91,.3);
 }
-#ui .status { display: flex; justify-content: space-between; gap: 4px; padding: 0 4px 2px; }
+#ui .status { display: flex; justify-content: space-between; gap: 3px; padding: 0 4px 2px; }
 #ui .st {
-  width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
   color: var(--hud-dim); background: var(--hud-chip); border: 1px solid var(--hud-track);
   transition: color .2s, background-color .2s, box-shadow .2s, border-color .2s;
 }
@@ -228,7 +225,7 @@ body.fast #ui::before {
 
 /* ---------------------------------------------------------------- zone card（畫面右緣，短暫出現） */
 #ui .zone-card {
-  background: var(--pill-glass); -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: var(--pill-glass);
   display: grid; gap: 1px; min-width: 200px; max-width: 320px; padding: 10px 18px 11px 20px; border-radius: 22px; text-align: right;
   opacity: 0; visibility: hidden; transform: translateX(26px);
   transition: opacity .35s ease, transform .45s var(--out), visibility 0s .45s;
@@ -329,7 +326,7 @@ body.fast #ui::before {
 @media (max-height: 600px) { #ui .lane .note:nth-child(n+2):not(.leaving) { display: none; } }
 #ui .note { /* 短暫出現：不模糊的實心玻璃（省 GPU，字也更好讀） */
   --rc: var(--lantern);
-  background: var(--pill-glass); -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: var(--pill-glass);
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px;
   padding: 9px 16px 9px 10px; border-radius: 22px; pointer-events: auto; cursor: pointer;
   animation: noteIn .45s var(--spring) both;
@@ -376,7 +373,7 @@ body.fast #ui::before {
 
 /* 三寶提示等短提示 */
 #ui .hud-hint {
-  background: var(--pill-glass); -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: var(--pill-glass);
   display: none; align-items: center; gap: 10px; max-width: 100%;
   padding: 8px 18px 8px 12px; border-radius: 999px; font: 500 15px/1.4 var(--sans); color: var(--hud-fg);
   border-color: rgba(195, 214, 240,.95);
@@ -389,7 +386,7 @@ body.fast #ui::before {
 
 /* 晴空廣播：桌面版在畫面底部中央 */
 #ui .radio {
-  background: var(--pill-glass); -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: var(--pill-glass);
   position: fixed; z-index: 2; left: 50%; bottom: calc(14px + var(--sab));
   display: flex; align-items: center; width: min(560px, 44vw, calc(100vw - 580px)); height: 38px; padding: 0 4px 0 0;
   border-radius: 999px; overflow: hidden;
@@ -448,8 +445,7 @@ body.fast #ui::before {
   --rc: var(--r3); --rc-hi: #9CCBF2; --rc-lo: #2C6EA8; --rc-ink: #255F94;
   --tl: .6s; --ts: 1.3s; --tr: 1.4s; --ta: 1.5s;
   z-index: 11; overflow: hidden;
-  background: radial-gradient(ellipse 70% 60% at 50% 45%, rgba(179, 204, 236,.26), rgba(27, 43, 75,.68) 100%);
-  -webkit-backdrop-filter: blur(9px) saturate(140%); backdrop-filter: blur(9px) saturate(140%);
+  background: radial-gradient(ellipse 70% 60% at 50% 45%, rgba(38, 58, 98,.62), rgba(12, 20, 38,.88) 100%);
 }
 #ui .ticket-modal.r4 { --rc: var(--r4); --rc-hi: #CDB4F2; --rc-lo: #7347B5; --rc-ink: #6A3FAE; }
 #ui .ticket-modal.r5 { --rc: var(--r5); --rc-hi: #FFC533; --rc-lo: #FFB700; --rc-ink: #223E75; }
@@ -582,7 +578,7 @@ body.fast #ui::before {
 @keyframes tkPress { 30% { transform: scale(.985); } }
 #ui .tc-band { flex: none; height: 6px; background: linear-gradient(90deg, var(--rc-lo), var(--rc), var(--rc-hi), var(--rc), var(--rc-lo)); }
 #ui .tcard.r5 .tc-band { height: 7px; background: linear-gradient(90deg, #FFB700, #FFC533 20%, #D6E3F5 38%, #FFBD17 55%, #FFC533 75%, #FFB700); }
-#ui .tc-body { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 12px 22px 12px; }
+#ui .tc-body { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 12px 22px 12px; }
 #ui .tc-top { display: flex; justify-content: space-between; gap: 10px; padding-bottom: 8px; border-bottom: 1.5px dashed rgba(57, 85, 134,.3); font: 500 12px/1.4 var(--sans); letter-spacing: .08em; color: var(--ink-2); }
 #ui .tc-no { font-variant-numeric: tabular-nums; white-space: nowrap; }
 #ui .tc-head { position: relative; padding: 10px 88px 0 0; }
@@ -683,14 +679,12 @@ body.fast #ui::before {
 /* ---------------------------------------------------------------- menu sheet：圖鑑／成就／車庫 */
 #ui .codex-modal {
   z-index: 12; padding: 16px; padding: max(16px, var(--sat)) max(16px, var(--sar)) max(16px, var(--sab)) max(16px, var(--sal));
-  background: radial-gradient(ellipse 80% 70% at 50% 35%, rgba(179, 204, 236,.22), rgba(37, 55, 91,.46));
-  -webkit-backdrop-filter: blur(10px) saturate(140%); backdrop-filter: blur(10px) saturate(140%);
+  background: radial-gradient(ellipse 80% 70% at 50% 35%, rgba(30, 46, 80,.5), rgba(12, 20, 38,.74));
 }
 #ui .sheet {
   position: relative; isolation: isolate; margin: auto; width: min(1000px, 100%); max-height: 100%;
   display: flex; flex-direction: column; overflow: hidden; border-radius: 32px; color: var(--ink);
   background: linear-gradient(rgba(245, 248, 252,.55), rgba(245, 248, 252,.55)), var(--glass-strong); /* 閱讀內容：玻璃再加一層和紙 */
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-edge); box-shadow: var(--glass-hi), 0 30px 80px rgba(18, 33, 62,.34), 0 4px 14px rgba(35, 61, 116,.14);
   animation: sheetIn .42s var(--spring);
 }
@@ -797,7 +791,7 @@ body.fast #ui::before {
 #ui .gk .use { align-self: flex-start; }
 
 /* 車庫分頁：面板靠右，讓車子露出來 */
-#ui .codex-modal.garage { background: linear-gradient(90deg, transparent 40%, rgba(37, 55, 91,.18)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+#ui .codex-modal.garage { background: linear-gradient(90deg, transparent 40%, rgba(37, 55, 91,.18)); }
 #ui .codex-modal.garage .sheet { width: min(440px, 100%); margin: 0 0 0 auto; }
 #ui .codex-modal.garage .ggrid2 { grid-template-columns: 1fr; }
 #ui .codex-modal.garage .sh-title small { display: none; }
@@ -872,7 +866,7 @@ body.fast #ui::before {
 #ui .t-steer, #ui .t-pedals { display: flex; align-items: flex-end; gap: 10px; }
 #ui .t-acts {
   display: flex; gap: 2px; padding: 4px; border-radius: 999px;
-  background: var(--hud-glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  background: var(--hud-glass);
   border: 1px solid var(--hud-edge); box-shadow: var(--hud-hi), var(--hud-shadow);
 }
 #ui .tb {
@@ -1189,14 +1183,8 @@ body.is-touch #ui .phone-overlay.on { transform: translateY(-60%); }
 }
 
 /* ================================================================ fallbacks & accessibility */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  #ui .ticket-modal, #ui .codex-modal { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgba(37, 55, 91,.6); }
-  #ui.night { --hud-glass: linear-gradient(180deg, rgba(28, 39, 62,.93), rgba(19, 27, 43,.9)); }
-  #ui .ticket-modal, #ui .codex-modal { background-color: rgba(37, 55, 91,.55); }
-}
 @media (prefers-reduced-transparency: reduce) {
-  #ui .ticket-modal, #ui .codex-modal { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgba(37, 55, 91,.6); }
-  body.game { --hud-glass: var(--coal); --pill-glass: var(--coal); --glass: var(--glass-strong); --glass-blur: none; }
+  body.game { --hud-glass: var(--coal); --pill-glass: var(--coal); --glass: var(--glass-strong); }
   #ui.night { --hud-glass: linear-gradient(180deg, rgba(28, 39, 62,.95), rgba(19, 27, 43,.93)); --pill-glass: var(--hud-glass); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1295,7 +1283,7 @@ body.is-touch #ui .hud-br { bottom: calc(12px + var(--sab) + 116px + 10px + 54px
   body.is-touch #ui .hud-br { bottom: calc(10px + var(--sab) + 96px + 8px + 52px + 8px); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  #ui .tb:not(.act) { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(245, 248, 252,.94); }
+  #ui .tb:not(.act) { background: rgba(245, 248, 252,.94); }
   #ui.night .tb:not(.act) { background: rgba(23, 32, 50,.94); }
 }
 
@@ -1363,3 +1351,42 @@ body.is-touch #ui .hud-br { bottom: calc(12px + var(--sab) + 116px + 10px + 54px
   #ui .switch-role :is(a,strong) { padding-inline: 10px; }
   #ui .sh-help { gap: 4px 10px; }
 }
+
+/* 頭燈與互動共用同一個觸控按鈕位置：走近攤位時才換成「互動」 */
+#ui .touch [data-tap=KeyF], #ui.interact .touch [data-tap=KeyL] { display: none; }
+#ui.interact .touch [data-tap=KeyF] { display: grid; }
+
+/* 罰單卡存圖與分享 */
+#ui .tk-pics { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 14px; margin: 0; min-height: 40px; animation: pillIn .4s var(--ta) var(--spring) both; }
+#ui .tk-pic { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: #fff; font: 600 15px/1.3 var(--sans); cursor: pointer; pointer-events: auto; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+#ui .tk-pic .ico { width: 18px; height: 18px; }
+#ui .tk-pic:hover { text-decoration: underline; text-underline-offset: 4px; }
+#ui .tk-pic:focus-visible { outline: 3px solid var(--lantern-hi); outline-offset: 0; }
+#ui .tk-pic:disabled { opacity: .55; cursor: default; }
+#ui .tk-pics span { font: 500 14px/1.4 var(--sans); color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+#ui .tk-pics span:empty { display: none; }
+
+/* 今日任務與畫面品質 */
+#ui .mh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 4px 0 10px; font: 400 20px/1.4 var(--head); font-synthesis: none; color: var(--ink); }
+#ui .mh:not(:first-child) { margin-top: 24px; }
+#ui .mh small { font: 500 14px/1.5 var(--sans); color: var(--ink-2); }
+#ui .dgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+#ui .dm { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: #fff; border: 1.5px solid rgba(57, 85, 134,.28); }
+#ui .dm > span { flex: none; font-size: 26px; line-height: 1; }
+#ui .dm > div { flex: 1; min-width: 0; }
+#ui .dm b { display: block; font: 700 15px/1.45 var(--sans); color: var(--ink); }
+#ui .dm i { display: block; height: 8px; margin: 7px 0 4px; border-radius: 4px; background: linear-gradient(var(--sky, #1b5fd6) 0 0) 0 0 / calc(var(--v) * 100%) 100% no-repeat, rgba(57, 85, 134,.16); }
+#ui .dm small { font: 500 13px/1.4 var(--sans); color: var(--ink-2); }
+#ui .dm.done { background: #fff3c4; border-color: #e6a400; }
+#ui .dm.done i { background: #e6a400; }
+#ui .qset { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-width: 400px; }
+#ui .qset button { min-height: 44px; padding: 0 6px; border: 1.5px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); font: 700 15px/1 var(--sans); cursor: pointer; pointer-events: auto; }
+#ui .qset button[aria-pressed=true] { background: #ffe137; }
+#ui .qset button:focus-visible { outline: 3px solid var(--lantern-hi); outline-offset: 2px; }
+
+/* 車庫面板較窄：分頁只留名稱，不顯示數量 */
+#ui .codex-modal.garage .seg b { display: none; }
+
+/* 狀態圖示有六個：觸控版的頭燈按鈕本身就會亮，圖示省略；窄視窗把小地圖放寬到同寬 */
+body.is-touch #ui #st-lamp { display: none; }
+@media (max-width: 600px) { body:not(.is-touch) #ui .radar-map { width: 112px; height: 112px; } }

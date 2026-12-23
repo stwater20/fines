@@ -225,6 +225,18 @@ export class RoadSigns {
       g.fillStyle = '#fff'; g.beginPath(); g.moveTo(40, 86); g.lineTo(184, 86); g.lineTo(184, 70); g.lineTo(222, 94); g.lineTo(184, 118); g.lineTo(184, 102); g.lineTo(40, 102); g.closePath(); g.fill();
     });
   }
+  /** 機慢車兩段左轉標誌「遵20」 (§65): blue, white text over the path — across the junction, wait, then left */
+  hookTurn() {
+    return this.region('hookturn', 160, 208, (g, w, h) => {
+      g.fillStyle = TW.reg; rr(g, 1, 1, w - 2, h - 2, 10); g.fill();
+      g.strokeStyle = '#fff'; g.lineWidth = 3; rr(g, 6, 6, w - 12, h - 12, 7); g.stroke();
+      text(g, '機慢車', w / 2, 36, 132, 36, '#fff'); text(g, '兩段左轉', w / 2, 76, 136, 33, '#fff');
+      g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = 11; g.lineJoin = 'miter'; g.lineCap = 'butt';
+      g.beginPath(); g.moveTo(112, 192); g.lineTo(112, 126); g.lineTo(58, 126); g.stroke();
+      g.beginPath(); g.moveTo(32, 126); g.lineTo(62, 106); g.lineTo(62, 146); g.closePath(); g.fill();
+      g.beginPath(); g.arc(112, 126, 11, 0, Math.PI * 2); g.fill();
+    });
+  }
   /** 測速取締標誌「警52」 (§55-2): warning triangle (§23 白底、紅邊、黑色圖案) with a flashing camera */
   camWarn() {
     return this.region('cam', 128, 112, (g, w, h) => {

@@ -415,6 +415,102 @@ export const VIOLATIONS = [
   "summary": "機車駕駛人經測試酒精濃度超過規定標準，適用機車酒駕罰則，也可能涉及刑事責任。",
   "rarity": 5,
   "remind": "倒數只用於遊戲。酒後請改搭大眾運輸或計程車。"
+ },
+ {
+  "slug": "no-headlights",
+  "name": "夜間、雨天或隧道內未開頭燈",
+  "short": "未開頭燈",
+  "category": "behavior",
+  "categoryName": "駕駛行為",
+  "article": "第42條",
+  "fine": [
+   1200,
+   3600
+  ],
+  "extra": "高速公路與快速公路（含國道隧道）依第 33 條第 1 項第 6 款，處 3,000 至 6,000 元",
+  "summary": "夜間、行經隧道，或遇到濃霧、下雨、天色昏暗時，都應開亮頭燈。沒開燈，別人很難看見你的車。",
+  "rarity": 4,
+  "remind": "頭燈也是讓別人看見你。天黑、下雨或進隧道，先開燈再走。"
+ },
+ {
+  "slug": "breath-test-refusal",
+  "name": "拒絕酒測",
+  "short": "拒絕酒測",
+  "category": "accident",
+  "categoryName": "事故與攔查",
+  "article": "第35條第4項",
+  "fine": [
+   180000,
+   180000
+  ],
+  "extra": "車輛當場移置保管，吊銷駕照且 3 年內不得重考，並吊扣車牌 2 年",
+  "summary": "經過設有告示的酒測攔檢站不依指示停車，或停車後拒絕酒測，都適用第 35 條第 4 項。汽車和機車罰鍰相同。",
+  "rarity": 5,
+  "remind": "看到酒測告示，請減速停車、配合受檢。喝了酒就把車留在原地。"
+ },
+ {
+  "slug": "following-distance",
+  "name": "國道未保持安全距離",
+  "short": "未保持車距",
+  "category": "highway",
+  "categoryName": "快速公路",
+  "article": "第33條第1項第2款",
+  "fine": [
+   3000,
+   6000
+  ],
+  "extra": "",
+  "summary": "在高速公路或快速公路跟車太近，前車一煞車就來不及反應。正常天候下，小型車的最小車距是時速除以 2，單位為公尺。",
+  "rarity": 4,
+  "remind": "把時速除以 2，就是小型車至少要留的公尺數。雨天和夜間再拉遠一點。"
+ },
+ {
+  "slug": "stop-line",
+  "name": "紅燈越線停車",
+  "short": "越線停車",
+  "category": "marking",
+  "categoryName": "標誌標線",
+  "article": "第60條第2項第3款",
+  "fine": [
+   900,
+   1800
+  ],
+  "extra": "",
+  "summary": "紅燈停等時，車頭不能超過停止線。越線後停住，屬於不遵守標線。繼續開進路口，則可能依闖紅燈處罰。",
+  "rarity": 3,
+  "remind": "停止線後面留出來的，是行人過馬路的空間。車頭也請停在線後。"
+ },
+ {
+  "slug": "highway-lane-change",
+  "name": "國道變換車道未打方向燈",
+  "short": "國道未打方向燈",
+  "category": "highway",
+  "categoryName": "快速公路",
+  "article": "第33條第1項第4款",
+  "fine": [
+   3000,
+   6000
+  ],
+  "extra": "",
+  "summary": "在高速公路或快速公路變換車道，要先打方向燈，並亮到換完車道為止。沒打燈屬於未依規定變換車道。",
+  "rarity": 4,
+  "remind": "國道車速快，後車需要時間反應。先打燈、看清楚，再慢慢換車道。"
+ },
+ {
+  "slug": "scooter-hook-turn",
+  "name": "機車未依規定兩段式左轉",
+  "short": "未兩段式左轉",
+  "category": "scooter",
+  "categoryName": "機車專區",
+  "article": "第48條第1項第2款",
+  "fine": [
+   600,
+   1800
+  ],
+  "extra": "",
+  "summary": "路口設有兩段左轉標誌時，機車要先直行到待轉區，等橫向綠燈亮起再前進。直接左轉就可能受罰。",
+  "rarity": 3,
+  "remind": "看到兩段左轉標誌，請先直行到待轉區，等橫向綠燈再出發。"
  }
 ];
 export const BY_SLUG = Object.fromEntries(VIOLATIONS.map(v => [v.slug, v]));

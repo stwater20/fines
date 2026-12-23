@@ -1,180 +1,56 @@
 // City layout, static scenery, traffic signals and spatial queries
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { toon, outline, canvasTex, FONT, OUTLINE } from './toon.js';
-import { box as kbox, hull, cyl, hipRoof, frame, instancedTiles } from './kit.js';
+import { toon, outline, canvasTex, FONT } from './toon.js';
+import { Geo, box as kbox, hull, cyl, beam, hipRoof, frame, instancedTiles } from './kit.js';
+import { asphalt, meadow, pavement, water } from './env.js';
+import { makeSky, ridges } from './sky.js';
+import { plant } from './nature.js';
 import { RoadSigns } from './roadsigns.js';
 import { SignalFaces, BLANK, STAND, WALK_A, WALK_B } from './signals.js';
 import { makeBatches } from './batches.js';
 import { house, lotBuilding, arcadeRow, betel, signalTower } from './city.js';
 import { buildOldStreet } from './oldstreet.js';
 import { buildTunnel } from './tunnel.js';
-import { mountainRoad, TUBE, LINK, JUNCTION } from './hsuehshan.js';
+import { buildTemple } from './temple.js';
+import { JUNCTION } from './hsuehshan.js';
 import { Knock } from './knock.js';
 import { buildFreeway, buildCitySigns, armPlate } from './signage.js';
-import { DISTRICTS, FREEWAY, CONNECTOR, G, streetName, districtAt } from './streets.js';
+import {
+  G, HALF, SW, LINES, CITY, RING_IN, RING_OUT, RING, ONE_WAY_X, HOOK0, HOOK1, CW0, CW1, STOP, BOX1, APPROACH, RED_CURBS,
+  intersections, roadInfo, lightFor, lightLeft, oneWayIx, rectOf, crosswalkRect, scooterBoxRect, hookBox, hasApproach, curbSpan,
+} from './layout.js';
 import { ST } from '../sectools-data.js';
 
-export { DISTRICTS };
-
-export { G };                   // block size (streets.js)
-export const HALF = 6;          // road half width (one lane each way, 6m wide)
-export const SW = 4;            // sidewalk width
-export const LINES = [-2 * G, -G, 0, G, 2 * G];
-export const CITY = 2 * G + HALF;   // road extent
-export const RING_IN = CITY + 48, RING_LANE_OUT = RING_IN + 9, RING_OUT = RING_IN + 12, RING = RING_IN + 6;
-export const ONE_WAY_X = G;     // vertical one-way road, northbound (-z) only
+export * from './layout.js';
 /** key of the block whose north-west corner is grid line (i·G, j·G) */
 const K = (i, j) => i * G + ',' + j * G;
-export const CYCLE = 33;
-/*
- * Intersection mouth, in metres from the junction centre along each approach (道路交通標誌標線號誌設置規則):
- *   HOOK0–HOOK1  機慢車左轉待轉區 (§191): in the cross street, front edge outside the crossing road, ≥ 0.5 m before the crosswalk
- *   CW0–CW1      枕木紋行人穿越道線 (§185): 3–5 m from the crossing road's edge, 40 cm bars
- *   STOP         停止線 (§170): 40 cm wide, 2–3 m clear of the crosswalk
- *   STOP–BOX1    機慢車停等區 (§174-2): 2.5–6 m deep, behind the stop line; cars wait behind BOX1
- */
-export const HOOK0 = HALF + 0.3, HOOK1 = HALF + 2.9, CW0 = HALF + 3.4, CW1 = HALF + 6.4, STOP = CW1 + 2.2, BOX1 = STOP + 4;
-
 const ROAD_C = 0x506080, SIDE_C = 0xf2e5c6, GRASS_C = 0x90d98a;
 
 function rand(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 const R = rand(20261208);
-
-export function nearestLine(v) { return Math.max(-2 * G, Math.min(2 * G, Math.round(v / G) * G)); }
-
-/* ------------------------------------------------------------------ intersections */
-export const intersections = [];
-for (const cx of LINES) for (const cz of LINES) {
-  const ax = Math.abs(cx), az = Math.abs(cz);
-  let type = 'none', minor = null;
-  if ((ax <= G && az <= G) || (cx === 0 && az === 2 * G) || (cz === 0 && ax === 2 * G)) type = 'signal';
-  else if (ax === 2 * G && az === G) { type = 'stop'; minor = 'h'; }
-  else if (az === 2 * G && ax === G) { type = 'stop'; minor = 'v'; }
-  intersections.push({ cx, cz, type, minor, offset: ((cx + cz) / G * 7 + 100) % CYCLE, housings: [] });
-}
-const ixMap = new Map(intersections.map(i => [i.cx + ',' + i.cz, i]));
-export const getIx = (cx, cz) => ixMap.get(cx + ',' + cz);
-
-export function lightFor(ix, axis, t) {
-  const p = ((t + ix.offset) % CYCLE + CYCLE) % CYCLE;
-  if (axis === 'v') return p < 12 ? 'g' : p < 15 ? 'y' : 'r';
-  return p < 16.5 ? 'r' : p < 28.5 ? 'g' : p < 31.5 ? 'y' : 'r';
-}
-/** seconds until the light shown by lightFor() changes colour (red: until it turns green) */
-export function lightLeft(ix, axis, t) {
-  const p = ((t + ix.offset) % CYCLE + CYCLE) % CYCLE;
-  if (axis === 'v') return p < 12 ? 12 - p : p < 15 ? 15 - p : CYCLE - p;
-  return p < 16.5 ? 16.5 - p : p < 28.5 ? 28.5 - p : p < 31.5 ? 31.5 - p : CYCLE - p + 16.5;
-}
-
-/* ------------------------------------------------------------------ queries */
-export function laneDir(axis, off) { return axis === 'v' ? (off > 0 ? -1 : 1) : (off > 0 ? 1 : -1); }
-
-export function roadInfo(x, z) {
-  if (x >= JUNCTION) {
-    const route = mountainRoad(x, z);
-    if (route) return route;
-  }
-  const ax = Math.abs(x), az = Math.abs(z), m = Math.max(ax, az);
-  if (m >= RING_IN && m <= RING_OUT) {
-    let dir;
-    if (az >= ax) dir = z < 0 ? [-1, 0] : [1, 0];
-    else dir = x < 0 ? [0, 1] : [0, -1];
-    return { type: 'ring', shoulder: m > RING_LANE_OUT, dir };
-  }
-  if (ax <= CITY + SW && az <= CITY + SW) {
-    const cx = nearestLine(x), cz = nearestLine(z), dx = x - cx, dz = z - cz;
-    const roadX = Math.abs(dx) <= HALF && az <= CITY, roadZ = Math.abs(dz) <= HALF && ax <= CITY;
-    if (roadX && roadZ) return { type: 'intersection', cx, cz, ix: getIx(cx, cz) };
-    if (roadX) return { type: 'road', axis: 'v', c: cx, off: dx };
-    if (roadZ) return { type: 'road', axis: 'h', c: cz, off: dz };
-    if (Math.abs(dx) <= HALF + SW || Math.abs(dz) <= HALF + SW) return { type: 'sidewalk' };
-    return { type: 'block' };
-  }
-  if (ax <= HALF && az < RING_IN) return { type: 'road', axis: 'v', c: 0, off: x, spur: true };
-  if (az <= HALF && ax < RING_IN) return { type: 'road', axis: 'h', c: 0, off: z, spur: true };
-  return { type: 'offroad' };
-}
-
-const RING_ZONE = { id: 'ring', name: '國道1號', en: 'FREEWAY NO.1', limit: 100, min: 60, highway: true };
-const CITY_ZONE = { id: 'city', name: '晴空市', en: 'QINGKONG CITY', limit: 50 };
-const SUBURB_ZONE = { id: 'suburb', name: '郊外丘陵', en: 'OUTSKIRTS', limit: 60 };
-const ZONES = new Map(DISTRICTS.map(d => [d.id, { id: d.id, name: d.name, en: d.en, limit: d.limit }]));
-
-/** { id, name, en, limit, min?, highway? } — districts from streets.js, then city / suburb fallbacks */
-export function zoneAt(x, z) {
-  const info = roadInfo(x, z);
-  if (info.mountain) return info.inside ? TUBE : LINK;
-  if (info.type === 'ring') return RING_ZONE;
-  const d = districtAt(x, z);
-  if (d) return ZONES.get(d.id);
-  if (Math.abs(x) <= CITY + SW && Math.abs(z) <= CITY + SW) return CITY_ZONE;
-  return SUBURB_ZONE;
-}
-
-/**
- * Street name at a point: { zh, en } or null when not on a road (sidewalk, lot, off-road).
- * Freeway → 國道1號 晴空環線, connectors → 國道聯絡道 (shared constant objects: do not mutate).
- * Inside an intersection:
- *   - with a heading h (radians, forward = (sin h, cos h), as player.h) → the road being driven along;
- *   - without h → null, so a HUD that keeps the last name on null does not flicker at every junction;
- *   - with opts.cross → the crossing label "A × B" (e.g. 中山北路 × 民生路) with `cross: true`.
- * Where only one of the two roads has a name (a T at the grid edge) that name is returned.
- */
-export function roadNameAt(x, z, h, opts) {
-  const info = roadInfo(x, z);
-  if (info.mountain) return info.inside ? { zh: TUBE.name, en: TUBE.en }
-    : { zh: z > 0 ? '往頭城' : '往晴空市', en: LINK.en };
-  if (info.type === 'ring') return FREEWAY;
-  if (info.type === 'road') return info.spur ? CONNECTOR : streetName(info.axis, info.c, info.axis === 'v' ? z : x);
-  if (info.type === 'intersection') {
-    const v = streetName('v', info.cx, z), hz = streetName('h', info.cz, x);
-    if (!v || !hz) return v || hz;
-    if (typeof h === 'number' && isFinite(h)) return Math.abs(Math.sin(h)) > Math.abs(Math.cos(h)) ? hz : v;
-    if (opts && opts.cross) return { zh: `${v.zh} × ${hz.zh}`, en: `${v.en} & ${hz.en}`, cross: true };
-    return null;
-  }
-  return null;
-}
 
 /* ------------------------------------------------------------------ build */
 export function buildWorld(scene, { walking = false } = {}) {
   const colliders = { boxes: [], circles: [] };
   const crosswalks = [];
   const redCurbs = [];
-  const world = { colliders, crosswalks, redCurbs, intersections, trees: [], scooterBoxes: [], cameras: [], nightMats: [], nightLights: [], landmarks: [] };
+  const world = { colliders, crosswalks, redCurbs, intersections, trees: [], scooterBoxes: [], hookBoxes: [], cameras: [], nightMats: [], nightLights: [], landmarks: [] };
   const B = makeBatches(R), S = new RoadSigns(); // merged scenery batches + road-sign atlas
   B.colliders = colliders;   // B.prop() registers knockable props' colliders here
   B.extraGeos.push(S.geo);   // sign faces on knockable posts live in the road-sign geo
 
-  // sky + fog
-  const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x3b76d6) }, mid: { value: new THREE.Color(0x8cc6ff) }, hor: { value: new THREE.Color(0xffe4cf) } },
-    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 hor; varying vec3 vP;
-      void main(){ float h = max(vP.y, 0.0);
-        vec3 c = mix(hor, mid, smoothstep(0.0, 0.18, h)); c = mix(c, top, smoothstep(0.18, 0.7, h));
-        if (vP.y < 0.0) c = hor;
-        gl_FragColor = vec4(c, 1.0); }`,
-  });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), skyMat);
-  sky.renderOrder = -1;
+  const sky = world.sky = makeSky();
   scene.add(sky);
-  world.sky = sky;
-  scene.fog = new THREE.Fog(0xd8e6f2, 175, 850);
+  scene.fog = new THREE.Fog(0xd8e6f2, 190, 900);
 
-  // sun disk (bloom)
-  const sun = new THREE.Mesh(new THREE.CircleGeometry(36, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3.4, 2.4), fog: false }));
-  sun.position.set(-500, 260, -520);
-  sun.lookAt(0, 0, 0);
-  scene.add(sun);
-  world.sunDisk = sun;
-
-  // ground
+  // rice paddies around the city, [x0, z0, x1, z1]; painted by the meadow shader
+  const E0 = CITY + SW + 6, E1 = RING_IN - 4, F0 = RING_OUT + 9, F1 = F0 + 190;
+  const PADDY = [[-E1, 16, -E0, 190], [-E1, -190, -E0, -16], [16, E0, 190, E1], [-190, E0, -16, E1], [16, -E1, 190, -E0],
+    [-F1, 24, -F0, 200], [-F1, -200, -F0, -24], [24, F0, 200, F1], [-200, F0, -24, F1], [-200, -F1, -24, -F0], [24, -F1, 200, -F0]];
+  const inPaddy = (x, z, m = 2) => PADDY.some(([x0, z0, x1, z1]) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m);
   // 切成小格並略低於路面：單一 2400 m 大三角形在部分 GPU 上深度內插不準，會蓋過路面（橫向手機路面變草綠）
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400, 24, 24), toon(GRASS_C));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400, 24, 24), meadow(GRASS_C, PADDY));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.08;
   ground.receiveShadow = true;
@@ -202,7 +78,7 @@ export function buildWorld(scene, { walking = false } = {}) {
   plane(roadGeos, -RING_OUT, RING_IN, RING_OUT, RING_OUT, 0.03);
   plane(roadGeos, -RING_OUT, -RING_IN, -RING_IN, RING_IN, 0.03);
   plane(roadGeos, RING_IN, -RING_IN, RING_OUT, RING_IN, 0.03);
-  const roads = new THREE.Mesh(mergeGeometries(roadGeos), toon(ROAD_C));
+  const roads = new THREE.Mesh(mergeGeometries(roadGeos), asphalt(ROAD_C));
   roads.receiveShadow = true;
   scene.add(roads);
 
@@ -260,13 +136,7 @@ export function buildWorld(scene, { walking = false } = {}) {
   // crosswalks + stop lines
   const addCrosswalk = (ix, side) => {
     // side: 'n','s','e','w' — mouth of the intersection
-    const { cx, cz } = ix;
-    const n0 = CW0, n1 = CW1;
-    let rect, walkAxis;
-    if (side === 'n') { rect = [cx - HALF, cx + HALF, cz - n1, cz - n0]; walkAxis = 'x'; }
-    if (side === 's') { rect = [cx - HALF, cx + HALF, cz + n0, cz + n1]; walkAxis = 'x'; }
-    if (side === 'w') { rect = [cx - n1, cx - n0, cz - HALF, cz + HALF]; walkAxis = 'z'; }
-    if (side === 'e') { rect = [cx + n0, cx + n1, cz - HALF, cz + HALF]; walkAxis = 'z'; }
+    const rect = crosswalkRect(ix, side), walkAxis = side === 'n' || side === 's' ? 'x' : 'z';
     const [a0, a1] = walkAxis === 'x' ? [rect[0], rect[1]] : [rect[2], rect[3]];
     const n = Math.floor((a1 - a0 - 0.8 - 0.4) / 1.0) + 1, start = a0 + (a1 - a0 - (n - 1) * 1.0 - 0.4) / 2;
     for (let k = 0; k < n; k++) {
@@ -311,9 +181,6 @@ export function buildWorld(scene, { walking = false } = {}) {
     plane(arr, x0, z0, x1, z0 + w, Y); plane(arr, x0, z1 - w, x1, z1, Y);
     plane(arr, x0, z0, x0 + w, z1, Y); plane(arr, x1 - w, z0, x1, z1, Y);
   };
-  const APPROACH = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
-  const oneWayIx = (ix) => ix.cx === ONE_WAY_X;
-  const rectOf = (p, q) => [Math.min(p[0], q[0]), Math.max(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[1], q[1])];
   const stopLine = (ix, approach) => {
     // approach: travel direction of vehicles: 'N' (moving -z), 'S', 'E', 'W'
     const { cx, cz } = ix, [dx, dz] = APPROACH[approach], rx = -dz, rz = dx;
@@ -326,18 +193,17 @@ export function buildWorld(scene, { walking = false } = {}) {
     // 機慢車停等區 behind the stop line (its front edge shares the stop line; the outer side shares the edge line)
     fill(rectOf(P(BOX1 - 0.2, l0 + 0.25), P(BOX1, HALF)));               // back line 20 cm
     if (!full) fill(rectOf(P(STOP, 0.25), P(BOX1, 0.4)));                  // inner side 15 cm
-    world.scooterBoxes.push({ rect: rectOf(P(STOP, l0), P(BOX1, HALF)), ix, axis: dz !== 0 ? 'v' : 'h' });
+    world.scooterBoxes.push({ rect: scooterBoxRect(ix, approach), ix, axis: dz !== 0 ? 'v' : 'h' });
     const m = P((STOP + BOX1) / 2 + 0.2, (l0 + HALF) / 2);
     decal('機車', m[0], m[1], dx, dz, 2.6);
     // 機慢車左轉待轉區: right-front of this approach, in the cross street just before its crosswalk. Riders
     // wait there facing left (the way they are turning), so the box sits in that direction's lanes.
-    const hx = -rx, hz = -rz;                                              // heading after the turn
-    if (oneWayIx(ix) && hz > 0) return;                                    // would face the wrong way down the one-way street
-    const H = (along, lat) => [cx + rx * along + dx * lat, cz + rz * along + dz * lat];
-    const hr = rectOf(H(HOOK0, 2.2), H(HOOK1, 5.4));
+    const hook = hookBox(ix, approach);
+    if (!hook) return;                                                     // would face the wrong way down the one-way street
+    const hr = hook.rect;
     rectOutline(white, hr[0], hr[2], hr[1], hr[3], 0.15);
-    const hc = H((HOOK0 + HOOK1) / 2, 3.8);
-    decal('待轉區', hc[0], hc[1], hx, hz, 2.4);
+    decal('待轉區', hook.at[0], hook.at[1], hook.hx, hook.hz, 2.4);
+    world.hookBoxes.push(hook);
   };
   for (const ix of intersections) {
     if (ix.type === 'signal') {
@@ -362,15 +228,7 @@ export function buildWorld(scene, { walking = false } = {}) {
   }
 
   // red curbs: middle 34 m of selected block sides (rules.js checks these); yellow curbs are visual only
-  const curbSpots = [
-    ['h', G, 1, -G], ['h', -G, -1, G], ['v', -G, 1, G], ['v', 2 * G, -1, -G], ['h', 0, 1, G],
-    ['v', 0, -1, G], ['h', -2 * G, 1, -G], ['v', -2 * G, 1, -G],
-  ];
-  const curbSpan = (start) => [start + G / 2 - 17, start + G / 2 + 17];
-  for (const [axis, c, side, start] of curbSpots) {
-    const [from, to] = curbSpan(start);
-    redCurbs.push({ axis, c, side, from, to });
-  }
+  redCurbs.push(...RED_CURBS);
   const yellowCurbs = [['h', 0, -1, -2 * G], ['h', 0, -1, 0], ['v', 0, 1, -2 * G], ['h', 2 * G, -1, -G], ['v', G, -1, -2 * G], ['h', -G, 1, -2 * G], ['v', 2 * G, 1, G]];
 
   const markMat = (col) => new THREE.MeshBasicMaterial({ color: col });
@@ -381,18 +239,20 @@ export function buildWorld(scene, { walking = false } = {}) {
   // painted words: 慢 on the approaches to the school zone and the hot-spring street
   for (const [x, z, dx, dz] of [[-26, -G + 3, 1, 0], [-26, 3, 1, 0], [3, 24, 0, -1], [-3, -G - 24, 0, 1], [G + 24, -3, -1, 0], [G + 26, -G - 3, -1, 0], [G - 3, 26, 0, -1], [G + 3, 26, 0, -1], [-G + 16, -2 * G - 3, -1, 0], [-2 * G + 3, -2 * G + 22, 0, -1]]) decal('慢', x, z, dx, dz, 3.4);
   /* sidewalks / blocks */
-  const sideMat = toon(SIDE_C);
+  const pave = new Geo(), top = { ny: false, py: { geo: pave } }; // slab tops get the paving material
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
     const x0 = LINES[i] + HALF, x1 = LINES[i + 1] - HALF, z0 = LINES[j] + HALF, z1 = LINES[j + 1] - HALF;
-    kbox(B.solid, (x0 + x1) / 2, 0.1, (z0 + z1) / 2, x1 - x0, 0.2, z1 - z0, SIDE_C, 0, { ny: false });
+    kbox(B.solid, (x0 + x1) / 2, 0.1, (z0 + z1) / 2, x1 - x0, 0.2, z1 - z0, SIDE_C, 0, top);
     hull(B.outline, (x0 + x1) / 2, 0.1, (z0 + z1) / 2, x1 - x0, 0.2, z1 - z0, 0.08);
   }
   // outer sidewalks
   for (const s of [-1, 1]) {
-    kbox(B.solid, 0, 0.1, s * (CITY + SW / 2), 2 * (CITY + SW), 0.2, SW, SIDE_C, 0, { ny: false });
-    kbox(B.solid, s * (CITY + SW / 2), 0.1, 0, SW, 0.2, 2 * CITY, SIDE_C, 0, { ny: false });
+    kbox(B.solid, 0, 0.1, s * (CITY + SW / 2), 2 * (CITY + SW), 0.2, SW, SIDE_C, 0, top);
+    kbox(B.solid, s * (CITY + SW / 2), 0.1, 0, SW, 0.2, 2 * CITY, SIDE_C, 0, top);
   }
-  void sideMat;
+  scene.add(pave.mesh(pavement(SIDE_C)));
+  const lawn = new Geo(); // grass inside the blocks
+  const grass = (x0, z0, x1, z1, col = 0x86cf7c, y = 0.215) => lawn.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], undefined, col);
   // curb tops
   const curbTop = (axis, c, side, from, to, col) => {
     const len = to - from, off = c + side * (HALF + 0.15);
@@ -475,13 +335,14 @@ export function buildWorld(scene, { walking = false } = {}) {
     else if (kind === 'park') buildPark(a, b);
     else if (kind === 'market') buildMarket(a, b);
     else if (kind === 'police') buildPolice(a, b);
-    else if (kind === 'temple') buildTemple(a, b);
+    else if (kind === 'temple') buildTemple({ scene, B, world, colliders, a, b, G, signTex });
     else if (kind === 'tower') world.landmarks.push({ id: 'tower', name: '號誌塔', en: 'Signal Tower', ...signalTower(B, colliders, world.trees, a + G / 2, b + G / 2, G - 18) });
     if (kind) continue;
     if (arcadeNorth.has(key)) arcadeRow(B, R, colliders, { x0: a + HALF + SW + 0.3, x1: a + G - HALF - SW - 0.3, zFront: ZZ - HALF - SW - 0.3, dir: 1 });
     if (key in arcadeSouth) arcadeRow(B, R, colliders, { x0: a + HALF + SW + 0.3, x1: a + G - HALF - SW - 0.3, zFront: ZZ + HALF + SW + 0.3, dir: -1, store: arcadeSouth[key] });
     for (const ox of [0, 1, 2]) for (const oz of [0, 1, 2]) {
       if (ox === 1 && oz === 1) { // courtyard
+        grass(a + G / 2 - 11, b + G / 2 - 11, a + G / 2 + 11, b + G / 2 + 11);
         for (const [dx, dz] of [[-7, -6], [6, -7], [-6, 7], [7, 6], [0, 0]]) world.trees.push([a + G / 2 + dx, b + G / 2 + dz, 0.9 + R() * 0.35]);
         continue;
       }
@@ -522,9 +383,13 @@ export function buildWorld(scene, { walking = false } = {}) {
     flag.position.set(a + 15.5, 11, b + 30); scene.add(flag); world.flag = flag;
   }
   function buildPark(a, b) {
-    const pond = new THREE.Mesh(new THREE.CircleGeometry(12, 40), new THREE.MeshToonMaterial({ color: 0x6cc6f0, gradientMap: toon(0xffffff).gradientMap }));
+    grass(a + 11, b + 11, a + G - 11, b + G - 11);
+    const path = (x0, z0, x1, z1) => grass(x0, z0, x1, z1, 0xe9d7b0, 0.222); // gravel paths past the pond
+    path(a + 11, b + 16.5, a + G - 11, b + 19.5); path(a + G - 27, b + 11, a + G - 24, b + G - 11); path(a + 11, b + G - 21, a + G - 11, b + G - 18);
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(12, 40), water(0x4fb0dc));
     const ox = a + G / 2 - 5, oz = b + G / 2 + 3;
-    pond.rotation.x = -Math.PI / 2; pond.scale.set(1.3, 1, 1); pond.position.set(ox, 0.23, oz); scene.add(pond);
+    pond.rotation.x = -Math.PI / 2; pond.scale.set(1.3, 1, 1); pond.position.set(ox, 0.24, oz); scene.add(pond);
+    const bank = new THREE.Mesh(new THREE.RingGeometry(11.9, 12.7, 40), toon(0xcfc6b4)); bank.rotation.x = -Math.PI / 2; bank.scale.set(1.3, 1, 1); bank.position.set(ox, 0.245, oz); scene.add(bank);
     colliders.circles.push({ x: ox, z: oz, r: 12 });
     // pavilion
     const px = a + G - 18, pz = b + 18;
@@ -569,36 +434,6 @@ export function buildWorld(scene, { walking = false } = {}) {
     for (const ry of [0, Math.PI]) { const gate = new THREE.Mesh(new THREE.PlaneGeometry(16, 3), gateMat); gate.position.set(sx, 7.5, gz + (ry ? -0.03 : 0.03)); gate.rotation.y = ry; scene.add(gate); }
     for (const dx of [-8.5, 8.5]) { mbox(sx + dx, 4.6, gz, 0.8, 9, 0.8, 0xc8283c, 0.06); colliders.circles.push({ x: sx + dx, z: gz, r: 0.6 }); }
   }
-  function buildTemple(a, b) {
-    const cx = a + G / 2, hz = b + G / 2 + 9;
-    const plaza = new THREE.Mesh(new THREE.PlaneGeometry(G - 24, G - 22), toon(0xd9a184)); plaza.rotation.x = -Math.PI / 2; plaza.position.set(cx, 0.22, b + G / 2); scene.add(plaza);
-    for (const dx of [-1, 1]) for (const z of [b + 20, b + G - 16]) world.trees.push([cx + dx * (G / 2 - 16), z, 1.05]);
-    mbox(cx, 3.2, hz, 24, 6, 12, 0xc8423d, 0.14);
-    colliders.boxes.push({ x0: cx - 12, x1: cx + 12, z0: hz - 6, z1: hz + 6 });
-    mbox(cx, 0.3, hz, 26, 0.6, 14, 0xe9dccb, 0.08);
-    mbox(cx, 6.6, hz, 28, 0.9, 15, 0xe0762a, 0.12);
-    mbox(cx, 7.7, hz, 20, 1.6, 9, 0xe0762a, 0.12);
-    mbox(cx, 8.7, hz, 21, 0.5, 1, 0x2f8f6a, 0.08);
-    for (const s of [-1, 1]) { // swallow-tail ridge ends
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.5, 3.2, 6), toon(0x2f8f6a)); tail.position.set(cx + s * 11.2, 9.4, hz); tail.rotation.z = -s * 0.9; outline(tail, 1.1); scene.add(tail);
-      kbox(B.glow, cx + s * 3, 9.3, hz, 0.9, 0.9, 0.9, [2.6, 1.8, 0.4]);
-    }
-    const doorTex = signTex('晴空宮', '#a52a26', '#ffe08a', false);
-    const door = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.8), new THREE.MeshBasicMaterial({ map: doorTex })); door.position.set(cx, 5.1, hz - 6.1); door.rotation.y = Math.PI; scene.add(door);
-    for (const dx of [-8, -3, 3, 8]) mbox(cx + dx, 3, hz - 6.4, 0.8, 5.4, 0.8, 0xa52a26, 0.06);
-    // gate
-    const gz = b + 12;
-    for (const s of [-1, 1]) { mbox(cx + s * 7, 3.5, gz, 1, 7, 1, 0xc8423d, 0.08); colliders.circles.push({ x: cx + s * 7, z: gz, r: 0.8 }); }
-    mbox(cx, 7.3, gz, 17, 1, 1.4, 0xe0762a, 0.1);
-    const gs = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.4), new THREE.MeshBasicMaterial({ map: doorTex })); gs.position.set(cx, 6.2, gz - 0.55); gs.rotation.y = Math.PI; scene.add(gs);
-    // incense burner + lanterns
-    cyl(B.solid, cx, 0.2, hz - 12, 1.4, 1.1, 1.6, 12, 0x8a6a3a);
-    colliders.circles.push({ x: cx, z: hz - 12, r: 1.6 });
-    kbox(B.glow, cx, 2, hz - 12, 0.7, 0.7, 0.7, [2.5, 1.2, 0.3]);
-    B.steam(cx - 0.4, hz - 12.4, cx + 0.4, hz - 11.6, 1.9, 6, 0.9, 4, 0.55);
-    for (let k = -4; k <= 4; k++) B.lantern(cx + k * 2.4, 6.15, hz - 6.9, 0.9, 0xffb0a0, 0.5);
-    world.temple = { x: cx, z: hz };
-  }
   function buildPolice(a, b) {
     const x = a + G / 2, z = b + 30;
     for (let dx = -G / 2 + 16; dx <= G / 2 - 16; dx += 11) world.trees.push([x + dx, b + G - 18, 0.9 + R() * 0.3]); // 派出所後方綠帶
@@ -616,9 +451,8 @@ export function buildWorld(scene, { walking = false } = {}) {
     r: new THREE.Color(2.6, 0.16, 0.1), y: new THREE.Color(2.8, 1.7, 0.2), g: new THREE.Color(0.15, 2.3, 1.15), off: new THREE.Color(0x1f2a24),
   };
   const lampSpots = [];
-  const approaches = APPROACH;
   const placeSignal = (ix, ap) => {
-    const [dx, dz] = approaches[ap];
+    const [dx, dz] = APPROACH[ap];
     const rx = -dz, rz = dx; // right vector
     const axis = dz !== 0 ? 'v' : 'h';
     const cornerX = ix.cx - dx * (HALF + 2.5) + rx * (HALF + 2), cornerZ = ix.cz - dz * (HALF + 2.5) + rz * (HALF + 2);
@@ -652,17 +486,17 @@ export function buildWorld(scene, { walking = false } = {}) {
   for (const ix of intersections) {
     if (ix.type === 'signal') {
       for (const ap of ['N', 'S', 'E', 'W']) {
-        const [dx, dz] = approaches[ap];
-        // skip approaches that come from outside the road network
-        const fromX = ix.cx - dx * 20, fromZ = ix.cz - dz * 20;
-        const info = roadInfo(fromX, fromZ);
-        if (info.type !== 'road' || (oneWayIx(ix) && ap === 'S')) continue;
-        placeSignal(ix, ap);
+        if (hasApproach(ix, ap)) placeSignal(ix, ap); // skip approaches that come from outside the road network
+        if (hasApproach(ix, ap) && hookBox(ix, ap)) { // 機慢車兩段左轉, before the scooter box on the driver's right
+          const [dx, dz] = APPROACH[ap], along = BOX1 + 6.5, lat = HALF + 1.4, ry = Math.atan2(-dx, -dz);
+          const x = ix.cx - dx * along - dz * lat, z = ix.cz - dz * along + dx * lat;
+          B.prop('pole', x, z, 0.25, () => { cyl(B.solid, x, 0, z, 0.08, 0.08, 2.4, 6, POLE_C); S.rect(x + Math.sin(ry) * 0.1, 3.0, z + Math.cos(ry) * 0.1, 1.0, 1.3, ry, S.hookTurn(), 0.05); });
+        }
       }
     } else if (ix.type === 'stop') {
       const ap = ix.minor === 'h' ? (ix.cx > 0 ? 'E' : 'W') : (ix.cz > 0 ? 'S' : 'N');
       if (oneWayIx(ix) && ap === 'S') continue;
-      const [dx, dz] = approaches[ap];
+      const [dx, dz] = APPROACH[ap];
       const rx = -dz, rz = dx;
       // 停車再開 level with the stop line (§58); the painted 停 just before it (§177)
       signPost(ix.cx - dx * (STOP + 0.2) + rx * (HALF + 1.4), ix.cz - dz * (STOP + 0.2) + rz * (HALF + 1.4), S.stop(), Math.atan2(-dx, -dz), 2.3, 'oct');
@@ -766,89 +600,77 @@ export function buildWorld(scene, { walking = false } = {}) {
       const a = LINES[k] + HALF + 12, b = LINES[k + 1] - HALF - 12;
       for (let t = a; t <= b; t += 12) {
         const off = c + s * (HALF + 2.6);
-        const v = [off, t], h = [t, off];
         const isTree = ((t / 12) | 0) % 2 === 0;
-        for (const [x, z] of [v, h]) {
+        for (const [x, z, vert] of [[off, t, true], [t, off, false]]) {
           if (Math.abs(x) > CITY + SW || Math.abs(z) > CITY + SW) continue;
           // Keep the sightline down the market sidewalk clear for the three parking examples.
           if (walking && z === G + HALF + 2.6 && x >= -160 && x <= -115) continue;
           if (inOld(x, z)) continue;
           if (isTree && arcadeTree(x, z)) continue;
-          if (isTree) world.trees.push([x, z, 0.75 + R() * 0.25]); else lamps.push([x, z]);
+          if (isTree) world.trees.push([x, z, 0.75 + R() * 0.25, vert && c === 0]); else lamps.push(vert ? [x, z, -s, 0] : [x, z, 0, -s]); // lamp arms reach over the road
         }
       }
     }
   }
   // outskirts trees
-  for (let k = 0; k < 200; k++) {
-    const ang = R() * Math.PI * 2, rad = CITY + 14 + R() * 330;
+  for (let k = 0; k < 420; k++) {
+    const ang = R() * Math.PI * 2, rad = CITY + 14 + R() * 360;
     const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad;
     const m = Math.max(Math.abs(x), Math.abs(z));
     if (x >= JUNCTION - 2 && Math.abs(z) < 19) continue;
     if (m < CITY + SW + 8) continue;                     // never inside / next to the street grid
     if (m > RING_IN - 6 && m < RING_OUT + 6) continue;
-    if (Math.abs(x) < 10 || Math.abs(z) < 10) continue;
+    if (Math.abs(x) < 10 || Math.abs(z) < 10 || inPaddy(x, z)) continue;
     if (x > -2 * G - 12 && x < -G + 12 && z > -2 * G - 53 && z < -2 * G - 4) continue; // old-street plaza
     world.trees.push([x, z, 1.2 + R() * 1.2]);
   }
 
-  // instanced trees, bucketed per quadrant (kit.js instancedTiles) so each bucket is frustum-culled; the
-  // three canopy tints are instance colours of one mesh. Outskirts trees get their own buckets (tight
-  // bounds for the city ones) and cast no shadow (the ±70 m sun-shadow box rarely reaches them).
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Sc = new THREE.Vector3(), P = new THREE.Vector3(), Eu = new THREE.Euler();
-  const CANOPY = [0x5fbf6a, 0x7ed07a, 0xf4a6c0].map(h => new THREE.Color(h));
-  const treeItems = world.trees.map(([x, z, s]) => {
-    const it = { x, z, s, kind: R() < 0.12 ? 2 : R() < 0.5 ? 0 : 1, rot: R() * 3 };
+  // instanced trees, bucketed per quadrant (kit.js instancedTiles) so each bucket is frustum-culled.
+  // 中山路 is lined with royal palms; everything else gets rounded broadleaf crowns.
+  const treeItems = world.trees.map(([x, z, s, palm]) => {
+    const it = { x, z, s, palm, kind: R() < 0.1 ? 2 : [0, 1, 3, 0, 4][Math.floor(R() * 5)], rot: R() * 6.28 };
+    if (palm) it.kind = 3;
     // street / courtyard trees topple when hit hard; the big outskirts trees and banyans stay put
-    if (s < 1.15) it.prop = B.prop('tree', x, z, 0.5 * s + 0.2, () => {});
+    if (s < 1.15) it.prop = B.prop('tree', x, z, palm ? 0.4 : 0.5 * s + 0.2, () => {});
     else colliders.circles.push({ x, z, r: 0.5 * s + 0.2, kind: 'tree' });
     return it;
   });
-  const bindInst = (tiles) => { for (const { mesh, items } of tiles) items.forEach((it, n) => { if (it.prop) it.prop.inst.push({ im: mesh, n }); }); };
-  const trunkGeo = new THREE.CylinderGeometry(0.25, 0.35, 2.6, 7, 1, true), canGeo = new THREE.IcosahedronGeometry(2.2, 1);
-  const trunkMat = toon(0x9a6b4c), canMat = toon(0xffffff, { unique: true });
-  for (const outer of [false, true]) {
-    const list = treeItems.filter(t => (Math.max(Math.abs(t.x), Math.abs(t.z)) > CITY + SW + 4) === outer);
-    bindInst(instancedTiles(scene, trunkGeo, trunkMat, list, (t, m) => m.compose(P.set(t.x, 1.3 * t.s + 0.2, t.z), Q.identity(), Sc.set(t.s, t.s, t.s)), { shadow: !outer }));
-    bindInst(instancedTiles(scene, canGeo, canMat, list, (t, m) => m.compose(P.set(t.x, 3.6 * t.s + 0.2, t.z), Q.setFromEuler(Eu.set(0, t.rot, 0)), Sc.set(t.s * 1.1, t.s, t.s * 1.1)), { shadow: !outer, color: (t) => CANOPY[t.kind] }));
-    bindInst(instancedTiles(scene, canGeo, OUTLINE, list, (t, m) => m.compose(P.set(t.x, 3.6 * t.s + 0.2, t.z), Q.setFromEuler(Eu.set(0, t.rot, 0)), Sc.set(t.s * 1.16, t.s * 1.06, t.s * 1.16)), { receive: false }));
-  }
+  const bindInst = (mesh, items) => items.forEach((it, n) => { if (it.prop) it.prop.inst.push({ im: mesh, n }); });
+  plant(scene, treeItems, { isOuter: (t) => Math.max(Math.abs(t.x), Math.abs(t.z)) > CITY + SW + 4, onInst: bindInst });
 
-  const lampHeadMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.5, 1.2) });
-  world.lampHeadMat = lampHeadMat;
-  const lampItems = lamps.map(([x, z]) => ({ x, z, prop: B.prop('lamp', x, z, 0.35, () => {}) }));
-  bindInst(instancedTiles(scene, new THREE.CylinderGeometry(0.1, 0.14, 6, 6), toon(POLE_C), lampItems, (l, m) => m.makeTranslation(l.x, 3, l.z)));
-  bindInst(instancedTiles(scene, new THREE.IcosahedronGeometry(0.4, 1), lampHeadMat, lampItems, (l, m) => m.makeTranslation(l.x, 6.1, l.z), { receive: false }));
+  // street lamps: tapered post, curved arm over the road, flat LED head
+  const post = new Geo(), head = new Geo();
+  cyl(post, 0, 0, 0, 0.085, 0.13, 6.2, 8, POLE_C, { caps: false }); cyl(post, 0, 0, 0, 0.2, 0.24, 0.5, 8, 0x59637f);
+  for (const [z0, y0, z1, y1] of [[0, 6.15, 0.35, 6.62], [0.35, 6.62, 1.1, 6.86], [1.1, 6.86, 2.1, 6.9]]) beam(post, [0, y0, z0], [0, y1, z1], 0.12, POLE_C);
+  kbox(post, 0, 6.93, 2.35, 0.4, 0.1, 1.05, 0x59637f);
+  kbox(head, 0, 6.86, 2.35, 0.32, 0.06, 0.9, 0xffffff);
+  const lampHeadMat = world.lampHeadMat = new THREE.MeshBasicMaterial();
+  const lampItems = lamps.map(([x, z, dx, dz]) => ({ x, z, ry: Math.atan2(dx, dz), prop: B.prop('lamp', x, z, 0.35, () => {}) }));
+  const lampAt = (l, m) => m.makeRotationY(l.ry).setPosition(l.x, 0.2, l.z);
+  for (const { mesh, items } of instancedTiles(scene, post.build(), new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toon(0xffffff).gradientMap }), lampItems, lampAt, { shadow: true })) bindInst(mesh, items);
+  for (const { mesh, items } of instancedTiles(scene, head.build(), lampHeadMat, lampItems, lampAt, { receive: false })) bindInst(mesh, items);
+  world.lamps = lamps.map(([x, z, dx, dz]) => [x + dx * 2.35, z + dz * 2.35]);
 
-  /* distant mountains (merged) & clouds (instanced puffs) */
-  const MTN = [0x4aa990, 0x66cbb9, 0x65aedc];
-  for (let k = 0; k < 26; k++) {
-    const ang = (k / 26) * Math.PI * 2 + R() * 0.2, rad = 520 + R() * 160;
-    const h = 70 + R() * 130, r = 80 + R() * 90, mx = Math.cos(ang) * rad, mz = Math.sin(ang) * rad, ry = R() * 3;
-    if (mx > JUNCTION && Math.abs(mz) < r + 28) continue;
-    cyl(B.solidNS, mx, -2, mz, 0, r, h, 7, MTN[k % 3], { ry });
-    if (h > 150) cyl(B.solidNS, mx, h * 0.72 - 2.05, mz, 0, r * 0.28, h * 0.28 + 0.05, 7, 0xffffff, { ry });
-  }
-  const puffs = [];
-  world.clouds = [];
-  for (let k = 0; k < 22; k++) {
-    const n = 4 + Math.floor(R() * 4), c = { x: (R() - 0.5) * 1200, y: 110 + R() * 70, z: (R() - 0.5) * 1200, speed: 1.5 + (k % 3), puffs: [] };
-    for (let q = 0; q < n; q++) { const p = { dx: q * 10 - n * 5, dy: R() * 6, dz: (R() - 0.5) * 10, r: 8 + R() * 10 }; c.puffs.push(puffs.length); puffs.push(p); }
-    world.clouds.push(c);
-  }
-  const cloudMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: toon(0xffffff).gradientMap, emissive: 0x8899bb, emissiveIntensity: 0.35 });
-  const cloudMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), cloudMat, puffs.length);
-  cloudMesh.frustumCulled = false;
-  scene.add(cloudMesh);
-  const placeClouds = () => {
-    for (const c of world.clouds) for (const i of c.puffs) {
-      const p = puffs[i];
-      M.compose(P.set(c.x + p.dx, c.y + p.dy, c.z + p.dz), Q.identity(), Sc.set(p.r, p.r * 0.7, p.r));
-      cloudMesh.setMatrixAt(i, M);
+  ridges(B.solidNS);
+  farms();
+  if (!lawn.empty) scene.add(lawn.mesh(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toon(0xffffff).gradientMap })));
+
+  /** 三合院 farmhouses among the paddies: red brick, black-tiled roofs, a threshing yard open towards the city */
+  function farms() {
+    for (const [x, z, ry] of [[-F0 - 46, 12, Math.PI / 2], [-F0 - 100, -210, Math.PI / 2], [12, F0 + 58, Math.PI], [212, F0 + 60, Math.PI], [-12, -F0 - 60, 0]]) {
+      const T = frame(x, 0, z, ry), part = (lx, lz, w, d, h) => {
+        const q = T(lx, h / 2, lz); mbox(q[0], q[1], q[2], w, h, d, 0xb9563b, 0.08, ry);
+        const r = T(lx, h, lz); hipRoof(B.solid, r[0], r[1], r[2], w, d, 1.7, 0x4a4650, 0.7, ry, 0x8a5a42);
+        const quarter = Math.abs(Math.sin(ry)) > 0.5, hw = (quarter ? d : w) / 2, hd = (quarter ? w : d) / 2;
+        colliders.boxes.push({ x0: q[0] - hw, x1: q[0] + hw, z0: q[2] - hd, z1: q[2] + hd, kind: 'building' });
+      };
+      part(0, -7, 20, 7, 3.6); part(-8, 3, 5, 12, 3); part(8, 3, 5, 12, 3);
+      const y = T(0, 0, 4), yard = Math.abs(Math.sin(ry)) > 0.5 ? [15, 21] : [21, 15];
+      lawn.quad([y[0] - yard[0] / 2, 0.02, y[2] + yard[1] / 2], [y[0] + yard[0] / 2, 0.02, y[2] + yard[1] / 2], [y[0] + yard[0] / 2, 0.02, y[2] - yard[1] / 2], [y[0] - yard[0] / 2, 0.02, y[2] - yard[1] / 2], undefined, 0xd8c7a6);
+      for (const [lx, w] of [[0, 1.8], [-5.6, 1.2], [5.6, 1.2]]) { const q = T(lx, lx ? 2 : 1.35, -3.46); kbox(B.solid, q[0], q[1], q[2], w, lx ? 1.1 : 2.5, 0.08, lx ? 0x5b7d78 : 0x5a2f1f, ry); }
+      for (const lx of [-1.6, 1.6]) { const q = T(lx, 2.9, -3.2); B.lantern(q[0], q[1] + 0.6, q[2], 0.7, 0xffb0a0, 0.6); }
     }
-    cloudMesh.instanceMatrix.needsUpdate = true;
-  };
-  placeClouds();
+  }
 
   /* bake all batches */
   for (const d of textDecals) {
@@ -898,17 +720,12 @@ export function buildWorld(scene, { walking = false } = {}) {
     }
   };
   world.setNight = (k) => {
-    world.lampHeadMat.color.setRGB(1.2 + k * 2.2, 1.1 + k * 1.8, 0.9 + k * 1.0);
-    cloudMat.emissive.setHex(k > 0.5 ? 0x334477 : 0x8899bb);
+    world.lampHeadMat.color.setRGB(0.85 + k * 1.5, 0.86 + k * 1.05, 0.84 + k * 0.4);
     B.setNight(k);
     roadSigns.mat.color.setScalar(1 - k * 0.28);
   };
-  let cloudT = 0;
   world.update = (t, dt) => {
     world.updateSignals(t);
-    for (const c of world.clouds) { c.x += dt * c.speed; if (c.x > 650) c.x = -650; }
-    cloudT += dt;
-    if (cloudT > 0.1) { cloudT = 0; placeClouds(); }
     B.update(t, dt);
     if (world.drinkSpot) world.drinkSpot.ring.material.opacity = 0.55 + Math.sin(t * 4) * 0.3;
     if (world.flag) world.flag.rotation.y = Math.sin(t * 2) * 0.3;

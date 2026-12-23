@@ -1,24 +1,29 @@
 # -*- coding: utf-8 -*-
 """罰單物語 靜態網站產生器。
 
-用法：python3 tools/build.py
+用法：python3 tools/build.py [--force-art]
 產生：index.html、play/、violations/、各違規獨立頁、sitemap.xml、robots.txt、404.html、
-      assets/js/violations-data.js、assets/js/sectools-data.js、assets/img/og.png、assets/img/favicon.svg
+      assets/js/violations-data.js、assets/js/sectools-data.js、assets/img/favicon.svg、README 裡的違規數量
+      assets/img/og.png 與 PNG 圖示只在輸入改變時重畫（見 tools/art/manifest.json），--force-art 可強制重畫
+
+同樣的輸入在任何機器上都要產生同樣的檔案，CI 會重跑本檔並檢查 git 有沒有差異；
+因此輸出不可使用今天的日期或本機環境，日期一律取自 notices.py 的 REVIEWED。
 
 網站配色與排版見 assets/css/site.css、home.css。
 本檔負責結構、內嵌 SVG（號誌與印章）與 OG 圖。
 """
-import datetime
 import hashlib
+import inspect
 from pathlib import Path
 import html
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from notices import NOTICES, REVIEWED, TABLE
-from violations_data import VIOLATIONS, CATEGORIES, LAW_PCODE, SEARCH_ALIASES, REAL_LIFE, rarity  # noqa: E402
+from violations_data import VIOLATIONS, PLAYABLE, CATEGORIES, LAW_PCODE, SEARCH_ALIASES, REAL_LIFE, rarity  # noqa: E402
 from guides_data import GUIDES  # noqa: E402
 from sectools_data import SECTOOLS, SECTOOLS_ALL, SECTOOLS_BY_ID, SECTOOLS_CATS, SECTOOLS_FEATURED, SECTOOLS_FOOTER, SECTOOLS_FOR_VIOLATION  # noqa: E402
 BY_SLUG = {v['slug']: v for v in VIOLATIONS}
@@ -27,10 +32,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 BASE_URL = "https://fines.sectools.tw"
 SITE_NAME = "罰單物語"
 SITE_EN = "FINES"
-TODAY = datetime.date.today().isoformat()
-YEAR = datetime.date.today().year
+YEAR = REVIEWED[:4]                          # 不用今天的年份，否則跨年時輸出會無故改變
 THEME_COLOR = "#0c0e10"
-PUBLISHED = "2026-12-08"                     # 網站首次上線日（JSON-LD datePublished）
+PUBLISHED = "2026-12-08"                     # 網站首次上線日（JSON-LD datePublished；較晚新增的頁面用各自的 published）
 GITHUB_REPO = "stwater20/fines"
 GITHUB_URL = f"https://github.com/{GITHUB_REPO}"
 SECTOOLS_URL = "https://sectools.tw/"
@@ -59,7 +63,6 @@ def phr(text):
     """html-escape，並在詞組邊界插入 <wbr>（不改變文字內容）。"""
     global _PHRASE_RE
     if _PHRASE_RE is None:
-        import re
         _PHRASE_RE = re.compile("|".join(map(re.escape, _PHRASE_HEADS)))
     out = e(text)
     return _PHRASE_RE.sub(lambda m: m.group(0) if m.start() == 0 or not ("\u3400" <= out[m.start() - 1] <= "\u9fff") else "<wbr>" + m.group(0), out)
@@ -223,7 +226,13 @@ def nav(prefix, active=""):
 </header>"""
 
 
-def footer(prefix, support=""):
+# SecTools.tw 共用的小額贊助連結，樣式在 site.css（.st-support）
+SUPPORT = ('<div class="st-support"><a class="st-coffee" href="https://sectools.tw/support" target="_blank" rel="noopener noreferrer">'
+           '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h14v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 10h2a3 3 0 0 1 0 6h-2M6 5V3m4 2V2m4 3V3"/></svg>'
+           '<span>小額贊助</span></a></div>')
+
+
+def footer(prefix):
     lts = "".join(f'<span class="f-lt" style="--d:{d}s">{lantern()}</span>' for d in (-1.1, -2.6, -0.4))
     return f"""<footer class="foot">
   <div class="foot-lts" aria-hidden="true">{lts}</div>
@@ -237,7 +246,7 @@ def footer(prefix, support=""):
       <span class="st-mark" aria-hidden="true">{use("i-shield")}</span>
       <span class="st-txt"><span>由 <b>SecTools.tw</b> 維護</span><small>第一個繁體中文開源資安推廣網站</small></span>
     </a>
-    {gh_star()}{support}
+    {gh_star()}{SUPPORT}
   </div>
   {foot_more()}
   <p class="foot-copy"><span>© {YEAR} <a href="{SECTOOLS_URL}" target="_blank" rel="noopener">SecTools.tw</a></span><span>{SITE_NAME} {SITE_EN}</span><span>Coded by <a href="{AUTHOR_URL}" target="_blank" rel="noopener">Sean S. Chen</a></span><span><a href="{GITHUB_URL}/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a></span></p>
@@ -274,7 +283,8 @@ def card(v, prefix, *, searchable=False):
     search = ""
     if searchable:
         aliases = e(" ".join(SEARCH_ALIASES.get(v["slug"], [])))
-        search = f' data-slug="{v["slug"]}" data-aliases="{aliases}"'
+        site_only = "" if v in PLAYABLE else " data-site-only"      # site.js：不列入「遊戲收藏」總數
+        search = f' data-slug="{v["slug"]}" data-aliases="{aliases}"{site_only}'
     return f"""<a class="vcard r{r}"{search} href="{prefix}violations/{v['slug']}/">
   <div class="vcard-top">{icon(v['category'])}<span class="vcard-cat">{CATEGORIES[v['category']]}</span>{stars(r)}</div>
   <h3>{phr(v['name'])}</h3>
@@ -291,25 +301,7 @@ def asset(path):
 
 # ---------------------------------------------------------------- pages
 
-SUPPORT_STYLE = """<style>
-/* SecTools.tw support */
-.st-support { display: flex; justify-content: center; align-items: center; box-sizing: border-box; width: auto; padding: 0; }
-.st-support a.st-coffee {
-  display: inline-flex; align-items: center; justify-content: center;
-  box-sizing: border-box; max-width: 100%; width: fit-content; min-height: 44px;
-  padding: 8px; gap: 6px; border: 0; border-radius: 4px;
-  background: transparent; color: inherit; text-decoration: none; text-transform: none;
-  font: 500 14px/1.4 system-ui, sans-serif; letter-spacing: normal; white-space: nowrap;
-}
-.st-support a.st-coffee svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; }
-.st-support a.st-coffee span { font: inherit; color: inherit; letter-spacing: inherit; }
-.st-support a.st-coffee:hover { background: transparent; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-.st-support a.st-coffee:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-@media print { .st-support, a.st-coffee { display: none; } }
-</style>"""
-
 def build_home():
-    support = '<div class="st-support"><a class="st-coffee" href="https://sectools.tw/support" target="_blank" rel="noopener noreferrer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h14v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 10h2a3 3 0 0 1 0 6h-2M6 5V3m4 2V2m4 3V3"/></svg><span>小額贊助</span></a></div>'
     prefix = ""
     desc = "罰單物語是台灣 3D 交通教育遊戲。開車、騎機車，或當行人觀察違停，從模擬罰單學習交通安全。可查闖紅燈、超速、未禮讓行人等違規的法條與罰鍰。"
     title = f"{SITE_NAME}｜3D 開放世界交通違規遊戲 × 台灣罰單圖鑑"
@@ -335,7 +327,8 @@ def build_home():
         (kc("Q", "/", "E"), "左／右方向燈"),
         (kc("B"), "安全帶／安全帽"),
         (kc("C"), "切換視角"),
-        (kc("N"), "切換日夜"),
+        (kc("L"), "開關頭燈"),
+        (kc("N"), "切換白天／黃昏／夜晚／雨天"),
         (kc("P"), "拿起／放下手機"),
         (kc("H"), "喇叭"),
         (kc("R"), "模擬檢舉"),
@@ -413,9 +406,9 @@ def build_home():
     <button type="button" class="close-how" aria-label="關閉玩法說明" hidden>×</button>
     <div class="how-intro">
       <img src="assets/img/hero-game-960.jpg" width="960" height="600" alt="晴空市中正路的遊戲畫面">
-      <p>先繫上安全帶！第一次來，可以選「晴空集星」，照雷達上的星星走，依序開過夜市、商圈和號誌塔。市區有油門輔助，記得自己打方向燈、煞車停等紅燈。<br>想自己逛就選「自由探索」，也能挑戰連續守法駕駛 500 公尺。遇到警車攔停，依提示停車收單，再到<a href="violations/">違規圖鑑</a>查原因。</p>
+      <p>先繫上安全帶！第一次來，可以選「晴空集星」，照雷達上的星星走，依序開過夜市、商圈和號誌塔。市區有油門輔助，記得自己打方向燈、煞車停等紅燈。天黑、下雨或進隧道前，先開頭燈。<br>想自己逛就選「自由探索」，也能挑戰連續守法駕駛 500 公尺。遇到警車攔停，依提示停車收單，再到<a href="violations/">違規圖鑑</a>查原因。</p>
     </div>
-    <p class="role-how"><a href="play/?mode=tunnel">雪山隧道</a>　繫好安全帶，按住油門往頭城。隧道內保持車道，小型車與前車至少相距 50 公尺。遊戲路程已縮短。<br><a href="play/?role=scooter">機車上路</a>　按 B 或點「安全帽」戴好再出發。<a href="violations/#scooter">看機車罰單</a><br><a href="play/?role=walk">行人檢舉</a>　W／S 前後走，A／D 轉向。靠近紅標車，面向目標按 R 或點「檢舉」。只記錄遊戲成績。</p>
+    <p class="role-how"><a href="play/?mode=tunnel">雪山隧道</a>　繫好安全帶，按住油門往頭城。隧道內保持車道，小型車與前車至少相距 50 公尺。遊戲路程已縮短。<br><a href="play/?role=scooter">機車上路</a>　按 B 或點「安全帽」戴好再出發。看到兩段左轉標誌，先直行到待轉區。<a href="violations/#scooter">看機車罰單</a><br><a href="play/?role=walk">行人檢舉</a>　W／S 前後走，A／D 轉向。靠近紅標車，面向目標按 R 或點「檢舉」。只記錄遊戲成績。</p>
     <div class="modes" hidden>
       <button type="button" aria-controls="keyboard">鍵盤操作</button>
       <button type="button" aria-controls="touch">手機操作</button>
@@ -480,18 +473,18 @@ def build_home():
 </section>
 
 </main>
-{footer(prefix, support=support)}
+{footer(prefix)}
 </body>
 </html>
 """
     write("index.html", head(title=title, desc=desc, path="/", prefix=prefix, jsonld=ld, theme=THEME_COLOR,
-                              extra_head=f'{SUPPORT_STYLE}<link rel="stylesheet" href="{asset("assets/css/home.css")}">\n') + body)
+                              extra_head=f'<link rel="stylesheet" href="{asset("assets/css/home.css")}">\n') + body)
 
 
 def build_index():
     prefix = "../"
     title = f"台灣交通違規罰單圖鑑｜{len(VIOLATIONS)} 種違規罰鍰、法條與情境 {YEAR}｜{SITE_NAME}"
-    desc = f"整理 {len(VIOLATIONS)} 種常見台灣交通違規：闖紅燈、紅燈右轉、超速、未禮讓行人、酒駕、手持手機等，每一項都有法條、罰鍰範圍與實際情境說明。"
+    desc = f"整理 {len(VIOLATIONS)} 種常見台灣交通違規：闖紅燈、超速、未禮讓行人、酒駕、拒絕酒測、無照駕駛、手持手機等，每一項都有法條、罰鍰範圍與實際情境說明。"
     groups = ""
     for key, label in CATEGORIES.items():
         items = [v for v in VIOLATIONS if v["category"] == key]
@@ -548,6 +541,32 @@ def breadcrumb(items):
         {"@type": "ListItem", "position": i + 1, "name": n, "item": BASE_URL + p} for i, (n, p) in enumerate(items)]}
 
 
+def split_table(v):
+    """快速解答下方的對照表（split）、補充說明與其他查核來源（refs），沒有就回傳空字串。"""
+    out = ""
+    if v.get("split"):
+        rows = "".join(f"<div><dt>{e(k)}</dt><dd>{e(val)}</dd></div>" for k, val in v["split"])
+        out += (f'<p>{e(v["split_h"])}</p>' if v.get("split_h") else "") + f'<dl class="fine-split">{rows}</dl>'
+    if v.get("split_note"):
+        out += f'<p>{e(v["split_note"])}</p>'
+    if v.get("refs"):
+        out += "<p>查核來源　" + " · ".join(f'<a href="{e(url)}" target="_blank" rel="noopener">{e(name)}</a>' for name, url in v["refs"]) + "</p>"
+    return out
+
+
+def game_block(v):
+    """「在遊戲中會怎麼觸發？」；只收錄在網站的項目改為說明遊戲為什麼沒有。"""
+    is_scooter = v["category"] == "scooter"
+    if v in PLAYABLE:
+        return f"""<h2>{ORN}{phr('在遊戲中會怎麼觸發？')}</h2>
+      <p>{e(v['game'])}</p>
+      <p>以上是遊戲判定，實際執法以政府法規為準。<a href="../../game-rules/">看完整說明</a></p>
+      <a class="btn-primary sm" href="../../play/{'?role=scooter' if is_scooter else ''}">{use("i-play")}<span>{'進入機車模式' if is_scooter else '進入城市試試看'}</span></a>"""
+    return f"""<h2>{ORN}{phr('這一項只收錄在圖鑑')}</h2>
+      <p>{e(v['site_note'])}</p>
+      <a class="btn-primary sm" href="../../play/">{use("i-play")}<span>到晴空市練習守法</span></a>"""
+
+
 def build_violation(v, idx):
     prefix = "../../"
     r = rarity(v)
@@ -562,7 +581,6 @@ def build_violation(v, idx):
     answer = f"依道路交通管理處罰條例{v['article']}，{v['name']}處{fine_text(v)}罰鍰。" + (f"{v['extra']}。" if v["extra"] else "")
     desc = f"{q0}罰多少？{answer}{v['summary']}"[:150]
     is_yield = v["slug"] == "pedestrian-yield"
-    is_scooter = v["category"] == "scooter"
     if is_yield:
         title = "未禮讓行人罰多少？汽車、機車罰鍰與停讓規定｜罰單物語"
         answer = ("未停讓行人的法定罰鍰為新臺幣 1,200 至 6,000 元。依第 44 條第 2 項的一般情形，"
@@ -582,6 +600,8 @@ def build_violation(v, idx):
       </dl>
       <p>本項應接受道安講習。若經當場舉發並符合第 63 條等記點條件，依基準表記 3 點。大型重型機車原則上比照小型車。涉及視障者特別規定或肇事致人傷亡，另見第 44 條第 3、4 項。</p>
       <p>查核來源　<a href="https://laws.gov.taipei/Law/File/0000427700#page=89">統一裁罰基準表第 89 頁（PDF）</a> · <a href="{TABLE}">查最新附表</a></p>"""
+    else:
+        quick += split_table(v)
     aka = "".join(f"<span>{e(x)}</span>" for x in aliases)
     detail = ('<p class="ticket-sum">一般情形在期限內繳納或到案，<b>汽車 6,000 元、普通重型機車 1,200 元</b>。'
               '<a href="#qa-h">查看再犯與其他情形</a></p>' if is_yield else
@@ -591,7 +611,7 @@ def build_violation(v, idx):
         "alternativeHeadline": f"{q0}罰多少？", "keywords": ", ".join(aliases + [v["name"], v["article"], "罰鍰", "交通罰單"]),
         "description": desc, "inLanguage": "zh-TW", "url": BASE_URL + path, "dateModified": REVIEWED,
         "image": BASE_URL + "/assets/img/og.png",
-        "author": AUTHOR, "publisher": PUBLISHER, "datePublished": PUBLISHED,
+        "author": AUTHOR, "publisher": PUBLISHER, "datePublished": v.get("published", PUBLISHED),
         "mainEntityOfPage": {"@type": "WebPage", "@id": BASE_URL + path},
         "about": {"@type": "Legislation", "name": "道路交通管理處罰條例", "legislationIdentifier": v["article"], "url": law_url(v)},
     }, {
@@ -601,7 +621,8 @@ def build_violation(v, idx):
     scen = "\n".join(f'<li><h3>{phr(t)}</h3><p>{e(d)}</p></li>' for t, d in v["scenarios"])
     tips = "\n".join(f"<li>{e(t)}</li>" for t in v["tips"])
     faq_html = "\n".join(f'<details><summary>{e(q)}</summary><p>{e(ans)}</p></details>' for q, ans in faq)
-    related = [x for x in VIOLATIONS if x["category"] == v["category"] and x is not v]
+    related = [BY_SLUG[slug] for slug in v.get("related", [])]
+    related += [x for x in VIOLATIONS if x["category"] == v["category"] and x is not v and x not in related]
     if len(related) < 3:
         related += [x for x in VIOLATIONS if x not in related and x is not v][: 3 - len(related)]
     rel_html = "".join(card(x, prefix) for x in related[:3])
@@ -646,10 +667,7 @@ def build_violation(v, idx):
     </section>
 
     <section class="block game-block">
-      <h2>{ORN}{phr('在遊戲中會怎麼觸發？')}</h2>
-      <p>{e(v['game'])}</p>
-      <p>以上是遊戲判定，實際執法以政府法規為準。<a href="../../game-rules/">看完整說明</a></p>
-      <a class="btn-primary sm" href="../../play/{'?role=scooter' if is_scooter else ''}">{use("i-play")}<span>{'進入機車模式' if is_scooter else '進入城市試試看'}</span></a>
+      {game_block(v)}
     </section>
 
     <section class="block">
@@ -706,7 +724,7 @@ def build_play():
     importmap = f"""<script type="importmap">{json.dumps({"imports": imports}, separators=(",", ":"))}</script>
 <link rel="stylesheet" href="../{asset("assets/css/game.css")}">
 """
-    links = "".join(f'<a href="../violations/{v["slug"]}/">{e(v["name"])}</a>' for v in VIOLATIONS)
+    links = "".join(f'<a href="../violations/{v["slug"]}/">{e(v["name"])}</a>' for v in PLAYABLE)
     body = f"""<body class="game">
 <div id="app">
   <canvas id="scene" aria-label="3D 遊戲畫面"></canvas>
@@ -760,10 +778,18 @@ def guide_cards(prefix, items=None):
     return out
 
 
+def dates_table(rows):
+    """新制專題的施行日期對照表。"""
+    trs = "".join(f'<tr role="row"><td role="cell">{e(what)}</td><td role="cell" class="art">{e(art)}</td><td role="cell" class="num">{e(day)}</td></tr>' for what, art, day in rows)
+    return (f'<section class="block"><h2>{ORN}先看日期</h2><div class="table-wrap"><table class="ftable" role="table"><thead role="rowgroup"><tr role="row">'
+            '<th role="columnheader" scope="col">內容</th><th role="columnheader" scope="col">條文</th><th role="columnheader" scope="col">施行日（2026 年）</th></tr></thead>'
+            f'<tbody role="rowgroup">{trs}</tbody></table></div></section>')
+
+
 def build_guides():
     prefix = "../"
-    title = f"交通專題｜民眾檢舉、台灣三寶、機車停等區、行人優先｜{SITE_NAME}"
-    desc = "罰單物語交通專題：民眾檢舉怎麼運作、台灣三寶行為與罰則、機車停等區與兩段式左轉、行人優先新制，一次看懂台灣路上的眉角。"
+    title = f"交通專題｜{'、'.join(g['topic'] for g in GUIDES)}｜{SITE_NAME}"
+    desc = "罰單物語交通專題：2026 年 12 月 31 日交通新制、民眾檢舉怎麼運作、台灣三寶行為與罰則、機車停等區與兩段式左轉、行人優先新制，一次看懂台灣路上的眉角。"
     ld = [{
         "@context": "https://schema.org", "@type": "CollectionPage", "name": title, "url": BASE_URL + "/guides/",
         "description": desc, "inLanguage": "zh-TW", "publisher": PUBLISHER,
@@ -786,7 +812,7 @@ def build_guides():
     for g in GUIDES:
         p2 = "../../"
         path = f"/guides/{g['slug']}/"
-        secs = ""
+        secs = dates_table(g["dates"]) if g.get("dates") else ""
         for h, text, rel in g["sections"]:
             links = "".join(f'<a class="chip-v" href="../../violations/{r}/">{e(BY_SLUG[r]["short"])} · {fine_text(BY_SLUG[r]).replace("新臺幣 ", "NT$ ")}</a>' for r in rel)
             if g["slug"] == "pedestrian-first" and h == "怎樣才算停讓？":
@@ -794,17 +820,11 @@ def build_guides():
             secs += f'<section class="block"><h2>{ORN}{phr(h)}</h2><p>{e(text)}</p>{f"<div class=chips-v>{links}</div>" if links else ""}</section>'
         faq_html = "".join(f'<details><summary>{e(q)}</summary><p>{e(a)}</p></details>' for q, a in g["faq"])
         others = [x for x in GUIDES if x is not g]
-        source = ""
-        if g["slug"] == "scooter-box-and-hook-turn":
-            source = '另見<a href="https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=K0040013&amp;flno=99">道路交通安全規則第 99 條</a>。'
-        elif g["slug"] == "citizen-reporting":
-            source = '可檢舉項目請核對<a href="https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=K0040012&amp;flno=7-1">第 7 條之 1</a>。'
-        role_query = {"citizen-reporting": "?role=walk", "scooter-box-and-hook-turn": "?role=scooter"}.get(g["slug"], "")
         ld2 = [{
             "@context": "https://schema.org", "@type": "Article", "headline": g["title"], "description": g["desc"],
             "inLanguage": "zh-TW", "url": BASE_URL + path, "dateModified": REVIEWED, "image": BASE_URL + "/assets/img/og.png",
-            "author": AUTHOR, "publisher": PUBLISHER, "datePublished": PUBLISHED,
-        "mainEntityOfPage": {"@type": "WebPage", "@id": BASE_URL + path},
+            "author": AUTHOR, "publisher": PUBLISHER, "datePublished": g.get("published", PUBLISHED),
+            "mainEntityOfPage": {"@type": "WebPage", "@id": BASE_URL + path},
         }, {
             "@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
                 {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in g["faq"]],
@@ -816,9 +836,9 @@ def build_guides():
   <article class="guide">
     <header class="page-head left"><p class="eyebrow">{e(g['kicker'])}</p><h1>{phr(g['title'])}</h1><p class="lead">{e(g['desc'])}</p></header>
     {secs}
-    <section class="block game-block"><h2>{ORN}{phr('到晴空市親身體驗')}</h2><p>從駕駛、騎士與行人的角度認識道路風險。遊戲採簡化判定，實際處罰請以政府法規為準。<a href="../../game-rules/">看完整說明</a></p><a class="btn-primary sm" href="../../play/{role_query}">{use("i-play")}<span>開始遊戲</span></a></section>
+    <section class="block game-block"><h2>{ORN}{phr('到晴空市親身體驗')}</h2><p>從駕駛、騎士與行人的角度認識道路風險。遊戲採簡化判定，實際處罰請以政府法規為準。<a href="../../game-rules/">看完整說明</a></p><a class="btn-primary sm" href="../../play/{g.get("role", "")}">{use("i-play")}<span>開始遊戲</span></a></section>
     <section class="block"><h2>{ORN}常見問題</h2><div class="faq">{faq_html}</div></section>
-    <p class="note">本文供交通安全學習參考。{source}法規可能修正，請以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" target="_blank" rel="noopener">全國法規資料庫</a>為準。最後更新：<time datetime="{REVIEWED}">{REVIEWED}</time></p>
+    <p class="note">本文供交通安全學習參考。{g.get("source", "")}法規可能修正，請以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" target="_blank" rel="noopener">全國法規資料庫</a>為準。最後更新：<time datetime="{REVIEWED}">{REVIEWED}</time></p>
   </article>
   <section class="vgroup"><h2 class="vgroup-h"><span>其他專題</span></h2><div class="ggrid">{guide_cards(p2, others)}</div></section>
 </main>
@@ -881,12 +901,13 @@ def build_sitemap():
 
 
 def build_js_data():
+    """只匯出遊戲能觸發的違規，圖鑑總數與「全圖鑑」成就才集得滿。"""
     data = [{
         "slug": v["slug"], "name": v["name"], "short": v["short"], "category": v["category"],
         "categoryName": CATEGORIES[v["category"]], "article": v["article"], "fine": v["fine"],
         "extra": v["extra"], "summary": v["summary"], "rarity": rarity(v),
         "remind": REAL_LIFE[v["slug"]],
-    } for v in VIOLATIONS]
+    } for v in PLAYABLE]
     write("assets/js/violations-data.js",
           "// 由 tools/build.py 產生，請勿手動編輯\nexport const VIOLATIONS = "
           + json.dumps(data, ensure_ascii=False, indent=1) + ";\n"
@@ -899,13 +920,58 @@ def build_js_data():
           + "export const ST = Object.fromEntries(SECTOOLS.map(s => [s.id, s]));\n")
 
 
+# ---------------------------------------------------------------- PNG（只在輸入改變時重畫）
+
+ART_MANIFEST = "tools/art/manifest.json"
+
+
+class ArtUnavailable(Exception):
+    """這台機器缺少重畫圖片需要的套件或字型。"""
+
+
+def art_digest(draw, inputs):
+    """繪圖程式碼＋輸入（字串或檔案路徑）的雜湊。不看輸出檔，因為字型與 Pillow 版本會讓位元組不同。"""
+    h = hashlib.sha256(inspect.getsource(draw).encode())
+    for item in inputs:
+        h.update(b"\0" + (item.read_bytes() if isinstance(item, Path) else str(item).encode()))
+    return h.hexdigest()[:16]
+
+
+def build_art(force=False):
+    """依 ART_MANIFEST 判斷要不要重畫 PNG。回傳無法重畫的項目（該重畫但這台機器做不到）。"""
+    root = Path(ROOT)
+    jobs = [
+        ("icons", build_icons, [], ["favicon-48.png", "apple-touch-icon.png", "icon-192.png", "icon-512-maskable.png"]),
+        ("og", build_og, [root / "tools/art/og-game.jpg", SITE_NAME, len(VIOLATIONS)], ["og.png"]),
+    ]
+    path = root / ART_MANIFEST
+    done = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    failed = []
+    for name, draw, inputs, outputs in jobs:
+        digest = art_digest(draw, inputs)
+        if not force and done.get(name) == digest and all((root / "assets/img" / f).exists() for f in outputs):
+            continue
+        try:
+            draw()
+        except (ImportError, ArtUnavailable) as err:
+            failed.append(f"{'、'.join(outputs)}（{err}）")
+            continue
+        done[name] = digest
+        print("重畫 " + "、".join(outputs))
+    write(ART_MANIFEST, json.dumps(done, indent=2, sort_keys=True) + "\n")
+    return failed
+
+
+def build_readme():
+    """README 的違規數量：<!-- n:site -->34<!-- /n -->（網站收錄）、<!-- n:game -->（遊戲可觸發）。"""
+    counts = {"site": len(VIOLATIONS), "game": len(PLAYABLE)}
+    text = (Path(ROOT) / "README.md").read_text(encoding="utf-8")
+    write("README.md", re.sub(r"(<!-- n:(\w+) -->)\d+(<!-- /n -->)", lambda m: f"{m[1]}{counts[m[2]]}{m[3]}", text))
+
+
 def build_og():
     """1200×630 分享圖：遊戲實際畫面（tools/art/og-game.jpg）＋左側白色漸層上的標題、印章與號誌色條。"""
-    try:
-        from PIL import Image, ImageDraw, ImageFilter, ImageFont
-    except ImportError:
-        print("Pillow 不存在，略過 og.png")
-        return
+    from PIL import Image, ImageDraw, ImageFont
     W, H = 1200, 630
     S = 2
     w, h = W * S, H * S
@@ -928,8 +994,8 @@ def build_og():
         f_mid = ImageFont.truetype(font_path, 36 * S)
         f_en = ImageFont.truetype(font_path, 24 * S)
         f_seal = ImageFont.truetype(font_path, 54 * S)
-    except OSError:
-        f_big = f_mid = f_en = f_seal = ImageFont.load_default()
+    except OSError:                          # 預設字型沒有中文，畫出來會是缺字方框
+        raise ArtUnavailable(f"找不到中文字型 {font_path}") from None
     # 號誌三色條
     for k, col in enumerate(((232, 52, 58), (255, 194, 26), (18, 161, 80))):
         d.rounded_rectangle(((80 + k * 46) * S, 92 * S, (116 + k * 46) * S, 104 * S), radius=6 * S, fill=col)
@@ -971,13 +1037,9 @@ def build_favicon():
 
 
 def build_icons():
-    """PNG 圖示（Google 搜尋結果 favicon 48px、iOS 主畫面 180px、PWA 192/512px）與 site.webmanifest。
+    """PNG 圖示（Google 搜尋結果 favicon 48px、iOS 主畫面 180px、PWA 192/512px）。
     以與 favicon.svg 相同的幾何筆畫繪製「罰」字印章。"""
-    try:
-        from PIL import Image, ImageDraw
-    except ImportError:
-        print("Pillow 不存在，略過 PNG 圖示")
-        return
+    from PIL import Image, ImageDraw
 
     def seal(size, pad=0.0, bg=None):
         k = 8                                   # 8 倍繪製再縮小
@@ -1019,6 +1081,9 @@ def build_icons():
     seal(180, pad=0.08, bg=(243, 247, 252, 255)).convert("RGB").save(os.path.join(out, "apple-touch-icon.png"), optimize=True)
     seal(192).save(os.path.join(out, "icon-192.png"), optimize=True)
     seal(512, pad=0.1, bg=(243, 247, 252, 255)).save(os.path.join(out, "icon-512-maskable.png"), optimize=True)
+
+
+def build_webmanifest():
     manifest = {
         "name": f"{SITE_NAME} {SITE_EN}", "short_name": SITE_NAME, "lang": "zh-Hant-TW",
         "description": "3D 開放世界交通違規遊戲 × 台灣罰單圖鑑與交通知識",
@@ -1083,7 +1148,7 @@ def build_learn():
   </section>
 
   <section class="block" id="quiz">
-    <div class="l-head"><small>CHAPTER 04</small><h2>罰多少？快問快答</h2><p>從 {len(VIOLATIONS)} 種違規隨機出 6 題，猜猜看法定罰鍰是多少。</p></div>
+    <div class="l-head"><small>CHAPTER 04</small><h2>罰多少？快問快答</h2><p>從 {len(PLAYABLE)} 種違規隨機出 6 題，猜猜看法定罰鍰是多少。</p></div>
     <div class="quiz" id="quiz-app" aria-live="polite">
       <div class="quiz-start"><span class="qs-lt" aria-hidden="true">{lantern("lt-svg", "?")}</span><p class="q-big">你對罰單金額的<wbr>直覺準不準？</p><button class="btn-primary" type="button" data-act="start"><span>開始測驗</span></button></div>
     </div>
@@ -1246,6 +1311,9 @@ if __name__ == "__main__":
     build_notices()
     build_sitemap()
     build_favicon()
-    build_icons()
-    build_og()
-    print(f"built {len(VIOLATIONS)} violation pages")
+    build_webmanifest()
+    build_readme()
+    missing = build_art(force="--force-art" in sys.argv[1:])
+    print(f"built {len(VIOLATIONS)} violation pages（遊戲可觸發 {len(PLAYABLE)} 種）")
+    if missing:
+        sys.exit("以下圖片的輸入已改變，但這台機器無法重畫，請在有 Pillow 與中文字型的 macOS 上重跑並一起提交：\n  " + "\n  ".join(missing))

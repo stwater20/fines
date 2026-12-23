@@ -114,14 +114,21 @@ export class TiledGeo {
   }
 }
 
+/* Small detail (outlines of trees, parked scooters) is cut into 72 m cells that switch off beyond `far` metres. */
+const LOD = [];
+const cellKey = (x, z) => Math.floor(x / 72 + 40) * 100 + Math.floor(z / 72 + 40);
+export function updateLOD(x, z, reach = 1) {
+  for (const o of LOD) { const c = o.mesh.boundingSphere, d = Math.hypot(c.center.x - x, c.center.z - z) - c.radius; o.mesh.visible = d < o.far * reach; }
+}
+
 /**
  * Instanced props bucketed per tile: items → one InstancedMesh per tile (frustum-culled by its own
  * instance bounds). place(item, matrix) fills the matrix; color(item) → THREE.Color | null.
  * pad widens the bounds for instances that move a little afterwards (swaying lanterns).
  */
-export function instancedTiles(scene, geometry, material, items, place, { color = null, shadow = false, receive = true, pad = 0, key = null } = {}) {
+export function instancedTiles(scene, geometry, material, items, place, { color = null, shadow = false, receive = true, pad = 0, key = null, far = 0 } = {}) {
   const groups = new Map();
-  for (const it of items) { const k = key ? key(it) : tileKey(it.x, it.z); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); }
+  for (const it of items) { const k = key ? key(it) : (far ? cellKey : tileKey)(it.x, it.z); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); }
   const out = [], M = new THREE.Matrix4();
   for (const [, list] of [...groups].sort((a, b) => a[0] - b[0])) {
     const im = new THREE.InstancedMesh(geometry, material, list.length);
@@ -129,6 +136,7 @@ export function instancedTiles(scene, geometry, material, items, place, { color 
     im.castShadow = shadow; im.receiveShadow = receive;
     im.computeBoundingSphere();
     if (pad && im.boundingSphere) im.boundingSphere.radius += pad;
+    if (far) LOD.push({ mesh: im, far });
     scene.add(im);
     out.push({ mesh: im, items: list });
   }

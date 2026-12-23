@@ -48,7 +48,7 @@ export class TunnelTrip {
     if (this.run && this.run.dir !== dir) this.reset();
     if (info.inside) {
       if (!this.run && distance < 4 && p.vx * dir > 0) this.run = { dir, lane, mistake: '' };
-      const warning = !p.belt ? '請繫安全帶' : p.phone ? '請收起手機' :
+      const warning = !p.belt ? '請繫安全帶' : p.lights === false ? '請開頭燈' : p.phone ? '請收起手機' :
         Math.abs(Math.abs(p.z) - BORE) < .18 || (this.run && lane !== this.run.lane) ? '隧道內禁止變換車道' :
         gap < 50 ? '請拉開車距' : p.kmh > TUBE.limit ? '請減速至時速 90 以下' : p.kmh < TUBE.min ? '正常車流最低時速 70' :
         p.drunk > 0 || wanted || p.vx * dir < 0 ? '請遵守行車規定' : '';
