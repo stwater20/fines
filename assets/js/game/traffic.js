@@ -460,7 +460,7 @@ export class Traffic {
   draw(view, { night, rain, blink, t, fx }) {
     const F = this.fleets;
     for (const k in F) F[k].begin();
-    const seen = (o, m) => { const dx = o.x - view.x, dz = o.z - view.z, a = dx * view.fx + dz * view.fz; return a > -45 && dx * dx + dz * dz < m * m; };
+    const seen = (o, m) => { const dx = o.x - view.x, dz = o.z - view.z, a = dx * view.fx + dz * view.fz; return a > -(view.back || 45) && dx * dx + dz * dz < m * m; };
     const on = Math.max(night, rain * 0.8), head = 0.8 + on * 1.7, tail = 0.5 + on * 0.75;
     for (const c of this.cars) {
       if (c.label) { c.label.position.set(c.x, (c.model === 'bus' ? 4.6 : 3.3), c.z); c.label.visible = seen(c, 200); }

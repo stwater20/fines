@@ -1434,3 +1434,27 @@ body.is-touch #ui #st-lamp { display: none; }
 }
 /* 五個分頁：窄螢幕與橫向手機只留短名 */
 @media (max-width: 760px), (max-height: 480px) { #ui .seg .lg { display: none; } }
+
+/* ---------------------------------------------------------------- 駕駛座視角 */
+#ui .view-btn { display: none; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 22px; color: var(--hud-fg); font: 700 14px/1 var(--sans); cursor: pointer; pointer-events: auto; }
+#ui .view-btn .ico { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#ui .view-btn:focus-visible { outline: 3px solid var(--lantern-hi); outline-offset: 2px; }
+body.is-touch #ui .view-btn { display: inline-flex; }
+body.cockpit #scene { cursor: grab; }
+body.cockpit #scene:active { cursor: grabbing; }
+/* 時速、地圖和警示燈都在車上的儀表與導航螢幕，畫面只留路名與速限 */
+body.cockpit:not(.is-touch) #ui :is(.radar, .dash, .keys-hint, .q-row.sub), body.cockpit:not(.is-touch) #ui.role-car .cluster { display: none; }
+body.cockpit:not(.is-touch) #ui .cluster { min-width: 170px; padding: 9px 16px; border-radius: 20px; }
+body.cockpit:not(.is-touch) #ui .street { margin: 0; }
+body.cockpit #ui .money { min-width: 0; padding: 7px 14px 8px; border-radius: 18px; }
+body.cockpit #ui .money :is(.m-lab, .m-count, .w-lab) { display: none; }
+body.cockpit #ui .wanted { margin-top: 3px; padding-top: 5px; }
+/* 手機：儀表留在車上，直向時把地圖移到左上，才不會蓋住儀表 */
+body.cockpit.is-touch #ui .cluster { display: none; }
+@media (orientation: landscape) { body.cockpit.is-touch #ui .radar { display: none; } }
+@media (orientation: portrait) {
+  body.is-touch #ui .view-btn { width: 44px; justify-content: center; padding: 0; border-radius: 50%; }
+  body.is-touch #ui .view-btn span { display: none; }
+  body.cockpit.is-touch #ui .hud-bl { top: calc(122px + var(--sat)); bottom: auto; flex-direction: column-reverse; }
+  body.cockpit.is-touch #ui .radar .status { display: none; }
+}

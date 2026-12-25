@@ -19,6 +19,7 @@ import { Rules } from './rules.js';
 import { Chaos } from './chaos.js';
 import { UI, storeSave } from './ui.js';
 import { Sound } from './audio.js';
+import { Cockpit } from './cockpit.js';
 import { ACHIEVEMENTS, SKINS, isUnlocked } from './progress.js';
 import { BY_SLUG } from '../violations-data.js';
 import { radioLine } from './radio.js';
@@ -67,6 +68,8 @@ scene.add(sunL, sunL.target);
 let tier = -1;
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
 composer.addPass(new RenderPass(scene, camera));
+const cockpit = walking ? null : new Cockpit(role, document.createElement('canvas')); // the driver's-seat view
+if (cockpit) { cockpit.from = camera; composer.addPass(cockpit); }
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.6, 0.5, 1.35);
 const bloomSize = bloom.setSize.bind(bloom);
 bloom.setSize = (w, h) => { const k = TIERS[tier]?.bloom || 0.5; bloomSize(w * k, h * k); };
@@ -129,6 +132,7 @@ addEventListener('keyup', (e) => { if (KEYMAP[e.code]) input.keys[KEYMAP[e.code]
 addEventListener('blur', () => { for (const k in input.keys) input.keys[k] = false; });
 
 const ui = new UI(document.getElementById('ui'), input, role);
+if (cockpit) cockpit.mapTex.image = ui.el.minimap;
 const save = () => ui.save;
 const stats = () => ui.save.stats;
 const sound = new Sound();
@@ -142,7 +146,8 @@ function unlockAudio() {
 const audioEvents = ['keydown', 'pointerdown', 'pointerup'];
 for (const event of audioEvents) addEventListener(event, unlockAudio, true);
 
-const state = { paused: false, menu: false, garageCam: false, camMode: 0, clean: 0, shake: 0, zoneId: null, pending: [], dispatchAt: 0, tod: 0, hornElise: 0, sessionDrive: 0, pullStart: 0, achT: 0 };
+const SEAT = 3; // state.camMode of the driver's-seat view
+const state = { paused: false, menu: false, garageCam: false, camMode: 0, inside: false, clean: 0, shake: 0, zoneId: null, pending: [], dispatchAt: 0, tod: 0, hornElise: 0, sessionDrive: 0, pullStart: 0, achT: 0 };
 
 /* ---------------- player ---------------- */
 const player = {
@@ -183,6 +188,7 @@ function setSkin(id, color) {
     });
   }
   car.traverse(part => part.layers.enable(SHOWROOM));
+  if (cockpit) { cockpit.fit(id, color); state.inside = null; }
   if (!walking) car.add(headlight, headlight.target);
   scene.add(car);
   // footprint: a row of circles (see bodies); cars used to be one 2 m circle that scraped things it never touched
@@ -758,10 +764,53 @@ function clearView(ax, az, bx, bz, y) {
   }
   return Math.max(0.25, best);
 }
+/* the seats you can watch from; C goes round in this order */
+const VIEWS = walking ? [0] : [0, SEAT, 1, 2], VIEW_NAMES = ['後方遠', '後方近', '俯視', riding ? '騎士視角' : '駕駛座'];
+function setView(mode, say = true) {
+  state.camMode = VIEWS.includes(mode) ? mode : 0;
+  save().view = state.camMode === SEAT ? 'seat' : 'chase'; storeSave(save());
+  if (say) ui.info(`🎥 ${VIEW_NAMES[state.camMode]}${state.camMode === SEAT ? (coarse ? '，在畫面上滑動可以左右看' : '，按住滑鼠拖曳可以左右看') : ''}`);
+}
+/** hide the outside of the car (not its lamps) while the camera sits in it */
+function sitInside(on) {
+  if (state.inside === on) return;
+  const was = state.inside;
+  state.inside = on;
+  cockpit.enabled = on;
+  car.traverse(o => { if (o.isMesh || o.isSprite) { if (on) o.layers.disable(0); else o.layers.enable(0); } });
+  document.body.classList.toggle('cockpit', on);
+  sound.inside = on;
+  if (on) cockpit.reset();
+  else if (was) { camPos.set(player.x - Math.sin(player.h) * 6, 3, player.z - Math.cos(player.h) * 6); camLook.set(player.x, 1.4, player.z); }
+}
+let nearLamp = null, lampT = 0;
+function seatCamera(dt) {
+  if ((lampT -= dt) < 0) { // the street lamp whose light falls into the car
+    lampT = 0.08; nearLamp = null;
+    if (cur.night > 0.3) { let best = 11; for (const [x, z] of world.lamps) { const d = Math.hypot(x - player.x, z - player.z); if (d < best) { best = d; nearLamp = [x, z, (1 - d / 11) * cur.night]; } } }
+  }
+  const pd = police.active ? Math.hypot(police.x - player.x, police.z - player.z) : 99;
+  cockpit.update(dt, { p: player, car, camera, hemi, sun: sunL, sunDir: tmpV.copy(cur.sun).normalize(), night: cur.night, wet: mountainRoad(player.x, player.z) && player.x > PORTAL && player.x < EXIT ? 0 : cur.wet,
+    blink: (blinkT % 0.8) < 0.4, limit: zoneAt(player.x, player.z).limit, shake: state.shake, lamp: nearLamp, police: Math.max(0, 1 - pd / 26) * (0.35 + cur.night * 0.65), calm: reducedMotion.matches });
+  state.shake = Math.max(0, state.shake - dt * 2.5);
+}
+if (cockpit) { // look around by dragging on the picture
+  let id = null, x = 0, y = 0;
+  canvas.addEventListener('pointerdown', (e) => { if (!state.inside || id != null) return; id = e.pointerId; x = e.clientX; y = e.clientY; cockpit.look.held = true; canvas.setPointerCapture?.(id); });
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== id) return;
+    const k = 2.6 / Math.max(500, innerWidth), L = cockpit.look;
+    L.dragYaw = THREE.MathUtils.clamp(L.dragYaw + (e.clientX - x) * k, -1.35, 1.35); L.dragPitch = THREE.MathUtils.clamp(L.dragPitch + (e.clientY - y) * k * 0.7, -0.5, 0.35);
+    x = e.clientX; y = e.clientY;
+  });
+  const drop = (e) => { if (e.pointerId === id) { id = null; cockpit.look.held = false; } };
+  canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop);
+}
 const camPos = new THREE.Vector3(player.x - 10.5, 4.6, player.z);
 const camLook = new THREE.Vector3(player.x + 4, 1.4, player.z);
 function updateCamera(dt) {
   const p = player, fx = Math.sin(p.h), fz = Math.cos(p.h);
+  if (cockpit) sitInside(state.camMode === SEAT && !state.garageCam);
   if (state.garageCam) {
     if (!showroom) {
       showroom = makeShowroom();
@@ -777,12 +826,13 @@ function updateCamera(dt) {
     camera.lookAt(p.x, 1.1, p.z);
     return;
   }
+  if (state.inside) return seatCamera(dt);
   const modes = walking ? [[4.6, 3.1, 3.5]]
     : riding ? [[6, 3.25, 4.5], [3.5, 2.55, 5], [.01, 36, 0]]
     : [[10.5, 4.6, 4], [6.5, 2.6, 6], [0.01, 42, 0]];
   // Ease the chase camera under the arch before entering either tube.
   const covered = p.x > PORTAL - 22 && p.x < EXIT + 22 && Math.abs(p.z) < 17;
-  const cam = covered && state.camMode === 2 ? 0 : state.camMode;
+  const cam = covered && state.camMode === 2 ? 0 : modes[state.camMode] ? state.camMode : 0;
   let [back, up, ahead] = modes[cam];
   const narrow = camera.aspect < 0.8 && state.camMode !== 2; // 直向手機：鏡頭拉高拉遠
   if (narrow) {
@@ -863,7 +913,7 @@ function handleTaps() {
     if (code === 'KeyP') { player.phone = !player.phone; sound.tick(); }
     if (code === 'KeyQ') { player.sigL = !player.sigL; player.sigR = false; sound.tick(); }
     if (code === 'KeyE') { player.sigR = !player.sigR; player.sigL = false; sound.tick(); }
-    if (code === 'KeyC') state.camMode = (state.camMode + 1) % 3;
+    if (code === 'KeyC') { setView(VIEWS[(VIEWS.indexOf(state.camMode) + 1) % VIEWS.length]); sound.tick(); }
     if (code === 'KeyM') { sound.setMuted(!sound.muted); ui.info(sound.muted ? '音效已關閉' : '音效已開啟'); }
     if (code === 'KeyL') { player.lights = !player.lights; sound.tick(); ui.info(player.lights ? '頭燈已開啟' : '頭燈已關閉'); }
     if (code === 'KeyN') changeTod();
@@ -949,7 +999,7 @@ function updateStreet(dt) {
   const rn = worldMod.roadNameAt ? worldMod.roadNameAt(player.x, player.z, player.h) : null;
   if (!rn) return; // 離開道路時保留上一條街名，避免閃爍
   const key = rn.zh + '|' + (rn.en || '');
-  if (key !== state.street) { state.street = key; ui.setStreet?.(rn); }
+  if (key !== state.street) { state.street = key; ui.setStreet?.(rn); cockpit?.setStreet(rn.zh); }
 }
 
 // Only show a countdown for the signal straight ahead on the current street.
@@ -1045,7 +1095,7 @@ async function reachToucheng() {
 }
 
 /* ---------------- loop ---------------- */
-let last = performance.now(), blinkT = 0, mmT = 0, frames = 0;
+let last = performance.now(), blinkT = 0, blinkOn = false, mmT = 0, frames = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
@@ -1053,7 +1103,7 @@ function frame(now) {
   if (choice !== 'auto') applyTier(tierOf(choice)); else if (!state.paused && !document.hidden) applyTier(governor.frame(now - last));
   last = now; ENV.time.value += dt; frames++;
   handleTaps();
-  if (!state.paused) world.time += dt;
+  if (!state.paused) world.time += dt; else sound.cabin(0, 0);
   world.update(world.time, dt);
   world.knock.update(dt, player);
   applyTod(dt);
@@ -1102,6 +1152,8 @@ function frame(now) {
     const routeHint = driveTunnel(res.info);
     ui.hint(routeHint || streetHint(res) || (sb ? '⚠ 三寶就在附近！按 <kbd>R</kbd> 用行車紀錄器檢舉' : ''));
     sound.engine(player.speed, input.keys.up);
+    sound.cabin(state.inside ? player.speed : 0, state.inside ? cur.wet : 0);
+    if (state.inside && blinkOn !== ((blinkT % 0.8) < 0.4)) { blinkOn = !blinkOn; if (player.sigL || player.sigR) sound.relay(blinkOn); }
     state.radioT = (state.radioT ?? 25) - dt;
     if (!res.info.mountain && state.radioT < 0) { state.radioT = 50 + Math.random() * 30; ui.radio(radioLine(save(), { clean: state.clean, night: TOD[state.tod].night > 0.5, wet: cur.wet > 0.5, drunk: player.drunk > 0 })); }
     state.achT -= dt;
@@ -1122,7 +1174,7 @@ function frame(now) {
       }
     }
   }
-  if (state.camOverride) state.camOverride(camera, dt); // debug / key-art camera (window.__fines)
+  if (state.camOverride) { if (cockpit) sitInside(false); state.camOverride(camera, dt); } // debug / key-art camera (window.__fines)
   else updateCamera(dt);
   frameCamera(dt);
   const p = player;
@@ -1141,9 +1193,11 @@ function frame(now) {
   if (mmT <= 0) {
     mmT = 0.1;
     ui.drawMinimap(player, police.active ? police : null, traffic.cars, walking ? null : world.drinkSpot, { tour, cases: patrol?.cases, amb: chaos.amb.active ? chaos.amb.mesh.position : null, temple: world.temple, cafe: world.cafe, reporters: chaos.reporters, districts: worldMod.DISTRICTS });
+    cockpit?.mapChanged();
   }
   if (state.paused && !state.garageCam && frames % 4) return; // a dialog covers the street: redraw it now and then
   drawStreet(dt, blink);
+  if (state.inside && !state.garageCam) cockpit.rearView(renderer, scene, car, [4, 3, 2, 2][tier]);
   composer.render();
 }
 const viewDir = new THREE.Vector3();
@@ -1158,18 +1212,20 @@ function drawStreet(dt, blink) {
     if (!walking && on > 0.2 && p.lights) fx.beam(p.x, p.z, p.h, p.half, riding ? 0.7 : 1.15, on * 0.8);
     if (police.active) { fx.blob(police.x, police.z, police.h, 1.25, 2.4, 0.44); if (on > 0.2) fx.beam(police.x, police.z, police.h, 2.16, 1, on); }
   }
+  if (state.inside) view.back = 95; // the mirrors look behind
   updateLOD(view.x, view.z, TIERS[tier].reach);
   traffic.draw(view, { night, rain: cur.wet, blink, t: world.time, fx });
   fx.update(dt, camera, innerHeight, TIERS[tier].rain);
 }
 requestAnimationFrame(frame);
-window.__fines = { player, police, state, world, traffic, rules, chaos, ui, camera, renderer, composer, get car() { return car; } };
+window.__fines = { player, police, state, world, traffic, rules, chaos, ui, camera, renderer, composer, cockpit, setView, get car() { return car; } };
 
 setInterval(() => storeSave(save()), 5000);
 addEventListener('pagehide', () => storeSave(save()));
 
 // A missing or unrecognized mode leaves both missions off (free drive).
 if (role === 'car') selectMode(params.get('mode'));
+if (cockpit && (params.get('view') === 'seat' || (save().view === 'seat' && !params.has('view')))) setView(SEAT, false);
 
 // 開發用：?debug 可從主控台觸發事件
 if (params.has('debug')) window.__game = { tunnel, patrol, rules, ui, state, challenge, tour, onViolation, issueTickets, police, radioLine, player, camera, scene, renderer, world, traffic, composer, fx, cur, ENV, governor, applyTod, checkpoint, roadblock, chaos, sound, drawStreet, get tier() { return tier; } };

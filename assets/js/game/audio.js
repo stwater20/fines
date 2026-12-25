@@ -33,9 +33,31 @@ export class Sound {
     const t = this.ctx.currentTime;
     const gear = speed % 14 / 14;
     this.eng.frequency.setTargetAtTime(55 + gear * 60 + speed * 1.6, t, 0.08);
-    this.engF.frequency.setTargetAtTime(300 + speed * 18 + (throttle ? 300 : 0), t, 0.1);
+    this.engF.frequency.setTargetAtTime((300 + speed * 18 + (throttle ? 300 : 0)) * (this.inside ? 0.55 : 1), t, 0.1); // muffled in the cabin
     this.engG.gain.setTargetAtTime(0.025 + (throttle ? 0.025 : 0) + Math.min(speed, 40) * 0.0008, t, 0.1);
   }
+
+  /** road and wind noise heard from the driver's seat, and rain on the roof */
+  cabin(speed, wet) {
+    if (!this.ctx) return;
+    if (!this.air) {
+      if (!speed && !wet) return;
+      const ctx = this.ctx, n = ctx.sampleRate * 2, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const loop = (type, freq) => {
+        const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+        s.buffer = b; s.loop = true; f.type = type; f.frequency.value = freq; g.gain.value = 0;
+        s.connect(f).connect(g).connect(this.master); s.start(); return { f, g };
+      };
+      this.air = loop('lowpass', 240); this.drum = loop('bandpass', 1900);
+    }
+    const t = this.ctx.currentTime;
+    this.air.f.frequency.setTargetAtTime(180 + speed * 14, t, 0.2);
+    this.air.g.gain.setTargetAtTime(Math.min(0.16, speed * 0.005), t, 0.2);
+    this.drum.g.gain.setTargetAtTime(wet * 0.05, t, 0.4);
+  }
+  /** the indicator relay behind the dashboard */
+  relay(on) { this.blip([on ? 1500 : 1100], 0.025, 'square', 0.03); }
 
   siren(on, distance = 50) {
     if (!this.ctx) return;

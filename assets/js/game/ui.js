@@ -82,6 +82,7 @@ export const SUPPORT_URL = 'https://sectools.tw/support';
 const supportLink = (label, cls = '') => `<a class="coffee ${cls}" href="${SUPPORT_URL}" target="_blank" rel="noopener noreferrer">${ICON.coffee}${label}</a>`;
 
 const ICON = {
+  view: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.6"/><path d="M3.4 10.6h6.1M14.5 10.6h6.1M12 14.6V21"/>'),
   helmet: svg('<path d="M3 16v-4a9 9 0 0 1 18 0h-9v4h8v3H5z"/>'),
   belt: svg('<circle cx="12" cy="4.8" r="2.4"/><path d="M6.6 21v-6.3a5.4 5.4 0 0 1 10.8 0V21"/><path d="m8.4 9.8 8 9"/>'),
   phone: svg('<rect x="7" y="2.6" width="10" height="18.8" rx="2.6"/><path d="M10.6 18.2h2.8"/>'),
@@ -185,6 +186,7 @@ export class UI {
           <small class="m-count" id="m-count">0 張罰單</small>
           <div class="wanted" id="wanted" role="img" aria-label="通緝等級 0"><span class="w-lab">通緝</span><span class="stars">${STAR.repeat(5)}</span></div>
         </div>
+        <button type="button" class="gl view-btn" id="view-btn" aria-label="切換視角">${ICON.view}<span>視角</span></button>
         <div class="keys-hint"><span><kbd>WASD</kbd>駕駛</span><span><kbd>Q E</kbd>方向燈</span><span><kbd>L</kbd>頭燈</span><span><kbd>Tab</kbd>選單</span><span><kbd>R</kbd>檢舉</span><span><kbd>H</kbd>喇叭</span><span><kbd>N</kbd>日夜</span><span><kbd>C</kbd>視角</span><span><kbd>M</kbd>音效</span></div>
       </div>
       <div class="hud hud-bl">
@@ -297,6 +299,8 @@ export class UI {
     this.refreshTotals();
     this.setupRole();
     this.setupTouch();
+    const view = $('#view-btn', root);
+    if (role === 'walk') view.remove(); else view.addEventListener('click', () => { input.tap('KeyC'); view.blur(); });
     if (role === 'car' && isTouch()) $('#belt-tip span', root).innerHTML = '點「安全帶」繫上';
   }
 
