@@ -370,6 +370,9 @@ def build_home():
       <a href="taipei/" class="mode">
         <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 1v4M9.5 5h5l-.6 3h-3.8zM9 8h6l-.8 4H9.8zM8.6 12h6.8l-.9 4H9.5zM8.5 16h7L17 22H7z"/></svg><strong>真實台北</strong><span>坐上駕駛座逛信義區</span>{use("i-play")}
       </a>
+      <a href="ride/" class="mode night-ride">
+        {use("i-moon")}<strong>星港夜騎</strong><span>騎重機穿越月灣大橋</span>{use("i-play")}
+      </a>
       <a href="play/?mode=stars" class="mode star-trip">
         <i aria-hidden="true">★</i><strong>晴空集星</strong><span>跟著雷達集滿 3 顆星</span>{use("i-play")}
       </a>
@@ -418,7 +421,7 @@ def build_home():
       <img src="assets/img/hero-game-960.jpg" width="960" height="600" alt="晴空市中正路的遊戲畫面">
       <p>先繫上安全帶！第一次來，可以選「晴空集星」，照雷達上的星星走，依序開過夜市、商圈和號誌塔。市區有油門輔助，記得自己打方向燈、煞車停等紅燈。天黑、下雨或進隧道前，先開頭燈。<br>想自己逛就選「自由探索」，也能挑戰連續守法駕駛 500 公尺。遇到警車攔停，依提示停車收單，再到<a href="violations/">違規圖鑑</a>查原因。</p>
     </div>
-    <p class="role-how"><a href="taipei/">真實台北</a>　依開放街圖重建的信義區。從市府路出發，跟著導航開到台北 101、國父紀念館等地標，按 G 換目的地，按 C 切換駕駛座與車外視角。<br><a href="play/?mode=tunnel">雪山隧道</a>　繫好安全帶，按住油門往頭城。隧道內保持車道，小型車與前車至少相距 50 公尺。遊戲路程已縮短。<br><a href="play/?role=scooter">機車上路</a>　按 B 或點「安全帽」戴好再出發。看到兩段左轉標誌，先直行到待轉區。<a href="violations/#scooter">看機車罰單</a><br><a href="play/?role=walk">行人檢舉</a>　W／S 前後走，A／D 轉向。靠近紅標車，面向目標按 R 或點「檢舉」。只記錄遊戲成績。</p>
+    <p class="role-how"><a href="ride/">星港夜騎</a>　跟著導航騎過 4.8 公里的晴空高架。按 A、D 變換車道，W 油門，S 煞車，C 切換巡航跟車。<br><a href="taipei/">真實台北</a>　依開放街圖重建的信義區。從市府路出發，跟著導航開到台北 101、國父紀念館等地標，按 G 換目的地，按 C 切換駕駛座與車外視角。<br><a href="play/?mode=tunnel">雪山隧道</a>　繫好安全帶，按住油門往頭城。隧道內保持車道，小型車與前車至少相距 50 公尺。遊戲路程已縮短。<br><a href="play/?role=scooter">機車上路</a>　按 B 或點「安全帽」戴好再出發。看到兩段左轉標誌，先直行到待轉區。<a href="violations/#scooter">看機車罰單</a><br><a href="play/?role=walk">行人檢舉</a>　W／S 前後走，A／D 轉向。靠近紅標車，面向目標按 R 或點「檢舉」。只記錄遊戲成績。</p>
     <div class="modes" hidden>
       <button type="button" aria-controls="keyboard">鍵盤操作</button>
       <button type="button" aria-controls="touch">手機操作</button>
@@ -713,18 +716,38 @@ def build_violation(v, idx):
           head(title=title, desc=desc, path=path, prefix=prefix, jsonld=ld, og_type="article") + body)
 
 
-def game_head():
+def game_head(folder="game"):
     """Import map and styles shared by the pages that run the game."""
     # A new entry URL alone would leave relative imports (including the HUD and car)
     # cached independently. Map their fully resolved local URLs as well.
     three = "https://cdn.jsdelivr.net/npm/three@0.160.0/"
     imports = {"three": three + "build/three.module.js", "three/addons/": three + "examples/jsm/"}
-    modules = sorted((Path(ROOT) / "assets/js/game").glob("*.js"))
-    for path in [f"assets/js/game/{m.name}" for m in modules] + ["assets/js/violations-data.js", "assets/js/sectools-data.js", "assets/js/rank-data.js"]:
+    modules = sorted((Path(ROOT) / "assets/js" / folder).glob("*.js"))
+    paths = [f"assets/js/{folder}/{m.name}" for m in modules]
+    if folder == "game":
+        paths.extend(["assets/js/violations-data.js", "assets/js/sectools-data.js", "assets/js/rank-data.js"])
+    else:
+        paths.append("assets/js/game/quality.js")
+    for path in paths:
         imports["../" + path] = "../" + asset(path)
     return f"""<script type="importmap">{json.dumps({"imports": imports}, separators=(",", ":"))}</script>
-<link rel="stylesheet" href="../{asset("assets/css/game.css")}">
+<link rel="stylesheet" href="../{asset(f"assets/css/{folder}.css")}">
 """
+
+
+def build_ride():
+    title = f"星港夜騎・第一人稱重機模擬｜{SITE_NAME}"
+    desc = "騎重機穿越晴空市的 4.8 公里夜間高架。觀察後照鏡、切換巡航跟車，依照導航與速限通過五個檢查點。"
+    ld = [{
+        "@context": "https://schema.org", "@type": "VideoGame", "name": f"{SITE_NAME}：星港夜騎",
+        "url": BASE_URL + "/ride/", "description": desc, "inLanguage": "zh-TW",
+        "image": BASE_URL + "/assets/img/og-ride.jpg", "gamePlatform": "Web browser",
+        "genre": ["Driving", "Simulation", "Educational"], "isAccessibleForFree": True,
+        "publisher": PUBLISHER, "author": AUTHOR,
+    }, breadcrumb([("首頁", "/"), ("星港夜騎", "/ride/")])]
+    body = (Path(ROOT) / "tools/ride.html").read_text(encoding="utf-8")
+    write("ride/index.html", head(title=title, desc=desc, path="/ride/", prefix="../", jsonld=ld,
+          image="og-ride.jpg", image_alt="騎重機沿晴空高架前往星港碼頭", extra_head=game_head("ride")) + body)
 
 
 def build_play():
@@ -973,7 +996,7 @@ def build_notices():
 
 
 def build_sitemap():
-    urls = ["/", "/play/", "/taipei/", "/violations/", "/learn/", "/stats/", "/ranking/", "/guides/"] + [f"/violations/{v['slug']}/" for v in VIOLATIONS] + [f"/guides/{g['slug']}/" for g in GUIDES]
+    urls = ["/", "/play/", "/taipei/", "/ride/", "/violations/", "/learn/", "/stats/", "/ranking/", "/guides/"] + [f"/violations/{v['slug']}/" for v in VIOLATIONS] + [f"/guides/{g['slug']}/" for g in GUIDES]
     urls += [f"/{slug}/" for slug in NOTICES]
     items = "\n".join(f"  <url><loc>{BASE_URL}{u}</loc></url>" for u in urls)
     write("sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{items}\n</urlset>\n')
@@ -1508,6 +1531,7 @@ if __name__ == "__main__":
         build_violation(v, i)
     build_play()
     build_taipei()
+    build_ride()
     build_guides()
     build_learn()
     build_stats()

@@ -932,7 +932,7 @@ export class UI {
       const links = roles.filter(([role]) => !this.site || role !== 'walk').map(([role, name]) => role === this.role
         ? `<strong aria-current="page">${name}</strong>`
         : `<a href="${role === 'car' ? './' : '?role=' + role}">${name}</a>`).join('');
-      body = `<nav class="switch-role" aria-label="切換身分">${links}${this.site ? '<a href="../play/">晴空市</a>' : '<a href="../taipei/">真實台北</a>'}<a href="${this.site ? '../play/' : ''}?mode=tunnel">雪山隧道</a><small>切換後重新出發，保留收藏</small></nav>
+      body = `<nav class="switch-role" aria-label="切換身分">${links}${this.site ? '<a href="../play/">晴空市</a>' : '<a href="../taipei/">真實台北</a>'}<a href="${this.site ? '../play/' : ''}?mode=tunnel">雪山隧道</a><a href="../ride/">星港夜騎</a><small>切換後重新出發，保留收藏</small></nav>
         <p class="menu-sum">收集進度 <b>${got}</b> / ${VIOLATIONS.length}　·　累計 NT$ ${fmt(s.total)}　·　${s.tickets} 張</p><div class="cgrid">${VIOLATIONS.map((v, k) => {
         const c = s.collected[v.slug];
         const no = `No.${String(k + 1).padStart(2, '0')} · ${v.categoryName}`;

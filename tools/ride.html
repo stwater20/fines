@@ -1,0 +1,70 @@
+<body class="ride" data-mode="loading">
+<canvas id="scene" aria-label="晴空高架第一人稱重機夜騎"></canvas>
+<div id="shade"></div>
+<div id="loading" role="status">
+  <b>FINES &nbsp; / &nbsp; NIGHT RIDE</b>
+  <p>正在點亮晴空市…</p>
+  <a href="../">回首頁</a>　<a href="./" hidden>重新載入</a>
+  <noscript>請啟用 JavaScript 與 WebGL。</noscript>
+</div>
+<header id="controls">
+  <button id="cruise" class="riding" aria-pressed="true" title="切換巡航跟車 (C)">
+    <svg viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0M7 11l-2-1m7-3V4m6 7 2-1M12 16l4-7"/><circle cx="12" cy="16" r="1.5"/></svg>巡航
+  </button>
+  <button id="audio" title="音效 (M)" aria-label="音效" aria-pressed="true">
+    <svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z"/><path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="off" d="m17 9 5 6m-5 0 5-6"/></svg>
+  </button>
+  <button id="full" title="全螢幕 (F)" aria-label="全螢幕" hidden>
+    <svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></svg>
+  </button>
+  <button id="pause" class="riding" aria-label="暫停" title="暫停 (Esc)">
+    <svg viewBox="0 0 24 24" stroke-width="5"><path d="M8 5v14m8-14v14"/></svg>
+  </button>
+</header>
+<main id="menu" hidden>
+  <a class="brand" href="../" aria-label="罰單物語首頁">FINES <i></i> NIGHT RIDE</a>
+  <h1>星港夜騎</h1>
+  <p id="summary">晴空高架　4.8 km　<span>5 個檢查點</span></p>
+  <p id="hint"><span class="keys">按 A / D</span><span class="touch">點左右箭頭</span>換車道，依速限通過綠色路牌。</p>
+  <div class="actions">
+    <button id="start">開始夜騎</button>
+    <button id="help" aria-expanded="false">玩法</button>
+    <button id="reset" hidden>重來</button>
+  </div>
+  <p id="best" hidden></p>
+  <div id="guide" hidden>
+    <p>出發後自動跟車、過彎。瞄準綠色路牌下方的車道，每次換一線，方向燈自動亮起。遇到盲點警示，等旁車通過再換。</p>
+    <p>起始 50 分。依速限通過指定車道加 10 分，持續超速扣 5 分，碰撞扣 10 分。滿分 100。</p>
+    <p>油門或煞車會解除巡航。按「巡航」重新跟車。</p>
+    <p class="keys">A / D 換車道　W 油門　S 煞車<br>C 巡航　H 隱藏儀表提示　Esc 暫停</p>
+    <small>本關道路與判定均為遊戲模擬。<a href="../game-rules/">遊戲說明</a>　<a href="../">回首頁</a></small>
+  </div>
+</main>
+<section id="hud" class="riding" aria-label="行程">
+  <div class="destination"><div id="arrows" aria-hidden="true"><i>↑</i><i>↑</i><i>↑</i></div>
+    <div><strong id="next"></strong><span id="dir"></span></div>
+  </div>
+  <div class="route">
+    <div><b id="distance"></b><span id="passed"></span></div>
+    <div id="track"><i></i></div>
+  </div>
+  <div class="speed"><b id="limit"></b><strong id="kmh"></strong><span>km/h</span><small id="slow" hidden></small></div>
+  <div class="blind left" hidden>!</div><div class="blind right" hidden>!</div>
+</section>
+<div id="notice" role="status" hidden></div>
+<div id="pad" class="riding">
+  <div><button id="left" aria-label="換到左側車道">‹</button><button id="right" aria-label="換到右側車道">›</button></div>
+  <div><button id="brake">煞車</button><button id="gas">油門</button></div>
+</div>
+<script type="module">
+try {
+  await import("../assets/js/ride/main.js");
+  document.querySelector('#loading').remove();
+} catch (error) {
+  console.error(error);
+  document.querySelector('#loading p').textContent = '無法載入夜騎，請檢查網路連線及 WebGL 支援。';
+  document.querySelector('#loading a[hidden]').hidden = false;
+}
+</script>
+</body>
+</html>

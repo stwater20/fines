@@ -42,6 +42,17 @@
 </tr>
 </table>
 
+## 星港夜騎
+
+[**▶ 騎上晴空高架**](https://fines.sectools.tw/ride/)　從騎士的視角出發，穿越星燈商圈、月灣大橋和海底隧道，騎完 4.8 公里抵達星港碼頭。
+
+![夜騎經過月灣大橋，車把上有導航、轉速表和即時後照鏡，岸邊有霓虹摩天輪](docs/screenshots/ride.jpg)
+
+- 出發時會自動跟車、過彎。按 `A` / `D` 或左右鍵換一條車道，方向燈會自動亮起。後照鏡旁出現黃色驚嘆號時，等旁車通過再換道。
+- `W` 加速，`S` 或空白鍵煞車，`C` 恢復巡航跟車。手機可用左右箭頭、油門、煞車與巡航按鈕。
+- `Esc` 或 `P` 暫停，`M` 切換音效，`F` 全螢幕，`H` 隱藏或顯示畫面提示。
+- 從 50 分起跑，在速限內通過綠色路牌下的指定車道，每站加 10 分。五站全過可得 100 分。持續超速扣 5 分，碰撞扣 10 分。最高分存在此瀏覽器，與晴空市的罰單收藏分開。
+
 ## 真實台北・信義區
 
 [**▶ 開進信義區**](https://fines.sectools.tw/taipei/)：坐在駕駛座上，開在依 [OpenStreetMap](https://www.openstreetmap.org/) 重建的真實街道。
@@ -151,6 +162,7 @@ fines/
 ├── .github/workflows/test.yml  # 測試與產生檔案檢查
 ├── tools/                      # 靜態網站產生器（Python）
 │   ├── build.py                #   主程式：所有頁面、sitemap、OG 圖、圖示
+│   ├── ride.html               #   星港夜騎頁面樣板
 │   ├── notices.py              #   遊戲判定說明、隱私權政策、免責聲明與更新日期
 │   ├── violations_data.py      #   ★ 違規資料單一來源（法條、罰鍰、情境、FAQ）
 │   ├── *.test.mjs              #   遊戲規則測試（node --test）
@@ -170,9 +182,10 @@ fines/
 │   ├── js/ranking.js           # 排行榜頁讀取這台裝置的遊戲紀錄
 │   ├── js/rank-data.js         # 由 build.py 產生，遊戲選單的「排行榜」讀這份
 │   ├── js/violations-data.js   # 由 build.py 產生，遊戲讀這份
+│   ├── js/ride/                # 星港夜騎，含道路、車流、儀表、音效與計分
 │   └── js/game/                # 遊戲（Three.js ES modules）
 ├── assets/data/xinyi.json      # 信義區地圖（ODbL，由 taipei_map.py 產生）
-├── play/ taipei/ violations/ learn/ stats/ ranking/ guides/   # 產生出來的頁面
+├── play/ taipei/ ride/ violations/ learn/ stats/ ranking/ guides/   # 產生出來的頁面
 └── docs/screenshots/           # README 截圖
 ```
 
