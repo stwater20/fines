@@ -39,9 +39,9 @@ const TROUSERS = [0x39456a, 0x2b3040, 0x8c7a62, 0x5f7f9e, 0xd9dde4, 0x6a4a5e];
 const HELMET = [0xffffff, 0xf05a52, 0x4db0ee, 0xffcf56, 0x2b2f3c, 0x9276e6];
 const UMBRELLA = [0xe8343a, 0x1b5fd6, 0xffc21a, 0x2f9e6e, 0x9b6bd6, 0xf7f7f2];
 const MODELS = [['sedan', 0.3], ['hatch', 0.26], ['suv', 0.18], ['taxi', 0.14], ['van', 0.12]];
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const pickModel = () => { let r = Math.random(); for (const [k, w] of MODELS) if ((r -= w) < 0) return k; return 'sedan'; };
-const approach = (v, to, up, down) => (to > v ? Math.min(to, v + up) : Math.max(to, v - down));
+export const pick = (a) => a[Math.floor(Math.random() * a.length)];
+export const pickModel = () => { let r = Math.random(); for (const [k, w] of MODELS) if ((r -= w) < 0) return k; return 'sedan'; };
+export const approach = (v, to, up, down) => (to > v ? Math.min(to, v + up) : Math.max(to, v - down));
 
 const KERB = HALF + 3.35;   // walking line on the pavement, metres from the road's centre line
 
@@ -50,7 +50,6 @@ export class Traffic {
     this.scene = scene;
     this.world = world;
     this.events = events;
-    this.lanes = laneList();
     this.cars = [];
     this.condition = 'day'; // set by the game loop: decides which 三寶 turn up
     this.peds = [];
@@ -59,6 +58,15 @@ export class Traffic {
     this.models = buildModels();
     this.fleets = {};
     for (const [k, n] of Object.entries({ sedan: 40, hatch: 40, suv: 30, taxi: 24, van: 24, bus: 4, scooter: 60, delivery: 40, person: 44, student: 30, officer: 6, umbrella: 60 })) this.fleets[k] = new Fleet(scene, this.models[k], n, this.models.tex);
+    this.populate(start);
+    this.chasers = [0, 1, 2].map(() => this.look());
+    for (let k = 0; k < 22; k++) this.peds.push({ ...this.look(), state: 'idle', timer: Math.random() * 3, x: 0, z: 0, h: 0, cw: null, dodge: 0 });
+    for (let k = 0; k < 26; k++) this.strollers.push({ ...this.look(), x: 1e5, z: 1e5, h: 0, u: 0, dodge: 0, pause: 0 });
+  }
+
+  /** put the vehicles of 晴空市 on its streets */
+  populate(start) {
+    this.lanes = laneList();
     for (const lane of this.lanes) {
       const main = lane.c === 0;
       for (let k = 0; k < (main ? 3 : Math.random() < 0.5 ? 1 : 2); k++) this.add(lane, pickModel(), start);
@@ -81,9 +89,6 @@ export class Traffic {
     this.garbage = this.add(this.lanes.find(l => l.axis === 'h' && l.c === -G && l.dir === 1), 'garbage', start);
     this.garbage.stopEvery = 20;
     this.garbage.collecting = 0;
-    this.chasers = [0, 1, 2].map(() => this.look());
-    for (let k = 0; k < 22; k++) this.peds.push({ ...this.look(), state: 'idle', timer: Math.random() * 3, x: 0, z: 0, h: 0, cw: null, dodge: 0 });
-    for (let k = 0; k < 26; k++) this.strollers.push({ ...this.look(), x: 1e5, z: 1e5, h: 0, u: 0, dodge: 0, pause: 0 });
   }
 
   /** random appearance of a person */

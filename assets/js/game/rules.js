@@ -185,7 +185,6 @@ export class Rules {
 
     /* --- headlights: night, rain, tunnels --- */
     const dark = this.env.night > 0.6 || this.env.wet > 0.5 || !!info.inside;
-    if (this.timer('lamp', dark && p.lights === false && kmh > 5, dt) > 6) { this.report('no-headlights', { cool: 30 }); this.timers.lamp = 0; }
 
     /* --- sidewalk --- */
     if (this.timer('side', (info.type === 'sidewalk' || info.type === 'block') && kmh > 3, dt) > 1.5) this.report('sidewalk-driving');
@@ -207,18 +206,7 @@ export class Rules {
       }
     }
 
-    /* --- in-car behaviour --- */
-    if (rider && this.timer('helmet', !p.helmet && kmh > 5, dt) > 2) this.report('scooter-helmet', { cool: 25 });
-    if (!rider && this.timer('belt', !p.belt && kmh > 10, dt) > 6) this.report('seatbelt', { cool: 25 });
-    if (this.timer('phone', p.phone && kmh > 3, dt) > 3) this.report(rider ? 'scooter-phone' : 'phone-while-driving', { cool: 15 });
-    if (p.drunk > 0 && kmh > 5 && !p.duiReported && !this.env.checkpoint) { p.duiReported = true; this.report(rider ? 'scooter-dui' : 'drunk-driving', { cool: 1 }); }
-
-    /* --- dangerous driving: handbrake drift / zig-zag --- */
-    if (this.timer('drift', p.handbrake && kmh > 45 && Math.abs(p.vl) > 2.5, dt) > 0.7) this.report('dangerous-driving', { cool: 15 });
-    const wheel = p.steer ?? p.steerIn, s = Math.abs(wheel) > 0.5 ? Math.sign(wheel) : 0; // the wheel really swings; short corrections do not count
-    if (s && s !== this.lastSteerSign && kmh > 50) { this.flips.push(this.t); this.lastSteerSign = s; }
-    while (this.flips.length && this.flips[0] < this.t - 3) this.flips.shift();
-    if (this.flips.length >= 5) { this.report('dangerous-driving', { cool: 15 }); this.flips = []; }
+    this.habits(dt, p, dark);
 
     /* --- pedestrians on crosswalks --- */
     if (kmh > 5) {
@@ -258,16 +246,35 @@ export class Rules {
     }
     if (this.timer('park', onRed, dt) > 4) { this.report('red-curb-parking', { cool: 20 }); this.timers.park = -30; }
 
+    this.prev = info;
+    this.prevH = p.h;
+    return { info, zone, wrongWay, redEntry: !!this.entry?.red, dark, gap, signal: signal && { ...signal, lamp } };
+  }
+
+  /** everything that has nothing to do with the street: headlights, belt or helmet, phone, alcohol, wild driving, leaving a crash */
+  habits(dt, p, dark) {
+    const rider = p.role === 'scooter', kmh = p.kmh;
+    if (this.timer('lamp', dark && p.lights === false && kmh > 5, dt) > 6) { this.report('no-headlights', { cool: 30 }); this.timers.lamp = 0; }
+
+    /* --- in-car behaviour --- */
+    if (rider && this.timer('helmet', !p.helmet && kmh > 5, dt) > 2) this.report('scooter-helmet', { cool: 25 });
+    if (!rider && this.timer('belt', !p.belt && kmh > 10, dt) > 6) this.report('seatbelt', { cool: 25 });
+    if (this.timer('phone', p.phone && kmh > 3, dt) > 3) this.report(rider ? 'scooter-phone' : 'phone-while-driving', { cool: 15 });
+    if (p.drunk > 0 && kmh > 5 && !p.duiReported && !this.env.checkpoint) { p.duiReported = true; this.report(rider ? 'scooter-dui' : 'drunk-driving', { cool: 1 }); }
+
+    /* --- dangerous driving: handbrake drift / zig-zag --- */
+    if (this.timer('drift', p.handbrake && kmh > 45 && Math.abs(p.vl) > 2.5, dt) > 0.7) this.report('dangerous-driving', { cool: 15 });
+    const wheel = p.steer ?? p.steerIn, s = Math.abs(wheel) > 0.5 ? Math.sign(wheel) : 0; // the wheel really swings; short corrections do not count
+    if (s && s !== this.lastSteerSign && kmh > 50) { this.flips.push(this.t); this.lastSteerSign = s; }
+    while (this.flips.length && this.flips[0] < this.t - 3) this.flips.shift();
+    if (this.flips.length >= 5) { this.report('dangerous-driving', { cool: 15 }); this.flips = []; }
+
     /* --- accidents --- */
     if (this.accident) {
       const a = this.accident;
       if (this.timer('still', kmh < 1, dt) > 2) { this.accident = null; this.timers.still = 0; }
       else if (Math.hypot(p.x - a.x, p.z - a.z) > 40) { this.accident = null; this.report('hit-and-run', { cool: 5 }); }
     }
-
-    this.prev = info;
-    this.prevH = p.h;
-    return { info, zone, wrongWay, redEntry: !!this.entry?.red, dark, gap, signal: signal && { ...signal, lamp } };
   }
 
   collision(x, z) {

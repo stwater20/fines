@@ -23,6 +23,13 @@ export class Chaos {
   }
 
   placeReporter(r, player) {
+    if (this.hooks.corner) { // real map: it knows its own street corners
+      const c = this.hooks.corner(player);
+      if (!c || this.reporters.some(o => o !== r && Math.hypot(o.x - c.x, o.z - c.z) < 30)) return;
+      Object.assign(r, c, { timer: 30 + Math.random() * 20, placed: true });
+      r.mesh.position.set(r.x, 0.2, r.z);
+      return;
+    }
     const near = intersections.filter(ix => {
       const d = Math.hypot(ix.cx - player.x, ix.cz - player.z);
       return d > 40 && d < 170;
@@ -62,7 +69,7 @@ export class Chaos {
       if (r.shout > 0) { r.shout -= dt; r.mesh.position.y = 0.2 + Math.abs(Math.sin(t * 12)) * 0.3; if (r.shout <= 0 && r.shoutLabel) r.shoutLabel.visible = false; }
       if (r.mesh.userData.screen) r.mesh.userData.screen.material.color.setScalar(r.shout > 0 && (t * 10 | 0) % 2 ? 4 : 1.2);
     }
-    return this.updateAmbulance(dt, t, player, info);
+    return this.hooks.corner ? null : this.updateAmbulance(dt, t, player, info); // the ambulance needs 晴空市's straight streets
   }
 
   updateAmbulance(dt, t, player, info) {

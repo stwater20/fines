@@ -155,7 +155,8 @@ def lantern(cls="lt-i", char=""):
     return f'<svg class="{cls} sig" viewBox="0 0 60 100" aria-hidden="true" focusable="false"><use href="#lt"/></svg>'
 
 
-def head(*, title, desc, path, prefix, jsonld=None, extra_head="", robots="index,follow,max-image-preview:large,max-snippet:-1", og_type="website", theme=THEME_COLOR):
+def head(*, title, desc, path, prefix, jsonld=None, extra_head="", robots="index,follow,max-image-preview:large,max-snippet:-1", og_type="website", theme=THEME_COLOR,
+         image="og.png", image_alt="罰單物語：晴空市街頭的遊戲畫面與交通罰單印章"):
     url = BASE_URL + path
     ld = ""
     if jsonld:
@@ -178,15 +179,15 @@ def head(*, title, desc, path, prefix, jsonld=None, extra_head="", robots="index
 <meta property="og:title" content="{e(title)}">
 <meta property="og:description" content="{e(desc)}">
 <meta property="og:url" content="{url}">
-<meta property="og:image" content="{BASE_URL}/assets/img/og.png">
+<meta property="og:image" content="{BASE_URL}/assets/img/{image}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="罰單物語：晴空市街頭的遊戲畫面與交通罰單印章">
+<meta property="og:image:alt" content="{image_alt}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{e(title)}">
 <meta name="twitter:description" content="{e(desc)}">
-<meta name="twitter:image" content="{BASE_URL}/assets/img/og.png">
-<meta name="twitter:image:alt" content="罰單物語：晴空市街頭的遊戲畫面與交通罰單印章">
+<meta name="twitter:image" content="{BASE_URL}/assets/img/{image}">
+<meta name="twitter:image:alt" content="{image_alt}">
 <meta name="author" content="SecTools.tw">
 {f'<meta name="google-site-verification" content="{e(GOOGLE_SITE_VERIFICATION)}">' + chr(10) if GOOGLE_SITE_VERIFICATION and path == "/" else ""}<link rel="author" href="{AUTHOR_URL}">
 <link rel="icon" href="{prefix}assets/img/favicon.svg" type="image/svg+xml">
@@ -245,7 +246,7 @@ def footer(prefix):
   <p>本站內容依《道路交通管理處罰條例》整理，僅供交通安全教育與遊戲參考，不構成法律意見。
   實際處罰以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" rel="noopener" target="_blank">全國法規資料庫</a>適用法規與主管機關裁決為準。</p>
   <nav class="notice-links" aria-label="網站說明">{"".join(f'<a href="{prefix}{slug}/">{info[0]}</a>' for slug, info in NOTICES.items())}</nav>
-  <nav class="foot-links" aria-label="頁尾選單"><a href="{prefix}./">首頁</a><a href="{prefix}violations/">違規圖鑑</a><a href="{prefix}learn/">交通學院</a><a href="{prefix}stats/">交通數據</a><a href="{prefix}ranking/">排行榜</a><a href="{prefix}guides/">專題</a><a href="{prefix}play/">開始遊戲</a></nav>
+  <nav class="foot-links" aria-label="頁尾選單"><a href="{prefix}./">首頁</a><a href="{prefix}violations/">違規圖鑑</a><a href="{prefix}learn/">交通學院</a><a href="{prefix}stats/">交通數據</a><a href="{prefix}ranking/">排行榜</a><a href="{prefix}guides/">專題</a><a href="{prefix}taipei/">真實台北</a><a href="{prefix}play/">開始遊戲</a></nav>
   <div class="foot-made">
     <a class="foot-st" href="{SECTOOLS_URL}" target="_blank" rel="noopener">
       <span class="st-mark" aria-hidden="true">{use("i-shield")}</span>
@@ -366,6 +367,9 @@ def build_home():
       <a href="play/?mode=free" class="mode free-drive">
         {use("i-city")}<strong>自由探索</strong><span>開車走遍晴空市</span>{use("i-play")}
       </a>
+      <a href="taipei/" class="mode">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 1v4M9.5 5h5l-.6 3h-3.8zM9 8h6l-.8 4H9.8zM8.6 12h6.8l-.9 4H9.5zM8.5 16h7L17 22H7z"/></svg><strong>真實台北</strong><span>坐上駕駛座逛信義區</span>{use("i-play")}
+      </a>
       <a href="play/?mode=stars" class="mode star-trip">
         <i aria-hidden="true">★</i><strong>晴空集星</strong><span>跟著雷達集滿 3 顆星</span>{use("i-play")}
       </a>
@@ -395,6 +399,7 @@ def build_home():
       <p>開車沿中正路收集星星，或走忠孝東路直行，接上國道 5 號穿越雪山隧道。也能揹起背包走到街角，找出三輛違停車。按 Tab 或點「選單」可切換身分。</p>
       <div class="view-picker" role="group" aria-label="選擇遊戲實景" hidden>
         <button type="button" aria-pressed="true" data-shot="game">白天</button>
+        <button type="button" aria-pressed="false" data-shot="taipei">真實台北</button>
         <button type="button" aria-pressed="false" data-shot="night">夜晚</button>
         <button type="button" aria-pressed="false" data-shot="scooter">機車</button>
         <button type="button" aria-pressed="false" data-shot="walk">行人</button>
@@ -413,7 +418,7 @@ def build_home():
       <img src="assets/img/hero-game-960.jpg" width="960" height="600" alt="晴空市中正路的遊戲畫面">
       <p>先繫上安全帶！第一次來，可以選「晴空集星」，照雷達上的星星走，依序開過夜市、商圈和號誌塔。市區有油門輔助，記得自己打方向燈、煞車停等紅燈。天黑、下雨或進隧道前，先開頭燈。<br>想自己逛就選「自由探索」，也能挑戰連續守法駕駛 500 公尺。遇到警車攔停，依提示停車收單，再到<a href="violations/">違規圖鑑</a>查原因。</p>
     </div>
-    <p class="role-how"><a href="play/?mode=tunnel">雪山隧道</a>　繫好安全帶，按住油門往頭城。隧道內保持車道，小型車與前車至少相距 50 公尺。遊戲路程已縮短。<br><a href="play/?role=scooter">機車上路</a>　按 B 或點「安全帽」戴好再出發。看到兩段左轉標誌，先直行到待轉區。<a href="violations/#scooter">看機車罰單</a><br><a href="play/?role=walk">行人檢舉</a>　W／S 前後走，A／D 轉向。靠近紅標車，面向目標按 R 或點「檢舉」。只記錄遊戲成績。</p>
+    <p class="role-how"><a href="taipei/">真實台北</a>　依開放街圖重建的信義區。從市府路出發，跟著導航開到台北 101、國父紀念館等地標，按 G 換目的地，按 C 切換駕駛座與車外視角。<br><a href="play/?mode=tunnel">雪山隧道</a>　繫好安全帶，按住油門往頭城。隧道內保持車道，小型車與前車至少相距 50 公尺。遊戲路程已縮短。<br><a href="play/?role=scooter">機車上路</a>　按 B 或點「安全帽」戴好再出發。看到兩段左轉標誌，先直行到待轉區。<a href="violations/#scooter">看機車罰單</a><br><a href="play/?role=walk">行人檢舉</a>　W／S 前後走，A／D 轉向。靠近紅標車，面向目標按 R 或點「檢舉」。只記錄遊戲成績。</p>
     <div class="modes" hidden>
       <button type="button" aria-controls="keyboard">鍵盤操作</button>
       <button type="button" aria-controls="touch">手機操作</button>
@@ -708,6 +713,20 @@ def build_violation(v, idx):
           head(title=title, desc=desc, path=path, prefix=prefix, jsonld=ld, og_type="article") + body)
 
 
+def game_head():
+    """Import map and styles shared by the pages that run the game."""
+    # A new entry URL alone would leave relative imports (including the HUD and car)
+    # cached independently. Map their fully resolved local URLs as well.
+    three = "https://cdn.jsdelivr.net/npm/three@0.160.0/"
+    imports = {"three": three + "build/three.module.js", "three/addons/": three + "examples/jsm/"}
+    modules = sorted((Path(ROOT) / "assets/js/game").glob("*.js"))
+    for path in [f"assets/js/game/{m.name}" for m in modules] + ["assets/js/violations-data.js", "assets/js/sectools-data.js", "assets/js/rank-data.js"]:
+        imports["../" + path] = "../" + asset(path)
+    return f"""<script type="importmap">{json.dumps({"imports": imports}, separators=(",", ":"))}</script>
+<link rel="stylesheet" href="../{asset("assets/css/game.css")}">
+"""
+
+
 def build_play():
     prefix = "../"
     title = f"開始遊戲｜{SITE_NAME} 3D 開放世界交通違規遊戲"
@@ -720,16 +739,6 @@ def build_play():
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "TWD"},
         "publisher": PUBLISHER, "author": AUTHOR, "sameAs": [GITHUB_URL],
     }, breadcrumb([("首頁", "/"), ("開始遊戲", "/play/")])]
-    # A new entry URL alone would leave relative imports (including the HUD and car)
-    # cached independently. Map their fully resolved local URLs as well.
-    three = "https://cdn.jsdelivr.net/npm/three@0.160.0/"
-    imports = {"three": three + "build/three.module.js", "three/addons/": three + "examples/jsm/"}
-    modules = sorted((Path(ROOT) / "assets/js/game").glob("*.js"))
-    for path in [f"assets/js/game/{m.name}" for m in modules] + ["assets/js/violations-data.js", "assets/js/sectools-data.js", "assets/js/rank-data.js"]:
-        imports["../" + path] = "../" + asset(path)
-    importmap = f"""<script type="importmap">{json.dumps({"imports": imports}, separators=(",", ":"))}</script>
-<link rel="stylesheet" href="../{asset("assets/css/game.css")}">
-"""
     links = "".join(f'<a href="../violations/{v["slug"]}/">{e(v["name"])}</a>' for v in PLAYABLE)
     body = f"""<body class="game">
 <div id="app">
@@ -766,7 +775,73 @@ try {{
 </body>
 </html>
 """
-    write("play/index.html", head(title=title, desc=desc, path="/play/", prefix=prefix, jsonld=ld, extra_head=importmap) + body)
+    write("play/index.html", head(title=title, desc=desc, path="/play/", prefix=prefix, jsonld=ld, extra_head=game_head()) + body)
+
+
+def build_taipei():
+    prefix = "../"
+    title = f"真實台北・信義區 3D 開車模擬｜{SITE_NAME}"
+    desc = "坐上駕駛座，在真實的台北信義區街道開車或騎機車。忠孝東路、仁愛路、市府路、信義路與台北 101 都依開放街圖重建，有導航、號誌、機慢車停等區與違規罰單。"
+    ld = [{
+        "@context": "https://schema.org", "@type": "VideoGame", "name": f"{SITE_NAME}：真實台北・信義區", "url": BASE_URL + "/taipei/",
+        "description": desc, "inLanguage": "zh-TW", "image": BASE_URL + "/assets/img/og-taipei.jpg", "genre": ["Driving", "Simulation", "Educational"],
+        "gamePlatform": "Web browser", "playMode": "SinglePlayer", "applicationCategory": "Game", "operatingSystem": "Any", "isAccessibleForFree": True,
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "TWD"}, "publisher": PUBLISHER, "author": AUTHOR,
+        "contentLocation": {"@type": "Place", "name": "臺北市信義區", "geo": {"@type": "GeoCoordinates", "latitude": 25.0372, "longitude": 121.5645}},
+    }, breadcrumb([("首頁", "/"), ("真實台北", "/taipei/")])]
+    data = "../" + asset("assets/data/xinyi.json")
+    preload = f'<link rel="preload" as="fetch" crossorigin href="{data}">\n'
+    body = f"""<body class="game" data-map="{data}">
+<div id="app">
+  <canvas id="scene" aria-label="3D 遊戲畫面"></canvas>
+  <div id="ui"></div>
+  <div id="loading">
+    <img src="../assets/img/wordmark.svg" width="488" height="144" alt="罰單物語">
+    <h1>真實台北・信義區</h1>
+    <p role="status">從市府路出發，台北 101 就在前方。</p>
+    <div class="go"><button type="button" data-role="car">開車出發</button><button type="button" data-role="scooter" class="second">騎機車出發</button></div>
+    <small class="src">街道與建物資料 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 貢獻者</a>（ODbL）。號誌秒數、車流與部分標線為模擬，請勿當作實際導航。</small>
+    <a class="home" href="../">回首頁</a>
+  </div>
+</div>
+<noscript><div class="nojs">此遊戲需要啟用 JavaScript 與 WebGL。</div></noscript>
+<section class="sr-only">
+  <h2>在真實的信義區街道練習守法駕駛</h2>
+  <p>{e(desc)}</p>
+  <p>導航目的地包含台北 101、臺北市政府、國父紀念館、信義商圈、市府轉運站、臺北大巨蛋、四四南村與世貿中心。</p>
+  <nav><a href="../play/">晴空市自由探索</a><a href="../violations/">違規圖鑑</a><a href="../learn/">交通學院</a></nav>
+</section>
+<script type="module">
+const loading = document.getElementById("loading"), status = loading.querySelector("p"), go = loading.querySelector(".go");
+const start = async (role) => {{
+  const url = new URL(location.href);
+  if (role === "scooter") url.searchParams.set("role", role); else url.searchParams.delete("role");
+  history.replaceState(null, "", url);
+  go.hidden = true;
+  status.textContent = "正在鋪設信義區的街道…";
+  try {{
+    await new Promise(done => setTimeout(done, 60)); // let the message paint
+    await import("../assets/js/game/main.js");
+    // the first frame compiles every shader: keep the cover until it is on screen
+    await Promise.race([new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))), new Promise(done => setTimeout(done, 5000))]);
+    loading.remove();
+  }} catch (error) {{
+    console.error(error);
+    status.textContent = "遊戲載入失敗，請檢查網路連線和瀏覽器的 WebGL 支援。";
+    const retry = document.createElement("a");
+    retry.href = location.href;
+    retry.textContent = "重新載入";
+    loading.append(retry);
+  }}
+}};
+go.addEventListener("click", ev => {{ const b = ev.target.closest("button"); if (b) start(b.dataset.role); }});
+const asked = new URLSearchParams(location.search).get("role");
+if (asked) start(asked);
+</script>
+</body>
+</html>
+"""
+    write("taipei/index.html", head(title=title, desc=desc, path="/taipei/", prefix=prefix, image="og-taipei.jpg", image_alt="坐在駕駛座上沿市府路前進，台北 101 在擋風玻璃前方", jsonld=ld, extra_head=game_head() + preload) + body)
 
 
 def st_card(s, note=""):
@@ -898,7 +973,7 @@ def build_notices():
 
 
 def build_sitemap():
-    urls = ["/", "/play/", "/violations/", "/learn/", "/stats/", "/ranking/", "/guides/"] + [f"/violations/{v['slug']}/" for v in VIOLATIONS] + [f"/guides/{g['slug']}/" for g in GUIDES]
+    urls = ["/", "/play/", "/taipei/", "/violations/", "/learn/", "/stats/", "/ranking/", "/guides/"] + [f"/violations/{v['slug']}/" for v in VIOLATIONS] + [f"/guides/{g['slug']}/" for g in GUIDES]
     urls += [f"/{slug}/" for slug in NOTICES]
     items = "\n".join(f"  <url><loc>{BASE_URL}{u}</loc></url>" for u in urls)
     write("sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{items}\n</urlset>\n')
@@ -1432,6 +1507,7 @@ if __name__ == "__main__":
     for i, v in enumerate(VIOLATIONS):
         build_violation(v, i)
     build_play()
+    build_taipei()
     build_guides()
     build_learn()
     build_stats()

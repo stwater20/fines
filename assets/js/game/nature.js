@@ -46,9 +46,9 @@ const LEAF = [0x58b05f, 0x74c46c, 0xf2a2bd, 0x49a26a, 0x9ccc5e].map(h => new THR
 
 /**
  * items: { x, z, s, kind, rot, prop?, palm? }. kind indexes LEAF. outer trees use a lighter model without outline.
- * onInst(mesh, items) binds instances to knockable props.
+ * key(item) buckets the instances for culling; ground: height of the soil. onInst(mesh, items) binds instances to knockable props.
  */
-export function plant(scene, items, { isOuter, onInst }) {
+export function plant(scene, items, { isOuter, onInst, key = null, ground = null }) {
   const M4 = (t, m, y, k = 1) => m.compose(P.set(t.x, y, t.z), Q.setFromEuler(E.set(0, t.rot, 0)), S.set(t.s * k, t.s * k, t.s * k));
   const P = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3();
   const near = crown([[0, 3.55, 0, 1.62, 1], [1.12, 3.05, 0.35, 1.12, 1], [-0.95, 3.0, 0.62, 1.14, 1], [-0.1, 3.0, -1.12, 1.1, 1], [0.25, 4.55, 0.1, 1.06, 1]]);
@@ -61,9 +61,9 @@ export function plant(scene, items, { isOuter, onInst }) {
   const edgeMat = surface(OUTLINE.clone(), 'leaf-edge', sway);
   const bark = toon(0x8f6549), palmBark = toon(0xb9ab97);
   const leaf = (t) => LEAF[t.kind];
-  const put = (geo, mat, list, y, opts) => { if (list.length) for (const { mesh, items: it } of instancedTiles(scene, geo, mat, list, (t, m) => M4(t, m, y), opts)) onInst(mesh, it); };
+  const put = (geo, mat, list, y, opts) => { if (list.length) for (const { mesh, items: it } of instancedTiles(scene, geo, mat, list, (t, m) => M4(t, m, y), { key, ...opts })) onInst(mesh, it); };
   for (const outer of [false, true]) {
-    const all = items.filter(t => isOuter(t) === outer), round = all.filter(t => !t.palm), palms = all.filter(t => t.palm), y = outer ? -0.1 : 0.2;
+    const all = items.filter(t => isOuter(t) === outer), round = all.filter(t => !t.palm), palms = all.filter(t => t.palm), y = ground ?? (outer ? -0.1 : 0.2);
     put(trunk, bark, round, y, { shadow: !outer });
     put(outer ? far : near, leafMat, round, y, { shadow: !outer, color: leaf });
     if (!outer) put(hullOf(near, 0.075), edgeMat, round, y, { receive: false, far: 95 });

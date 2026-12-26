@@ -64,15 +64,16 @@ const WET_LIGHT = `
     outgoingLight += refl * uWet * fr * mix(0.22, 0.95, puddle) * (0.75 + 0.5 * rip);
   }`;
 
-export function asphalt(color) {
-  return surface(toon(color, { unique: true }), 'asphalt', {
+/** grid: 晴空市's 100 m street grid gets wheel tracks along its lanes; real streets (false) only general wear */
+export function asphalt(color, grid = true) {
+  return surface(toon(color, { unique: true }), grid ? 'asphalt' : 'asphalt-plain', {
     diffuse: `
       vec3 a = texture2D(uNoise, vW.xz / 43.0).rgb, b = texture2D(uNoise, vW.xz / 5.3).rgb;
       float k = 1.0 + (a.r - 0.5) * 0.26 + (b.b - 0.5) * 0.16 + (b.r - 0.5) * 0.08;
-      vec2 d = abs(mod(vW.xz + 50.0, 100.0) - 50.0);           // distance to the nearest street in x and z
+      ${grid ? `vec2 d = abs(mod(vW.xz + 50.0, 100.0) - 50.0);           // distance to the nearest street in x and z
       float inside = step(max(abs(vW.x), abs(vW.z)), 252.0);
       float q = d.x < 6.0 && d.y > 9.0 ? d.x : d.y < 6.0 && d.x > 9.0 ? d.y : 99.0, lane = abs(q - 3.0);
-      k -= inside * (0.085 * smoothstep(0.5, 0.12, abs(lane - 0.82)) + 0.05 * smoothstep(0.4, 0.0, lane)) * (0.5 + a.g);
+      k -= inside * (0.085 * smoothstep(0.5, 0.12, abs(lane - 0.82)) + 0.05 * smoothstep(0.4, 0.0, lane)) * (0.5 + a.g);` : ''}
       diffuseColor.rgb *= k * mix(1.0, 0.6, uWet);`,
     light: WET_LIGHT,
   });
@@ -123,6 +124,21 @@ export function pavement(color) {
       vec2 s = fract(vW.xz * 3.2) - 0.5;
       col = mix(col, vec3(0.95, 0.66, 0.16) * (1.0 - far * 0.18 * step(0.1, dot(s, s))), strip * 0.86);
       diffuseColor.rgb = col * mix(1.0, 0.7, uWet);`,
+    light: WET_LIGHT.replace('0.22, 0.95', '0.08, 0.4'),
+  });
+}
+
+/** pavers that follow no particular street: the pavements of the real map */
+export function paving(color) {
+  return surface(toon(color, { unique: true }), 'paving', {
+    diffuse: `
+      vec3 a = texture2D(uNoise, vW.xz / 37.0).rgb;
+      vec2 g = vW.xz * vec2(1.25, 2.5); g.x += 0.5 * mod(floor(g.y), 2.0);
+      vec2 c = floor(g), f = abs(fract(g) - 0.5);
+      float far = smoothstep(60.0, 14.0, vViewPosition.z), id = texture2D(uNoise, (c + 0.5) / 256.0).b;
+      vec3 tile = diffuseColor.rgb * mix(1.0, 0.9 + id * 0.2, far) * (0.93 + a.r * 0.14); tile = mix(tile, tile * vec3(1.0, 0.87, 0.78), step(0.74, id) * far * 0.7);
+      tile *= 1.0 - far * 0.18 * smoothstep(0.44, 0.48, max(f.x * 0.98, f.y));
+      diffuseColor.rgb = tile * mix(1.0, 0.7, uWet);`,
     light: WET_LIGHT.replace('0.22, 0.95', '0.08, 0.4'),
   });
 }

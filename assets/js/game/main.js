@@ -4,8 +4,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { buildWorld, roadInfo, zoneAt, G } from './world.js';
-import * as worldMod from './world.js'; // optional exports: roadNameAt, DISTRICTS
+import { buildWorld, roadInfo as cityRoad, zoneAt as cityZone, G } from './world.js';
+import * as cityMod from './world.js'; // optional exports: roadNameAt, DISTRICTS
 import { Patrol } from './patrol.js';
 import { makeCar, makeRider, makeWalker, makeLabel, makeSkin, setIndicators, TAIL, HEAD } from './vehicles.js';
 import { bakeGroup } from './fleet.js';
@@ -27,7 +27,7 @@ import { DriveChallenge } from './challenge.js';
 import { StarTour } from './tour.js';
 import { makeStarMarker } from './star-marker.js';
 import { streetRoute, steerPoint } from './chase.js';
-import { SPOT, RETURN, BORE, JUNCTION, PORTAL, EXIT, PLAZA, CRUISE, TunnelTrip, mountainRoad } from './hsuehshan.js';
+import { SPOT, RETURN, BORE, JUNCTION, PORTAL, EXIT, PLAZA, CRUISE, TunnelTrip, mountainRoad as cityTunnel } from './hsuehshan.js';
 import { HEAVY } from './knock.js';
 import { Checkpoint, TEST } from './checkpoint.js';
 import { Roadblock } from './roadblock.js';
@@ -36,12 +36,17 @@ import { hookBox, approachOf } from './layout.js';
 import { settleDaily } from './daily.js';
 import { CONDITIONS, SANBAO, addRecord, conditionOf } from './conditions.js';
 
+/* ---------------- which map: 晴空市, or the real 信義區 (its page names the map file) ---------------- */
+const site = document.body.dataset.map ? await (await import('./xinyi.js')).openXinyi(document.body.dataset.map) : null;
+const worldMod = site ? { roadNameAt: site.roadNameAt } : cityMod;
+const roadInfo = site ? site.roadInfo : cityRoad, zoneAt = site ? site.zoneAt : cityZone, mountainRoad = site ? () => null : cityTunnel;
+
 /* ---------------- renderer ---------------- */
 const params = new URLSearchParams(location.search);
-const riding = params.get('role') === 'scooter', walking = params.get('role') === 'walk';
+const riding = params.get('role') === 'scooter', walking = params.get('role') === 'walk' && !site;
 const role = walking ? 'walk' : riding ? 'scooter' : 'car';
 const tunnel = new TunnelTrip();
-let assist = role === 'car' && params.get('mode') === 'tunnel';
+let assist = !site && role === 'car' && params.get('mode') === 'tunnel';
 const challenge = new DriveChallenge();
 const tour = new StarTour();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -54,7 +59,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, 2200);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, site ? 3400 : 2200);
 
 const hemi = new THREE.HemisphereLight(0xcfe4ff, 0xa6c48a, 1.55);
 scene.add(hemi);
@@ -97,7 +102,7 @@ applyTier(governor.tier);
 addEventListener('resize', resize);
 
 /* ---------------- world ---------------- */
-const world = buildWorld(scene, { walking });
+const world = site ? site.build(scene) : buildWorld(scene, { walking });
 const starMarker = makeStarMarker();
 scene.add(starMarker);
 // knocked-over street furniture: the car loses some speed, the camera shakes, chips fly; leaving a
@@ -131,7 +136,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { if (KEYMAP[e.code]) input.keys[KEYMAP[e.code]] = false; });
 addEventListener('blur', () => { for (const k in input.keys) input.keys[k] = false; });
 
-const ui = new UI(document.getElementById('ui'), input, role);
+const ui = new UI(document.getElementById('ui'), input, role, site);
 if (cockpit) cockpit.mapTex.image = ui.el.minimap;
 const save = () => ui.save;
 const stats = () => ui.save.stats;
@@ -158,6 +163,7 @@ const player = {
   lights: riding || assist, // scooters run with their lamp on; the tunnel trip starts with headlights lit
 };
 if (assist) Object.assign(player, SPOT);
+if (site) Object.assign(player, site.start);
 let car = null;
 // 玩家車的煞車燈與倒車燈：煞車時尾燈大亮，倒車時亮白燈
 const TAIL_ON = new THREE.Color(4.2, 0.32, 0.28);
@@ -215,6 +221,7 @@ function selectMode(mode) {
   ui.setChallenge(challenge);
 }
 ui.onChangeMode = mode => {
+  if (site) { location.assign('../play/?mode=' + mode); return; }
   selectMode(mode);
   const url = new URL(location.href);
   if (mode === 'free') url.searchParams.delete('mode');
@@ -238,7 +245,7 @@ ui.onMenu = (open, tab) => {
 };
 
 /* ---------------- traffic & chaos ---------------- */
-const traffic = new Traffic(scene, world, {
+const traffic = new (site?.Traffic || Traffic)(scene, world, {
   sanbaoSeen: () => { stats().sanbaoSeen++; ui.info('⚠ 附近出現三寶！靠近後按 R 用行車紀錄器檢舉'); },
 }, player);
 
@@ -279,7 +286,7 @@ function onViolation(slug, data = {}) {
   if (police.state === 'idle') state.dispatchAt = world.time + 3.5;
 }
 
-const rules = new Rules(world, traffic, onViolation, (ev) => {
+const rules = new (site?.Rules || Rules)(world, traffic, onViolation, (ev) => {
   if (ev === 'signalTurn') stats().signalTurns++;
   if (ev === 'yield') { stats().yields++; ui.info('🚶 停讓行人，好駕駛！'); }
   if (ev === 'goodStop') { if (++stats().goodStops <= 3) ui.info('🚦 停在線後，把停等區留給機車，漂亮！'); }
@@ -291,11 +298,13 @@ chaos = new Chaos(scene, {
   info: (t) => ui.info(t),
   sound,
   onAmbulanceYield: () => { stats().ambulanceYield++; },
+  corner: site?.corner,
 });
 traffic.amb = chaos.amb;
 
 /* ---------------- collisions ---------------- */
 function collide(o, boxes, circles, onHit) {
+  if (world.walls && boxes === world.colliders.boxes) world.walls.push(o, onHit);
   for (const b of boxes) {
     const cx = Math.max(b.x0, Math.min(o.x, b.x1)), cz = Math.max(b.z0, Math.min(o.z, b.z1));
     const dx = o.x - cx, dz = o.z - cz, d2 = dx * dx + dz * dz;
@@ -471,7 +480,9 @@ function updatePlayer(dt) {
       if (impact > 5 && (hit.car || hit.obj.kind === 'pole' || hit.obj.kind === 'tree')) rules.collision(p.x, p.z);
     } else p.vf *= 0.92;
   }
-  const lim = 760; p.x = Math.max(-lim, Math.min(lim, p.x)); p.z = Math.max(-lim, Math.min(lim, p.z));
+  const lim = 760;
+  if (site) { if (site.clamp(p)) { p.vf *= 0.4; if (world.time > (state.edgeAt || 0)) { state.edgeAt = world.time + 6; ui.info('🗺️ 地圖到這裡為止，請迴轉往回開'); } } }
+  else { p.x = Math.max(-lim, Math.min(lim, p.x)); p.z = Math.max(-lim, Math.min(lim, p.z)); }
   const moved = Math.hypot(p.x - ox, p.z - oz);
   p.speed = dt > 0 ? Math.min(moved / dt, Math.hypot(p.vx, p.vz)) : 0;
   p.kmh = p.speed * 3.6;
@@ -519,6 +530,7 @@ function tyreMarks(dt) {
 /* ---------------- breath-test checkpoint (nights) ---------------- */
 const checkpoint = new Checkpoint(), roadblock = walking ? null : new Roadblock(scene);
 function updateCheckpoint(dt, res) {
+  if (site) return null;
   const p = player, ready = cur.night > 0.75 && police.state === 'idle' && !state.pending.length && !tour.active && !challenge.active && !chaos.amb.active && !mountainRoad(p.x, p.z);
   const keep = [world.drinkSpot, world.temple, world.cafe].filter(Boolean);
   const e = checkpoint.advance(dt, p, res.info, ready, keep);
@@ -561,6 +573,7 @@ function streetHint(res) {
 /* ---------------- police AI ---------------- */
 /** where to steer: straight at the player if nothing is in the way, otherwise along the streets */
 function chasePoint(P, tx, tz) {
+  if (site) return site.chase(P, tx, tz, world.time);
   const near = Math.hypot(tx - P.x, tz - P.z) < 26, open = clearView(P.x, P.z, tx, tz, 1.5) === 1;
   if (near && open) return { x: tx, z: tz, max: Infinity };
   const way = steerPoint(streetRoute(P.x, P.z, tx, tz, P.h), P.v);
@@ -727,7 +740,7 @@ function applyTod(dt, snap = false) {
   for (const key of ['top', 'mid', 'hor', 'lit', 'dim', 'glow']) u[key].value.copy(cur[key]);
   u.cover.value = cur.cover; u.sun.value.copy(cur.sun).normalize();
   ENV.night.value = cur.night; ENV.wet.value = cur.wet; ENV.sheen.value.copy(cur.mid).lerp(cur.hor, 0.4);
-  scene.fog.color.copy(cur.fog); scene.fog.near = 190 - cur.wet * 130; scene.fog.far = 900 - cur.wet * 420;
+  scene.fog.color.copy(cur.fog); scene.fog.near = (site ? 320 : 190) - cur.wet * (site ? 240 : 130); scene.fog.far = (site ? 3000 : 900) - cur.wet * (site ? 1900 : 420);
   hemi.color.copy(cur.hs); hemi.groundColor.copy(cur.hg); hemi.intensity = cur.hi;
   sunL.color.copy(cur.sc); sunL.intensity = cur.si;
   fx.lampK.value = Math.max(0, cur.night - 0.2) * 1.25;
@@ -751,6 +764,7 @@ applyTod(0, true);
 let showroom, orbit = 0;
 /** how far (0–1) the straight line from a to b runs before it enters a building */
 function clearView(ax, az, bx, bz, y) {
+  if (world.walls) return Math.max(0.25, world.walls.ray(ax, az, bx, bz, y) - 0.06);
   let best = 1;
   const dx = bx - ax, dz = bz - az;
   for (const b of world.colliders.boxes) {
@@ -768,7 +782,7 @@ function clearView(ax, az, bx, bz, y) {
 const VIEWS = walking ? [0] : [0, SEAT, 1, 2], VIEW_NAMES = ['後方遠', '後方近', '俯視', riding ? '騎士視角' : '駕駛座'];
 function setView(mode, say = true) {
   state.camMode = VIEWS.includes(mode) ? mode : 0;
-  save().view = state.camMode === SEAT ? 'seat' : 'chase'; storeSave(save());
+  if (!site) { save().view = state.camMode === SEAT ? 'seat' : 'chase'; storeSave(save()); } // 信義區 always starts in the seat
   if (say) ui.info(`🎥 ${VIEW_NAMES[state.camMode]}${state.camMode === SEAT ? (coarse ? '，在畫面上滑動可以左右看' : '，按住滑鼠拖曳可以左右看') : ''}`);
 }
 /** hide the outside of the car (not its lamps) while the camera sits in it */
@@ -831,7 +845,7 @@ function updateCamera(dt) {
     : riding ? [[6, 3.25, 4.5], [3.5, 2.55, 5], [.01, 36, 0]]
     : [[10.5, 4.6, 4], [6.5, 2.6, 6], [0.01, 42, 0]];
   // Ease the chase camera under the arch before entering either tube.
-  const covered = p.x > PORTAL - 22 && p.x < EXIT + 22 && Math.abs(p.z) < 17;
+  const covered = !site && p.x > PORTAL - 22 && p.x < EXIT + 22 && Math.abs(p.z) < 17;
   const cam = covered && state.camMode === 2 ? 0 : modes[state.camMode] ? state.camMode : 0;
   let [back, up, ahead] = modes[cam];
   const narrow = camera.aspect < 0.8 && state.camMode !== 2; // 直向手機：鏡頭拉高拉遠
@@ -924,6 +938,7 @@ function handleTaps() {
       else if (r === 'dup') ui.info('📹 這位三寶你已經檢舉過了');
       else { stats().reports++; addRecord(save(), conditionOf(cur.night, cur.wet), 'seen', SANBAO[r.sanbao.type].name); storeSave(save()); sound.shutter(); ui.info(`📹 模擬檢舉成功（累計 ${stats().reports} 件）`); }
     }
+    if (code === 'KeyG' && site) { site.nav.next(player); guide(0); sound.tick(); ui.info(`🧭 目的地：${site.nav.goal.name}`); }
     if (code === 'KeyF') interact();
   }
 }
@@ -957,6 +972,7 @@ async function visitCafe() {
   state.paused = state.finish = false;
 }
 function nearCafe() {
+  if (!world.cafe) return false;
   const c = walking ? world.cafe.door : world.cafe;
   return police.state === 'idle' && Math.hypot(player.x - c.x, player.z - c.z) < (walking ? 4 : 4.5) && player.kmh < (walking ? 20 : 5);
 }
@@ -1033,9 +1049,24 @@ async function finishRun(reward) {
   state.paused = state.finish = false;
 }
 
+/* ---------------- 信義區 navigation ---------------- */
+function guide(dt, res) {
+  const n = site.nav.update(dt, player);
+  if (!n) return;
+  ui.setNav(n, site.lightText(res?.signal, world.time));
+  if (n.arrived && player.kmh < 45) {
+    stats().taipei = (stats().taipei || 0) + 1;
+    sound.blip([659, 784, 988, 1319], .13, 'triangle', .12);
+    site.nav.after(player);
+    ui.info(`🏁 抵達${n.goal.name}！下一站：${site.nav.goal.name}`);
+    storeSave(save());
+  }
+}
+
 /* ---------------- Route 5 ---------------- */
 let mountainHUD = false, lastCrossing;
 function driveTunnel(info) {
+  if (site) return '';
   const p = player;
   const lead = traffic.lead;
   const gap = lead.mesh.visible && (lead.x - p.x) * lead.dir > 0 && Math.abs(p.z - lead.z) < 2.45
@@ -1135,6 +1166,7 @@ function frame(now) {
       if (state.zoneCandT > 1.5 || state.zoneId == null) { state.zoneId = res.zone.id; state.zoneCand = null; ui.zoneBanner(res.zone); }
     } else state.zoneCand = null;
     updateStreet(dt);
+    if (site) guide(dt, res);
     ui.setWanted?.(wantedLevel(), police.active && (police.state === 'chase' || police.state === 'pull'));
     ui.setSpeed(player.kmh, res.zone);
     state.clean += (player.speed * dt / 1000) || 0;
@@ -1192,7 +1224,7 @@ function frame(now) {
   mmT -= dt;
   if (mmT <= 0) {
     mmT = 0.1;
-    ui.drawMinimap(player, police.active ? police : null, traffic.cars, walking ? null : world.drinkSpot, { tour, cases: patrol?.cases, amb: chaos.amb.active ? chaos.amb.mesh.position : null, temple: world.temple, cafe: world.cafe, reporters: chaos.reporters, districts: worldMod.DISTRICTS });
+    ui.drawMinimap(player, police.active ? police : null, traffic.cars, walking ? null : world.drinkSpot, { tour, cases: patrol?.cases, amb: chaos.amb.active ? chaos.amb.mesh.position : null, temple: world.temple, cafe: world.cafe, reporters: chaos.reporters, route: site?.nav.route, districts: worldMod.DISTRICTS });
     cockpit?.mapChanged();
   }
   if (state.paused && !state.garageCam && frames % 4) return; // a dialog covers the street: redraw it now and then
@@ -1218,14 +1250,15 @@ function drawStreet(dt, blink) {
   fx.update(dt, camera, innerHeight, TIERS[tier].rain);
 }
 requestAnimationFrame(frame);
-window.__fines = { player, police, state, world, traffic, rules, chaos, ui, camera, renderer, composer, cockpit, setView, get car() { return car; } };
+window.__fines = { player, police, state, world, traffic, rules, chaos, ui, camera, renderer, composer, cockpit, setView, site, get car() { return car; } };
 
 setInterval(() => storeSave(save()), 5000);
 addEventListener('pagehide', () => storeSave(save()));
 
 // A missing or unrecognized mode leaves both missions off (free drive).
-if (role === 'car') selectMode(params.get('mode'));
-if (cockpit && (params.get('view') === 'seat' || (save().view === 'seat' && !params.has('view')))) setView(SEAT, false);
+if (role === 'car' && !site) selectMode(params.get('mode'));
+if (site) site.nav.set(0, player);
+if (cockpit && (params.get('view') === 'seat' || ((site || save().view === 'seat') && !params.has('view')))) setView(SEAT, false);
 
 // 開發用：?debug 可從主控台觸發事件
 if (params.has('debug')) window.__game = { tunnel, patrol, rules, ui, state, challenge, tour, onViolation, issueTickets, police, radioLine, player, camera, scene, renderer, world, traffic, composer, fx, cur, ENV, governor, applyTod, checkpoint, roadblock, chaos, sound, drawStreet, get tier() { return tier; } };

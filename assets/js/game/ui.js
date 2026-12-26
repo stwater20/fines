@@ -126,13 +126,13 @@ const MM_DAY = {   // Signal Pop: pale blocks, slate asphalt, signal-yellow free
   types: ['#E6EDF6', '#F4F7FB', '#DCE4EF', '#8E9AB0', '#7F8BA2', '#FFC21A', '#FFE08A', '#CDD6E3'],
   school: [255, 194, 26, 0.34], market: [232, 104, 136, 0.28],
   oneway: '#1B5FD6', car: '#5B6B86', sanbao: '#E8343A', garbage: '#E6A400', reporter: '#7448B0',
-  drink: '#E0638A', cafe: '#8A5A35', temple: '#D9681A', player: '#E8343A', rim: '#FFFFFF', label: '#14213D', halo: 'rgba(255,255,255,.92)', vignette: 'rgba(20,40,80,.10)',
+  drink: '#E0638A', cafe: '#8A5A35', temple: '#D9681A', player: '#E8343A', rim: '#FFFFFF', label: '#14213D', halo: 'rgba(255,255,255,.92)', vignette: 'rgba(20,40,80,.10)', park: '#BFE3B4', pool: '#A6D6F2', house: '#CBD5E4', route: '#1B5FD6',
 };
 const MM_NIGHT = {
   types: ['#141B29', '#1B2436', '#222C40', '#4A5670', '#56627C', '#FFC21A', '#B08A2A', '#2E3850'],
   school: [255, 200, 60, 0.24], market: [255, 110, 150, 0.24],
   oneway: '#6FB1F0', car: '#B8C4D8', sanbao: '#FF6A6A', garbage: '#FFC93A', reporter: '#B99AF0',
-  drink: '#FF86AA', cafe: '#E0B078', temple: '#FFA24A', player: '#FF5A5F', rim: '#FFFFFF', label: '#E6EEF9', halo: 'rgba(12,18,30,.85)', vignette: 'rgba(0,0,0,.25)',
+  drink: '#FF86AA', cafe: '#E0B078', temple: '#FFA24A', player: '#FF5A5F', rim: '#FFFFFF', label: '#E6EEF9', halo: 'rgba(12,18,30,.85)', vignette: 'rgba(0,0,0,.25)', park: '#1F3A30', pool: '#1D3F58', house: '#2C3850', route: '#5CB6FF',
 };
 const MM = 320; // radar canvas backing size (px)
 const ARC = 235.6; // 270° of r=50 circle
@@ -154,8 +154,10 @@ const cssColor = (c) => {
 };
 
 export class UI {
-  constructor(root, input, role = 'car') {
+  constructor(root, input, role = 'car', site = null) {
     this.role = role;
+    this.site = site; // the real 信義區 map (xinyi.js) instead of 晴空市
+    root.classList.toggle('site', !!site);
     root.classList.add('role-' + role);
     this.root = root;
     this.input = input;
@@ -927,10 +929,10 @@ export class UI {
     let body = '';
     if (this.menuTab === 'codex') {
       const roles = [['car', '開車'], ['scooter', '機車上路'], ['walk', '行人檢舉']];
-      const links = roles.map(([role, name]) => role === this.role
+      const links = roles.filter(([role]) => !this.site || role !== 'walk').map(([role, name]) => role === this.role
         ? `<strong aria-current="page">${name}</strong>`
         : `<a href="${role === 'car' ? './' : '?role=' + role}">${name}</a>`).join('');
-      body = `<nav class="switch-role" aria-label="切換身分">${links}<a href="?mode=tunnel">雪山隧道</a><small>切換後重新出發，保留收藏</small></nav>
+      body = `<nav class="switch-role" aria-label="切換身分">${links}${this.site ? '<a href="../play/">晴空市</a>' : '<a href="../taipei/">真實台北</a>'}<a href="${this.site ? '../play/' : ''}?mode=tunnel">雪山隧道</a><small>切換後重新出發，保留收藏</small></nav>
         <p class="menu-sum">收集進度 <b>${got}</b> / ${VIOLATIONS.length}　·　累計 NT$ ${fmt(s.total)}　·　${s.tickets} 張</p><div class="cgrid">${VIOLATIONS.map((v, k) => {
         const c = s.collected[v.slug];
         const no = `No.${String(k + 1).padStart(2, '0')} · ${v.categoryName}`;
@@ -1015,6 +1017,7 @@ export class UI {
       $('.seg [data-tab=garage]', this.el.codexM).hidden = true;
       return;
     }
+    if (this.site) { button.hidden = $('.tour-change', this.el.codexM).hidden = true; return; } // both belong to 晴空市
     button.dataset.mode = active || touring ? 'free' : 'challenge';
     button.textContent = touring ? '結束集星' : active ? '結束挑戰' : '開始守法挑戰';
     $('.tour-change', this.el.codexM).hidden = active || touring;
@@ -1066,6 +1069,28 @@ export class UI {
     this.el.codexC.textContent = `${tour.distance} m`;
     this.el.codex.textContent = `${tour.distance} m　★ ${tour.index}/${STOPS.length}`;
     this.el.codexBar.style.transform = `scaleX(${tour.index / STOPS.length})`;
+  }
+
+  /** 真實台北的導航卡：下一個轉彎、目的地、剩餘距離 */
+  setNav(n, light) {
+    const card = this.el.nav || this._navCard(), key = `${n.title}|${n.sub}|${n.goal.id}|${n.leftText}|${light}`;
+    if (key === this._navKey) return;
+    this._navKey = key;
+    card.dataset.turn = n.turn; card.classList.toggle('soon', n.near < 70);
+    $('.nv-main b', card).textContent = n.title; $('.nv-main small', card).textContent = n.sub;
+    $('.nv-goal b', card).textContent = n.goal.name; $('.nv-goal span', card).textContent = n.leftText;
+    $('.nv-bar i', card).style.transform = `scaleX(${Math.max(0, Math.min(1, n.share)).toFixed(3)})`;
+    const lamp = $('.nv-light', card); lamp.textContent = light; lamp.dataset.c = light.startsWith('紅') ? 'r' : light.startsWith('綠') ? 'g' : light ? 'y' : '';
+  }
+  _navCard() {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'gl nav-card'; b.setAttribute('aria-label', '導航。點一下換目的地');
+    b.innerHTML = `<span class="nv-ico" aria-hidden="true">${svg('<path class="nv-l" d="M18 20v-8a4 4 0 0 0-4-4H5m5-5L5 8l5 5"/><path class="nv-r" d="M6 20v-8a4 4 0 0 1 4-4h9m-5-5 5 5-5 5"/><path class="nv-b" d="M18 20V9a5 5 0 0 0-10 0v8m-4-4 4 4 4-4"/><path class="nv-g" d="M12 21V4m-6 6 6-6 6 6"/>')}</span>
+      <span class="nv-main"><b></b><small></small></span><span class="nv-light"></span>
+      <span class="nv-bar"><i></i></span><span class="nv-goal">往 <b></b><span></span><em>${isTouch() ? '點此換' : '<kbd>G</kbd> 換目的地'}</em></span>`;
+    b.addEventListener('click', () => { this.input.tap('KeyG'); b.blur(); });
+    $('.hud-tl', this.root).append(b);
+    return (this.el.nav = b);
   }
 
   setTunnel(progress, gap, assist) {
@@ -1213,11 +1238,24 @@ export class UI {
     if (RING) { g.strokeStyle = pal.types[5]; g.lineWidth = 12; g.strokeRect(-RING, -RING, RING * 2, RING * 2); }
   }
 
+  /** 真實地圖：街道底圖、導航路線與目的地 */
+  _sitePlan(g, pal, k, u, route) {
+    if (!this._plan || this._plan.night !== this._night) this._plan = Object.assign(this.site.plan(pal), { night: this._night });
+    const m = this._plan;
+    g.imageSmoothingEnabled = true; g.drawImage(m.canvas, m.x0, m.z0, m.w, m.h);
+    if (!route) return;
+    g.lineJoin = g.lineCap = 'round';
+    g.beginPath(); route.pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])));
+    g.strokeStyle = '#fff'; g.lineWidth = 7.5 * u / k; g.stroke(); g.strokeStyle = pal.route; g.lineWidth = 4.6 * u / k; g.stroke();
+    const [x, z] = route.pts[route.pts.length - 1];
+    g.beginPath(); g.arc(x, z, 7 * u / k, 0, 7); g.fillStyle = '#FFC21A'; g.fill(); g.lineWidth = 3 * u / k; g.strokeStyle = '#14171C'; g.stroke(); // reporters are the red dots
+  }
+
   drawMinimap(p, police, cars, drink, extra = {}) {
     const g = this.mm, pal = this._night ? MM_NIGHT : MM_DAY;
     const S = MM, u = this._mmU || 1.7, k = S / (this._mmSpan || 270);
     const now = performance.now();
-    this._mapStep();
+    if (!this.site) this._mapStep();
     if (this._mapDone && this._map && this._map.night !== this._night) this._paintMap();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = pal.types[0];
@@ -1225,10 +1263,11 @@ export class UI {
     // world space: x → right, z → down (north = −z = up)
     g.setTransform(k, 0, 0, k, S / 2 - p.x * k, S / 2 - p.z * k);
     const map = this._mapDone && this._map;
-    if (map && map.canvas) { g.imageSmoothingEnabled = true; g.drawImage(map.canvas, map.x0, map.z0, map.size, map.size); }
+    if (this.site) this._sitePlan(g, pal, k, u, extra.route);
+    else if (map && map.canvas) { g.imageSmoothingEnabled = true; g.drawImage(map.canvas, map.x0, map.z0, map.size, map.size); }
     else this._mmVector(g, pal);
     // The route extends beyond the cached city map. Keep each tube distinct.
-    if (p.x + S / k > JUNCTION) {
+    if (!this.site && p.x + S / k > JUNCTION) {
       for (const side of [-1, 1]) {
         g.fillStyle = pal.types[5];
         g.fillRect(JUNCTION, side * BORE - 6, PLAZA - JUNCTION + 12, 12);
@@ -1271,7 +1310,7 @@ export class UI {
         g.strokeText(d.label, sx, sy); g.fillText(d.label, sx, sy);
       }
     }
-    if (p.x >= JUNCTION - 120 && p.x < PLAZA + 80 && Math.abs(p.z) < 110) {
+    if (!this.site && p.x >= JUNCTION - 120 && p.x < PLAZA + 80 && Math.abs(p.z) < 110) {
       const [tx, ty] = P(Math.min(EXIT, Math.max(PORTAL, p.x)), -33);
       g.fillStyle = pal.label; g.strokeStyle = pal.halo; g.lineWidth = 3*u;
       g.font = `bold ${12*u}px "Noto Sans TC",sans-serif`; g.textAlign = 'center';

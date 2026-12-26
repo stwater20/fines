@@ -42,6 +42,16 @@
 </tr>
 </table>
 
+## 真實台北・信義區
+
+[**▶ 開進信義區**](https://fines.sectools.tw/taipei/)：坐在駕駛座上，開在依 [OpenStreetMap](https://www.openstreetmap.org/) 重建的真實街道。
+
+![從市府路看台北 101 的駕駛座視角](docs/screenshots/taipei.jpg)
+
+- 約 1.5 公里見方，包含忠孝東路、仁愛路、信義路、市府路、松仁路、松智路與基隆路，共 844 棟建物、34 個號誌路口。台北 101、國父紀念館和大巨蛋另外建模。
+- 導航會帶你到 8 個地標，提示下一個轉彎和前方燈號。按 `G` 換目的地，`C` 切換視角。汽車、機車都能開。
+- 違規判定使用真實的車道方向與停止線。號誌秒數、紅線與車流為模擬，請勿當作實際導航。
+
 ## 機車與行人
 
 - [機車上路](https://fines.sectools.tw/play/?role=scooter)以普通重型機車為例。按 `B` 戴安全帽，`P` 切換手機，`Space` 急煞。手機版有對應按鈕。[機車專區](https://fines.sectools.tw/violations/#scooter)整理安全帽、手持使用手機、禁行高速公路、酒駕和兩段式左轉的罰則。
@@ -131,6 +141,7 @@ python3 -m http.server 8000     # 打開 http://localhost:8000/
 - OG 圖與 PNG 圖示只在輸入改變時重畫，紀錄在 `tools/art/manifest.json`。重畫需要 [Pillow](https://pypi.org/project/pillow/) 和 macOS 內建的黑體，其他機器請略過。要強制重畫，執行 `python3 tools/build.py --force-art`。
 - 遊戲網址加上 `?debug`（例如 `http://localhost:8000/play/?debug`），可以在主控台用 `window.__game` 觸發事件、檢查狀態。
 - 排行榜每年更新一次：從[政府資料開放平臺](https://data.gov.tw/dataset/177136)下載新年度的事故資料，執行 `python3 tools/accident_rank.py 下載的檔案.zip`，再把 `tools/rank_data.py` 的 `YEAR` 和說明改成新年度。原始檔約 43 MB，不要提交。
+- 信義區地圖由 `tools/taipei_map.py` 從 OpenStreetMap 轉成 `assets/data/xinyi.json`。更新時執行 `python3 tools/taipei_map.py --fetch osm.json`（需要 shapely），再重跑 `build.py`。
 - 推到 `main` 後由 GitHub Pages 自動部署到 <https://fines.sectools.tw>。
 
 ## 專案結構
@@ -145,6 +156,7 @@ fines/
 │   ├── *.test.mjs              #   遊戲規則測試（node --test）
 │   ├── stats_data.py           #   交通數據頁的數字、定義與出處
 │   ├── accident_rank.py        #   把警政署逐案事故資料整理成 accidents_2025.json
+│   ├── taipei_map.py           #   把 OpenStreetMap 轉成信義區地圖資料
 │   ├── rank_data.py            #   排行榜的名稱、分類與說明
 │   ├── learn_page.py           #   交通學院內容
 │   └── guides_data.py          #   專題內容
@@ -159,7 +171,8 @@ fines/
 │   ├── js/rank-data.js         # 由 build.py 產生，遊戲選單的「排行榜」讀這份
 │   ├── js/violations-data.js   # 由 build.py 產生，遊戲讀這份
 │   └── js/game/                # 遊戲（Three.js ES modules）
-├── play/ violations/ learn/ stats/ ranking/ guides/   # 產生出來的頁面
+├── assets/data/xinyi.json      # 信義區地圖（ODbL，由 taipei_map.py 產生）
+├── play/ taipei/ violations/ learn/ stats/ ranking/ guides/   # 產生出來的頁面
 └── docs/screenshots/           # README 截圖
 ```
 
@@ -183,6 +196,9 @@ fines/
 | `traffic.js` | NPC 車流、機車海、國道車流、三寶、行人 |
 | `routes.js` | 車道與路口轉彎路線 |
 | `chaos.js` | 檢舉魔人、救護車等街頭事件 |
+| `xinyi.js` | 「真實台北」模式的入口：載入地圖、導航、警車路線、小地圖底圖 |
+| `xinyi-map.js` | 信義區的道路圖、號誌時相、路線規劃與建物碰撞（純邏輯，不依賴 three.js） |
+| `xinyi-world.js` / `xinyi-traffic.js` / `xinyi-rules.js` | 信義區的街景、車流行人、違規判定 |
 | `streets.js` | 街名與分區（純資料） |
 | `city.js` / `oldstreet.js` / `temple.js` | 騎樓店屋、招牌、號誌塔、紅磚老街、晴空宮 |
 | `cafe.js` | 晴空咖啡店；進店會在新分頁開啟小額贊助頁 |
@@ -238,6 +254,7 @@ node --test tools/*.test.mjs
 ## 致謝
 
 - [three.js](https://threejs.org/)（MIT）
+- 信義區地圖資料 © [OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)，`assets/data/xinyi.json` 以 [ODbL](https://opendatacommons.org/licenses/odbl/) 授權
 - [jf 粉圓 Huninn](https://fonts.google.com/specimen/Huninn) 與 [Noto Sans TC](https://fonts.google.com/noto/specimen/Noto+Sans+TC)（SIL Open Font License）
 - [Shields.io](https://shields.io/) 徽章
 
@@ -245,4 +262,4 @@ node --test tools/*.test.mjs
 
 由 **[SecTools.tw](https://sectools.tw/)**（第一個繁體中文開源資安推廣網站）維護，Coded by [Sean S. Chen](https://sectools.tw/about/sean)。
 
-程式碼以 [MIT License](LICENSE) 釋出。覺得好玩或有幫助的話，[到 GitHub 按個星星 ⭐](https://github.com/stwater20/fines) 吧！
+程式碼以 [MIT License](LICENSE) 釋出（地圖資料除外，見上方）。覺得好玩或有幫助的話，[到 GitHub 按個星星 ⭐](https://github.com/stwater20/fines) 吧！

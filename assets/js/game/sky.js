@@ -59,9 +59,9 @@ export function makeSky() {
 }
 
 /**
- * Three layered mountain ranges as faceted ridges. gap: half angle (radians) left open around +x for the tunnel hills.
+ * Three layered mountain ranges as faceted ridges. gap: half angle (radians) left open around +x for the tunnel hills. k: scale.
  */
-export function ridges(geo, { gap = 0.3 } = {}) {
+export function ridges(geo, { gap = 0.3, k: K = 1 } = {}) {
   const R = rng(4111);
   const layers = [[545, 60, 62, [0x2f7d62, 0x3c8f6c, 0x4aa077]], [650, 110, 90, [0x3f8f87, 0x4b9f96, 0x58aea3]], [780, 175, 120, [0x5b9fc0, 0x67abca, 0x74b8d4]]];
   layers.forEach(([rad, base, amp, cols], li) => {
@@ -73,7 +73,7 @@ export function ridges(geo, { gap = 0.3 } = {}) {
       H.push(open ? Math.max(2, (base * 0.55 + amp * v) * open) : 0); // 0 = left out: the tunnel road runs through here
       J.push(((k % N) * 131 + li * 17) % 11 / 11 - 0.5);
     }
-    const P = (k, r, y) => { const a = k / N * Math.PI * 2; return [Math.cos(a) * r, y, Math.sin(a) * r]; };
+    const P = (k, r, y) => { const a = k / N * Math.PI * 2; return [Math.cos(a) * r * K, y * K, Math.sin(a) * r * K]; };
     for (let k = 0; k < N; k++) { // two rows of facets: foothill and crest, zig-zagged so that light catches the spurs
       if (!H[k] || !H[k + 1]) continue;
       const m0 = 0.5 + J[k] * 0.3, m1 = 0.5 + J[k + 1] * 0.3, d0 = rad - 46 - J[k] * 46, d1 = rad - 46 - J[k + 1] * 46;
