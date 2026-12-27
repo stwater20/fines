@@ -1,11 +1,15 @@
-// Toon (cel-shaded) material helpers + outlines
+// Shared diffuse materials and legacy mesh helpers.
 import * as THREE from 'three';
 
 let gradient;
 function gradientMap() {
   if (gradient) return gradient;
-  // Half-Lambert ramp. Keep the illustrated shadows and soften the steps on curved surfaces.
-  const ramp = [16, 25, 34, 44, 52, 60, 68, 77, 88, 104, 128, 158, 188, 214, 237, 255];
+  // MeshToonMaterial is also the batch key used by the original model loader.
+  // Its texture coordinate is (N·L + 1)/2. Reconstruct a cosine lobe with a soft terminator.
+  const ramp = Array.from({length: 128}, (_, i) => {
+    const x = (i + 0.5) / 64 - 1;
+    return Math.round(255 * Math.min(1, .5 * (Math.hypot(x, .12) + x)));
+  });
   const data = new Uint8Array(ramp.flatMap(v => [v, v, v, 255]));
   gradient = new THREE.DataTexture(data, ramp.length, 1, THREE.RGBAFormat);
   gradient.minFilter = gradient.magFilter = THREE.LinearFilter;
@@ -22,7 +26,8 @@ export function toon(color, opts = {}) {
   return m;
 }
 
-export const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x2a2546, side: THREE.BackSide });
+// Some dynamic batches retain these ranges for knock-down transforms. Skip their draw calls.
+export const OUTLINE = new THREE.MeshBasicMaterial({ visible: false, side: THREE.BackSide });
 
 /** Adds an inverted-hull outline to a box mesh of size w×h×d. */
 export function outlineBox(mesh, w, h, d, t = 0.12) {

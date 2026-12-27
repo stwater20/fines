@@ -5,7 +5,7 @@ import { Geo, TiledGeo, instancedTiles, Atlas, box, cyl, rr, text, vtext, fit, S
 import { toon, OUTLINE } from './toon.js';
 import { streetShade } from './env.js';
 import { facadeMaterial } from './facade.js';
-import { shopPanel } from './facade-shops.js';
+import { shopPanel, hedgePanel, airUnit } from './facade-shops.js';
 import { parkedScooter } from './models.js';
 
 // Old-street plaques, wooden boards and the tower plaque use the same loaded 黑體 (Noto Sans TC 900) as the road signs:
@@ -31,25 +31,50 @@ function softDot() {
 
 /* ------------------------------------------------------------------ painters: shop signboards */
 const SHOPS = [
-  ['晨光早餐', '#ffb43b', '#4a2600'], ['康健藥局', '#2f9e5a', '#ffffff'], ['阿明機車行', '#1f5fae', '#ffffff'], ['晴茶手搖飲', '#7a4b2a', '#ffe9c7'],
-  ['老王鹽酥雞', '#ffd23a', '#8a1d12'], ['半夜四點牛肉麵', '#c8343b', '#fff3d6'], ['發財彩券行', '#d9432b', '#ffe066'], ['明亮眼鏡', '#18a0b5', '#ffffff'],
-  ['仁心診所', '#ffffff', '#c8343b'], ['晴空補習班', '#6a4bd8', '#ffffff'], ['好味便當', '#f05a3c', '#ffffff'], ['金福銀樓', '#8a1d12', '#ffd36b'],
-  ['豆花伯', '#f4e3c3', '#7a3a12'], ['晴光電器', '#2d5aa8', '#ffffff'], ['興隆五金', '#3d6b4a', '#ffffff'], ['小雅美髮', '#f4a6c0', '#5a1636'],
-  ['阿嬤滷味', '#5a2d1a', '#ffcf6a'], ['廣東燒臘', '#b5361f', '#fff0c8'], ['新鮮水果', '#6e9a45', '#ffffff'], ['自助餐', '#ff8a3d', '#ffffff'],
-  ['中醫診所', '#2e4a6b', '#ffe9b8'], ['牙醫診所', '#3e8ed0', '#ffffff'], ['小吃部', '#e8962e', '#3a1c08'], ['麻辣臭豆腐', '#a8221e', '#ffe6a0'],
+  ['晨光早餐', '#eadac0', '#773b26', 'SUNRISE BREAKFAST'], ['康健藥局', '#226451', '#f0eee6', 'PHARMACY'],
+  ['阿明機車行', '#233849', '#f4f0e9', 'MOTOR SERVICE'], ['晴茶手搖飲', '#39382e', '#e7dabc', 'QING TEA'],
+  ['老王鹽酥雞', '#d6b271', '#5c241a', 'FRIED CHICKEN'], ['半夜四點牛肉麵', '#802d29', '#fff3d6', 'BEEF NOODLES'],
+  ['發財彩券行', '#a73f31', '#ffe4ab', 'LOTTERY'], ['明亮眼鏡', '#274550', '#e2e4db', 'OPTICAL'],
+  ['仁心診所', '#dbddd6', '#782c31', 'MEDICAL CLINIC'], ['晴空補習班', '#344553', '#ebeadc', 'LEARNING CENTER'],
+  ['好味便當', '#893728', '#f8eee2', 'BENTO'], ['金福銀樓', '#492c27', '#f5cb82', 'FINE JEWELRY'],
+  ['豆花伯', '#ddd4bf', '#613b25', 'TOFU PUDDING'], ['晴光電器', '#253952', '#dbe5f5', 'ELECTRONICS'],
+  ['興隆五金', '#354d43', '#e9ebde', 'HARDWARE'], ['小雅美髮', '#473d3f', '#fae9db', 'HAIR SALON'],
+  ['阿嬤滷味', '#4d372f', '#e6c687', 'BRAISED DELI'], ['廣東燒臘', '#7f3023', '#fff0c8', 'CANTONESE BBQ'],
+  ['新鮮水果', '#465540', '#edebd7', 'FRESH FRUIT'], ['自助餐', '#dfd5c3', '#763c2a', 'BUFFET'],
+  ['中醫診所', '#333835', '#efdebc', 'CHINESE MEDICINE'], ['牙醫診所', '#cfd9db', '#24424e', 'DENTAL CLINIC'],
+  ['小吃部', '#9e5938', '#f7ead9', 'LOCAL FOOD'], ['麻辣臭豆腐', '#662522', '#ffe6a0', 'SPICY TOFU'],
 ];
-function paintH(g, w, h, name, bg, fg) {
+function enamel(g, w, h, bg) {
   g.fillStyle = bg; g.fillRect(0, 0, w, h);
-  g.strokeStyle = fg; g.globalAlpha = 0.85; g.lineWidth = 4; g.strokeRect(7, 7, w - 14, h - 14); g.globalAlpha = 1;
-  const r = h * 0.27, cx = h * 0.46;
-  g.fillStyle = fg; g.beginPath(); g.arc(cx, h / 2, r, 0, Math.PI * 2); g.fill();
-  text(g, [...name][0], cx, h / 2 + 2, r * 1.5, r * 1.3, bg);
-  text(g, name, (w + cx * 2) / 2, h / 2 + 2, w - cx * 2 - 24, h * 0.6, fg);
+  const gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#0c1318a8'); gr.addColorStop(.16, '#fff9eb1a');
+  gr.addColorStop(.72, '#16191f08'); gr.addColorStop(1, '#10172263');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#212831'; g.fillRect(0, 0, w, 4); g.fillRect(0, h - 4, w, 4);
+  g.fillStyle = '#ffffff52'; g.fillRect(0, 1, w, 1); g.fillRect(0, h - 4, w, 1);
+  g.shadowColor = '#080c0f99'; g.shadowOffsetY = 2; g.shadowBlur = 3;
+}
+function paintH(g, w, h, name, bg, fg, en) {
+  enamel(g, w, h, bg);
+  const style = name.charCodeAt(0) % 3;
+  if (style === 0) {
+    text(g, name, w * .34, h / 2, w * .54, 54, fg, { weight: 700 });
+    g.fillStyle = fg; g.fillRect(w * .64, 20, 2, h - 40);
+    const lines = en.split(' ');
+    lines.forEach((line, i) => text(g, line, w * .8, h / 2 + (i - (lines.length - 1) / 2) * 21,
+      w * .25, 21, fg, { weight: 600 }));
+  } else {
+    const stacked = style === 1;
+    g.letterSpacing = stacked ? '6px' : '11px';
+    text(g, name, w / 2, stacked ? 37 : h / 2, w - 42, stacked ? 46 : 55, fg, { weight: stacked ? 700 : 500 });
+    g.letterSpacing = '3px';
+    if (stacked) text(g, en, w / 2, 74, w - 24, 15, fg, { weight: 600 });
+  }
 }
 function paintV(g, w, h, name, bg, fg) {
-  g.fillStyle = bg; g.fillRect(0, 0, w, h);
-  g.strokeStyle = fg; g.globalAlpha = 0.8; g.lineWidth = 4; g.strokeRect(7, 7, w - 14, h - 14); g.globalAlpha = 1;
-  vtext(g, name, w / 2, 14, h - 14, 64, fg);
+  enamel(g, w, h, bg);
+  g.fillStyle = fg; g.fillRect(36, 12, 24, 2); g.fillRect(36, h - 14, 24, 2);
+  vtext(g, name, w / 2, 21, h - 21, 54, fg, 700);
 }
 function wood(g, w, h, dark = false) {
   const gr = g.createLinearGradient(0, 0, w, 0);
@@ -95,11 +120,17 @@ const DETAILS = {
     for (let x = 22; x < w - 16; x += 28) { g.beginPath(); g.arc(x + 6, 24, 9, 0, Math.PI * 2); g.stroke(); }
   }],
   shutter: [128, 128, (g, w, h) => {
-    g.fillStyle = '#f2f2f0'; g.fillRect(0, 0, w, h);
-    for (let y = 4; y < h; y += 7) { g.fillStyle = '#c9cbcc'; g.fillRect(0, y, w, 2); g.fillStyle = '#ffffff'; g.fillRect(0, y + 2, w, 1); }
+    const grey = g.createLinearGradient(0, 0, 0, h);
+    grey.addColorStop(0, '#6b6c6e'); grey.addColorStop(.45, '#bdbfbf'); grey.addColorStop(1, '#656868');
+    g.fillStyle = grey; g.fillRect(0, 0, w, h);
+    for (let y = 4; y < h; y += 5) { g.fillStyle = '#191f264d'; g.fillRect(0, y, w, 2); g.fillStyle = '#ffffff66'; g.fillRect(0, y + 2, w, 1); }
     g.fillStyle = '#9da2a6'; g.fillRect(0, 0, w, 8); g.fillRect(56, h - 14, 16, 5);
     g.fillStyle = 'rgba(40,40,40,.25)'; g.font = `900 16px ${SIGN_FONT}`; g.textAlign = 'center'; g.fillText('請勿停車', w / 2, h / 2);
   }],
+  lobby: shopPanel('lobby'),
+  entry: shopPanel('entry'),
+  hedge: hedgePanel,
+  ac: airUnit,
   shopGoods: shopPanel('shopGoods'),
   shopFood: shopPanel('shopFood'),
   shopGlass: shopPanel('shopGlass'),
@@ -187,7 +218,8 @@ export function makeBatches(R) {
   const B = {
     solid: new TiledGeo(),   // toon, vertex colours, casts shadows; per quadrant so the shadow pass culls it
     solidNS: new Geo(),      // toon, vertex colours, no shadows (tower, distant mountains)
-    facade: new Geo(),       // toon + repeating window texture + night emissive
+    facade: new Geo(),       // apartment blocks
+    office: new Geo(),       // curtain-wall towers
     detail: new Geo(),       // toon + detail atlas (alpha-tested, double sided) + glow twin
     outline: new Geo(),      // inverted hulls
     sign: new Geo(),         // unlit signboard atlas, glows at night
@@ -200,10 +232,10 @@ export function makeBatches(R) {
   const shop = new Atlas(2048, 3072, { pad: 4 });
   const cache = new Map();
   const region = (key, w, h, draw) => { if (!cache.has(key)) cache.set(key, shop.add(w, h, draw)); return cache.get(key); };
-  B.edge = shop.swatch('#59616b');
+  B.edge = shop.swatch('#30363b');
   B.edgeWood = shop.swatch('#4a2e1a');
   B.shops = SHOPS;
-  B.hSign = (name, bg, fg) => region('h:' + name, 384, 96, (g, w, h) => paintH(g, w, h, name, bg, fg));
+  B.hSign = (name, bg, fg, en) => region('h:' + name, 384, 96, (g, w, h) => paintH(g, w, h, name, bg, fg, en));
   B.vSign = (name, bg, fg) => region('v:' + name, 96, 240, (g, w, h) => paintV(g, w, h, name, bg, fg));
   B.region = region;
   B.plaque = (name) => region('plaque:' + name, 384, 96, (g, w, h) => {
@@ -222,7 +254,7 @@ export function makeBatches(R) {
     } else text(g, name, w / 2, h / 2 + 3, w - 40, 76, '#ffe2a8', { family: BOARD });
   });
 
-  for (const [n, bg, fg] of SHOPS) B.hSign(n, bg, fg);
+  for (const item of SHOPS) B.hSign(...item);
   B.storeSign = region('store', 1024, 128, (g, w, h) => { // aspect 8 = the long convenience-store fascia
     g.fillStyle = '#fffaf0'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#f28c28'; g.fillRect(0, 0, w, 18); g.fillStyle = '#2f9e8f'; g.fillRect(0, 18, w, 9);
@@ -311,9 +343,10 @@ export function makeBatches(R) {
     mats.solid = streetShade(new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap }), 'solid');
     add(B.solid, mats.solid, { shadow: true });
     add(B.solidNS, mats.solid, { shadow: false });
-    if (!B.facade.empty) {
-      mats.facade = facadeMaterial(0, gradientMap);
-      add(B.facade, mats.facade, { shadow: true });
+    for (const [name, kind] of [['facade', 0], ['office', 2]]) {
+      if (B[name].empty) continue;
+      mats[name] = facadeMaterial(kind, gradientMap);
+      add(B[name], mats[name], { shadow: true });
     }
     const dt = det.texture(), dg = detG.texture();
     mats.detail = new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap, map: dt, emissive: 0xffffff, emissiveMap: dg, emissiveIntensity: 0.25, alphaTest: 0.5, side: THREE.DoubleSide });
@@ -357,7 +390,8 @@ export function makeBatches(R) {
     if (B.scooters.length) {
       const Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
       const place = (s, M) => M.compose(P.set(s.x, 0.2, s.z), Q.setFromAxisAngle(Y, s.ry), S), { paint, rest, edge } = scooterGeos();
-      for (const [geo, mat, opts] of [[paint, mats.solid, { color: (s) => c.set(s.col), shadow: true, far: 130 }], [rest, mats.solid, { far: 130 }], [edge, OUTLINE, { receive: false, far: 45 }]])
+      const steel = new THREE.Color(0x63696b);
+      for (const [geo, mat, opts] of [[paint, mats.solid, { color: (s) => c.set(s.col).lerp(steel, .22), shadow: true, far: 130 }], [rest, mats.solid, { far: 130 }], [edge, OUTLINE, { receive: false, far: 45 }]])
         for (const { mesh, items } of instancedTiles(scene, geo, mat, B.scooters, place, opts)) items.forEach((it, n) => { if (it.prop) it.prop.inst.push({ im: mesh, n }); });
     }
     // steam (points with per-particle alpha / size)
@@ -417,8 +451,9 @@ export function makeBatches(R) {
     const m = B.mats;
     if (!m) return;
     if (m.facade) m.facade.emissiveIntensity = k * 1.15;
-    m.detail.emissiveIntensity = 0.22 + k * 1.25;
-    m.sign.color.setScalar(0.96 + k * 0.22); // painted boards stay readable: below the bloom threshold
+    if (m.office) m.office.emissiveIntensity = k * 1.1;
+    m.detail.emissiveIntensity = 0.09 + k * 0.87;
+    m.sign.color.setScalar(0.66 + k * 0.24); // painted boards stay readable: below the bloom threshold
     m.glow.color.setScalar(0.9 + k * 0.9);
     m.paper.emissiveIntensity = 0.12 + k * 1.5;
     // Lantern paper stays below the bloom threshold (luminance < 1.35) so it reads orange, not cream:

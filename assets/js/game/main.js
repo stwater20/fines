@@ -3,15 +3,15 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { cityOutput } from './city-output.js';
 import { buildWorld, roadInfo as cityRoad, zoneAt as cityZone, G } from './world.js';
 import * as cityMod from './world.js'; // optional exports: roadNameAt, DISTRICTS
 import { Patrol } from './patrol.js';
 import { makeCar, makeRider, makeWalker, makeLabel, makeSkin, setIndicators, TAIL, HEAD } from './vehicles.js';
-import { bakeGroup } from './fleet.js';
 import { updateLOD } from './kit.js';
 import { ENV } from './env.js';
 import { Fx } from './fx.js';
+import { brakeOrReverse } from './brake.js';
 import { streetReflection } from './road-light.js';
 import { TIERS, AutoQuality, tierOf } from './quality.js';
 import { Traffic } from './traffic.js';
@@ -80,7 +80,7 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.
 const bloomSize = bloom.setSize.bind(bloom);
 bloom.setSize = (w, h) => { const k = TIERS[tier]?.bloom || 0.5; bloomSize(w * k, h * k); };
 composer.addPass(bloom);
-composer.addPass(new OutputPass());
+composer.addPass(cityOutput());
 
 /* picture quality: a fixed tier or the automatic governor (quality.js) */
 const governor = new AutoQuality(coarse ? 2 : TIERS.length - 1);
@@ -430,11 +430,8 @@ function updatePlayer(dt) {
     p.vf = tour.active ? tour.accelerate(p, delta, zoneAt(p.x, p.z)) : p.vf + delta;
   }
   // 煞車：先停住，按住約 0.4 秒後才開始倒車，「煞車」和「倒車」分得清楚
-  if (down) {
-    if (p.vf > 0.5) p.vf -= 28 * grip * dt;
-    else if (p.vf < -0.3 || (p.revHold = (p.revHold || 0) + dt) > 0.4) p.vf -= 8 * dt;
-    else p.vf -= Math.sign(p.vf) * Math.min(Math.abs(p.vf), 28 * dt);
-  } else p.revHold = 0;
+  if (down) brakeOrReverse(p, dt, grip);
+  else p.revHold = 0;
   p.vf = Math.max(riding ? -1.3 : -9, p.vf);
   p.vf -= p.vf * 0.16 * dt;
   if (assisted) {
@@ -506,7 +503,7 @@ function updatePlayer(dt) {
   ui.setDrive?.(braking, reversing, spd < 0.5);
   p.revBeep = reversing ? (p.revBeep ?? 0) - dt : 0;
   if (!riding && reversing && p.revBeep <= 0) { sound.beep(); p.revBeep = 0.8; }
-  for (const w of car.userData.wheels) w.rotation.x += p.vf * dt / (riding ? .26 : .44);
+  for (const w of car.userData.wheels) w.rotation.x += p.vf * dt / (car.userData.wheelRadius ?? .44);
   car.userData.wheels[0].rotation.y = p.steer * .4;
   if (!riding) car.userData.wheels[1].rotation.y = p.steer * .4;
 }
@@ -720,9 +717,9 @@ function checkAchievements() {
 
 /* ---------------- time of day ---------------- */
 const TOD = [
-  { name: '白天', top: 0x2763b1, mid: 0x79b8ec, hor: 0xfff4dd, fog: 0xc3d9ec, hs: 0xe1f0ff, hg: 0xb6bbd7, sc: 0xffebc9, lit: 0xfff9f1, dim: 0x9ab3d8, glow: 0xffeccc, hi: 1.64, si: 2.55, night: 0, wet: 0, cover: 0.26, sun: [58, 76, -44] },
+  { name: '白天', top: 0x134e9a, mid: 0x65aeed, hor: 0xfff2dd, fog: 0xc6d8e6, hs: 0xe1f0ff, hg: 0xb6bbd7, sc: 0xffebc9, lit: 0xfff9f1, dim: 0x9ab3d8, glow: 0xffeccc, hi: 1.52, si: 2.86, night: 0, wet: 0, cover: 0.195, sun: [58, 76, -44] },
   { name: '黃昏', top: 0x414d90, mid: 0xcb8499, hor: 0xffc676, fog: 0xe5aca0, hs: 0xffdbbf, hg: 0x9686a6, sc: 0xff9951, lit: 0xffdbad, dim: 0x815e85, glow: 0xff9856, hi: 1.35, si: 2.6, night: 0.45, wet: 0, cover: 0.57, sun: [-88, 29, -46] },
-  { name: '夜晚', top: 0x09112a, mid: 0x293d70, hor: 0xa56182, fog: 0x493e69, hs: 0x94ade4, hg: 0x776585, sc: 0xa9c6ff, lit: 0x695c88, dim: 0x182441, glow: 0x92c8ff, hi: 1.1, si: 0.74, night: 1, wet: 0, cover: 0.35, sun: [6, 26, 94] },
+  { name: '夜晚', top: 0x040d24, mid: 0x122953, hor: 0x846079, fog: 0x343c5c, hs: 0x91ace1, hg: 0x697390, sc: 0xb2cbff, lit: 0x586181, dim: 0x16203b, glow: 0x92c8ff, hi: 0.99, si: 0.67, night: 1, wet: 0, cover: 0.23, sun: [6, 26, 94] },
   { name: '雨天', top: 0x425576, mid: 0x7c94ac, hor: 0xc2d4dd, fog: 0x879caf, hs: 0xdfe9f2, hg: 0x8b99a8, sc: 0xdfe8f0, lit: 0xc2cfd6, dim: 0x526583, glow: 0xc8d2da, hi: 1.68, si: 0.62, night: 0.22, wet: 1, cover: 1, sun: [-60, 88, -52] },
 ];
 const TOD_COLORS = ['top', 'mid', 'hor', 'fog', 'hs', 'hg', 'sc', 'lit', 'dim', 'glow'], TOD_VALUES = ['hi', 'si', 'night', 'wet', 'cover'];
@@ -743,8 +740,8 @@ function applyTod(dt, snap = false) {
   u.cover.value = cur.cover; u.sun.value.copy(cur.sun).normalize();
   ENV.night.value = cur.night; ENV.wet.value = cur.wet; ENV.sheen.value.copy(cur.mid).lerp(cur.hor, 0.4);
   scene.fog.color.copy(cur.fog);
-  scene.fog.near = 36 - cur.wet * 25;
-  scene.fog.far = (site ? 1320 : 710) * (1 - cur.wet * 0.52 - cur.night * 0.21);
+  scene.fog.near = 14 - cur.wet * 9;
+  scene.fog.far = (site ? 1120 : 590) * (1 - cur.wet * 0.45 - cur.night * 0.22);
   hemi.color.copy(cur.hs); hemi.groundColor.copy(cur.hg); hemi.intensity = cur.hi;
   sunL.color.copy(cur.sc); sunL.intensity = cur.si;
   fx.lampK.value = Math.max(cur.wet * 0.65, (cur.night - 0.16) / 0.84);

@@ -31,8 +31,8 @@ function ringPos(r, s) {
   return { x: cx + (n[0] * c + d[0] * sn) * RING_R, z: cz + (n[1] * c + d[1] * sn) * RING_R, h: Math.atan2(-n[0] * sn + d[0] * c, -n[1] * sn + d[1] * c), toCorner: 0 };
 }
 
-const PAINT = [0xf6f7f4, 0xf6f7f4, 0xc3cad6, 0x9aa5b8, 0x3a4157, 0xe5483f, 0x3f86d6, 0xffd25a, 0x7fc9b2, 0xf59a6b, 0xa9c8ee, 0xf3b2c4];
-const ROOF = [0xfff4dc, 0x2f3750, 0xffffff];
+const PAINT = [0xf4f7fc, 0xe4e5e7, 0xb3bfca, 0x454e62, 0x272836, 0x235483, 0xab2330, 0x21252c, 0x628683, 0x899ca1, 0xf3efe9, 0xc8baa8];
+const ROOF = [0xb3bac8, 0x222733, 0x21232d];
 const SHIRT = [0xff8a8a, 0x64b4f5, 0xffd05c, 0x8bd49a, 0xb79af2, 0xffffff, 0xff9fc6, 0x4d6bb0, 0xf28a4b];
 const HAIR = [0x2a2333, 0x3a2a3e, 0x5a3a2a, 0x2a2333, 0x8c5a38, 0xb9bdc6];
 const TROUSERS = [0x39456a, 0x2b3040, 0x8c7a62, 0x5f7f9e, 0xd9dde4, 0x6a4a5e];
@@ -483,7 +483,14 @@ export class Traffic {
         const lean = c.path && two ? (c.pathTurn === 'left' ? -0.18 : 0.18) : 0;
         F[c.model].put(c.x, 0, c.z, h, { c1: c.c1, c2: c.c2, c3: c.c3, lamp: [unlit ? 0.3 : head, c.brake ? 3.2 : unlit ? 0.25 : tail, L, R], pitch: c.brake && c.v > 2 ? 0.02 : 0, roll: lean });
       }
-      if (fx) { fx.blob(c.x, c.z, h, c.width + 0.25, c.half + 0.25, two ? 0.3 : 0.42); if (on > 0.25 && !unlit) fx.beam(c.x, c.z, h, c.half, two ? 0.55 : 1, on); }
+      if (fx) {
+        fx.blob(c.x, c.z, h, c.width + 0.25, c.half + 0.25, two ? 0.3 : 0.42);
+        if (on > 0.25 && !unlit) {
+          fx.beam(c.x, c.z, h, c.half, two ? 0.55 : 1, on);
+          const lights = this.models[c.model]?.lightCenters;
+          if (lights && seen(c, 145)) fx.runningLights(c, h, lights, on);
+        }
+      }
     }
     const person = (p, y, walking) => {
       F[p.model].put(p.x, y, p.z, p.h, { c1: p.c1, c2: p.c2, c3: p.c3, swing: walking ? Math.sin(p.step) * 0.62 : 0, s: p.s });

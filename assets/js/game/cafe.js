@@ -4,7 +4,7 @@ import { box, hull, cyl, beam, frame } from './kit.js';
 import { canvasTex, toon, FONT } from './toon.js';
 import { streetShade } from './env.js';
 
-const WOOD = 0x7a4a2b, DARK = 0x4a2e1c, CREAM = 0xfff3dc, BRICK = 0xc4704a, AWN = [0xb5543a, 0xfff3dc], LEAF = 0x5fa35a, STEEL = 0x6b7078;
+const WOOD = 0x554136, DARK = 0x292829, CREAM = 0xbeb9ab, BRICK = 0x805244, AWN = [0x594841, 0x7d6a58], STEEL = 0x4d5051;
 const W = 9.6, H = 3.5, D = 6, TW = 1024, TH = Math.round(TW * H / W); // shop size in metres, facade texture
 
 /** shop front: shelves, espresso machine and lamps behind the glass, door on the right. glow = the parts lit at night */
@@ -81,7 +81,7 @@ export function buildCafe({ scene, B, world, colliders, x, z, stop }) {
   put(0, Y + H / 2, 0, W, H, D, CREAM, 0.1);
   for (const s of [-1, 1]) { put(s * (W / 2 + 0.03), Y + 0.5, 0, 0.1, 1, D + 0.06, BRICK); put(s * (W / 2 + 0.04), Y + 2.1, -0.4, 0.1, 1.3, 2.4, DARK); put(s * (W / 2 + 0.07), Y + 2.1, -0.4, 0.1, 1.08, 2.18, 0xffd58a); }
   put(0, Y + H + 0.12, 0, W + 0.5, 0.26, D + 0.5, WOOD, 0.07);
-  put(0, Y + H + 0.5, -0.2, W - 0.4, 0.5, D - 1, 0xd9c4a0);
+  put(0, Y + H + 0.5, -0.2, W - 0.4, 0.5, D - 1, 0x83786c);
   const tex = (glow) => canvasTex(TW, TH, (c, w, h) => front(c, w, h, glow));
   const mat = streetShade(new THREE.MeshToonMaterial({ map: tex(false), gradientMap: toon(0xffffff).gradientMap, emissive: 0xffffff, emissiveMap: tex(true), emissiveIntensity: 0.1 }), 'cafe');
   const face = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.1, H - 0.05), mat);
@@ -89,8 +89,8 @@ export function buildCafe({ scene, B, world, colliders, x, z, stop }) {
 
   /* sign board */
   const board = B.region('cafe', 1024, 144, (c, w, h) => {
-    c.fillStyle = '#4a2a18'; c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#ffcf7a'; c.lineWidth = 5; c.strokeRect(9, 9, w - 18, h - 18);
+    c.fillStyle = '#292622'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#8a7755'; c.lineWidth = 2; c.strokeRect(9, 9, w - 18, h - 18);
     cupIcon(c, 84, 78, 1.45, '#ffe2a8');
     c.fillStyle = '#ffe2a8'; c.textAlign = 'left'; c.textBaseline = 'middle';
     c.font = `900 88px ${FONT}`; c.fillText('晴空咖啡', 152, h / 2 + 5);
@@ -101,6 +101,11 @@ export function buildCafe({ scene, B, world, colliders, x, z, stop }) {
   let p = at(0, Y + H + 0.78, F + 0.28);
   B.signBox(p[0], p[1], p[2], W - 0.4, 1.3, 0.2, ry, board, 'front', B.edgeWood);
   hull(B.outline, p[0], p[1], p[2], W - 0.4, 1.3, 0.2, 0.06, ry);
+
+  // Slim timber reveals and a continuous light under the canopy.
+  for (const lx of [-4.65, -3.23, -1.72, -.21, 1.28, 3.97, 4.65]) put(lx, Y + H / 2, F + .086, .074, H, .13, DARK);
+  put(0, Y + H - .18, F + .24, W, .1, .48, DARK);
+  box(B.glow, ...at(0, Y + H - .25, F + .32), W - .16, .044, .075, [.92, .59, .31], ry);
 
   /* striped awning */
   for (let k = 0; k < 16; k++) {
@@ -121,8 +126,8 @@ export function buildCafe({ scene, B, world, colliders, x, z, stop }) {
   B.steam(ux - 0.45, uz - 0.45, ux + 0.45, uz + 0.45, uy + 1.5, 5, 0.6, 2.2, 0.42);
 
   /* deck with two tables, planters and the menu board */
-  put(0, Y + 0.04, F + 1.6, W + 0.4, 0.1, 3.1, 0xb98654);
-  for (let k = 0; k < 7; k++) put(0, Y + 0.095, F + 0.35 + k * 0.42, W + 0.4, 0.02, 0.05, 0x8f6238);
+  put(0, Y + 0.04, F + 1.6, W + 0.4, 0.1, 3.1, 0x765644);
+  for (let k = 0; k < 7; k++) put(0, Y + 0.095, F + 0.35 + k * 0.42, W + 0.4, 0.02, 0.05, 0x4b3d35);
   for (const [lx, col] of [[-3.1, 0], [-0.4, 1]]) {
     const [tx, , tz] = at(lx, 0, F + 1.75);
     cyl(g, tx, Y + 0.1, tz, 0.05, 0.05, 2.5, 6, STEEL); cyl(g, tx, Y + 0.78, tz, 0.52, 0.52, 0.06, 12, CREAM);
@@ -136,7 +141,11 @@ export function buildCafe({ scene, B, world, colliders, x, z, stop }) {
   }
   for (const lx of [-W / 2, W / 2]) {
     put(lx, Y + 0.32, F + 2.75, 0.7, 0.5, 0.7, WOOD, 0.04);
-    const q = at(lx, 0, F + 2.75); cyl(g, q[0], Y + 0.55, q[2], 0.16, 0.44, 0.75, 8, LEAF); cyl(g, q[0], Y + 1.05, q[2], 0, 0.32, 0.6, 8, 0x7cc06a);
+    put(lx, Y + .55, F + 2.75, .75, .09, .75, DARK);
+    for (let k = 0; k < 4; k++) {
+      const a = k * Math.PI / 4, p = (s, y) => at(lx + s * Math.cos(a), Y + y, F + 2.75 + s * Math.sin(a));
+      B.detail.quad(p(-.3, .57), p(.3, .57), p(.53, 1.26), p(-.53, 1.26), B.d.hedge);
+    }
   }
   const menu = B.region('cafe-menu', 192, 256, (c, w, h) => {
     c.fillStyle = '#7a4a2b'; c.fillRect(0, 0, w, h); c.fillStyle = '#26352e'; c.fillRect(12, 12, w - 24, h - 24);

@@ -1,7 +1,28 @@
 // 騎樓店面。白天與夜晚共用櫥窗、玻璃門和店內陳設的位置，只有透光的區域會亮。
 import { rng, text } from './kit.js';
 
-const bottles = ['#e76639', '#8bc8de', '#94ad43', '#ffd983', '#eeeef2', '#e3a2a2', '#5185a9'];
+const bottles = ['#ad593f', '#749a9d', '#899454', '#ddba75', '#cbc5bb', '#bb8987', '#4c7186'];
+
+// A clipped shrub at a tree pit. Keep the silhouette transparent at the top.
+export const hedgePanel = [256, 96, (g, w, h) => {
+  const R = rng(687), shades = ['#1d3827', '#36512b', '#485e34', '#617737', '#81904f', '#969b5b'];
+  g.fillStyle = shades[0]; g.fillRect(0, 25, w, h);
+  for (let i = 0; i < 3800; i++) {
+    const x = R() * w, y = R.range(11, h) + Math.sin(x * .13) * 3 + Math.sin(x * .041) * 3;
+    const index = Math.max(0, Math.min(5, Math.floor(4 - y * .046 + R.range(-1.9, 2.1))));
+    g.fillStyle = shades[index];
+    g.beginPath(); g.ellipse(x, y, R.range(1, 3), R.range(2, 6), R.range(-1.4, 1.4), 0, 7); g.fill();
+  }
+}];
+
+export const airUnit = [128, 84, (g, w, h) => {
+  g.fillStyle = '#c4c4bb'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#828689'; g.fillRect(84, 0, 2, h); g.fillRect(89, 16, 33, 4);
+  g.fillStyle = '#414a4b'; g.beginPath(); g.arc(43, 42, 35, 0, 7); g.fill();
+  g.strokeStyle = '#c5c8c2';
+  for (let r = 5; r < 35; r += 4) { g.beginPath(); g.arc(43, 42, r, 0, 7); g.stroke(); }
+  g.fillStyle = '#dbdad1'; g.fillRect(42, 6, 2, 72); g.fillRect(7, 41, 72, 2);
+}];
 
 function windowShop(type, night) {
   return g => {
@@ -14,7 +35,33 @@ function windowShop(type, night) {
     background.addColorStop(1, night ? '#211d2b' : '#536073');
     fill(background, 0, 0, 128, 128);
 
-    if (grocery) {
+    if (type === 'lobby' || type === 'entry') {
+      // Deep lobby beyond the street reflection, stone piers and coffered ceiling.
+      fill(night ? '#19202866' : '#122534aa', 0, 0, 128, 128);
+      fill('#22263097', 0, 93, 128, 26);
+      for (const x of [12, 96]) {
+        fill('#0b141d80', x, 31, 21, 66);
+        fill('#f0d0a066', x + 6, 31, 13, 63);
+        fill('#f5e6bd73', x + 6, 31, 1, 63);
+        for (let y = 44; y < 90; y += 13) fill('#181d253e', x + 6, y, 13, 1);
+      }
+      for (const x of [13, 71]) {
+        fill(warm, x, 31, 36, 2);
+        fill(warm, x + 8, 40, 20, 1);
+        fill('#ffcb8366', x + 5, 99, 24, 1);
+      }
+      if (type === 'entry') {
+        fill('#14161d88', 31, 38, 66, 80);
+        for (const x of [31, 96]) fill(metal, x, 38, 2, 81);
+        for (const x of [56, 70]) fill('#dcddd8', x, 72, 2, 22);
+        fill('#f3ecce88', 31, 80, 66, 2);
+        fill('#1e2e31', 51, 36, 26, 7);
+        fill('#87e3b2', 56, 39, 16, 2);
+      } else {
+        fill('#4b3428', 24, 81, 80, 12); fill('#f9ce8d', 24, 81, 80, 1);
+        fill('#15222a', 46, 74, 11, 7); fill('#15222a', 78, 74, 11, 7);
+      }
+    } else if (grocery) {
       for (let k = 0; k < 4; k++) {
         const y = 44 + k * 18;
         fill(metal, 5, y, 118, 4);
@@ -80,17 +127,25 @@ function windowShop(type, night) {
     }
 
     // Street reflections, transom, frames, ceiling lights and a recessed threshold.
-    fill(night ? '#12102140' : '#25345055', 0, 0, 128, 128);
-    g.fillStyle = night ? '#fff8dc0d' : '#e6fcff2e';
-    for (const x of [46, 65, 121]) {
-      g.beginPath(); g.moveTo(x, 0); g.lineTo(x - 65, 128); g.lineTo(x - 54, 128); g.lineTo(x + 11, 0); g.fill();
+    const glare = g.createLinearGradient(0, 0, 0, 128);
+    glare.addColorStop(0, night ? '#0c0e1755' : '#161e2baf');
+    glare.addColorStop(.38, night ? '#201b2744' : '#85979f8c');
+    glare.addColorStop(.7, night ? '#15131c88' : '#18212899');
+    glare.addColorStop(1, night ? '#0a0d17a0' : '#2932398f');
+    fill(glare, 0, 0, 128, 128);
+    for (const x of [0, 42, 90, 117]) {
+      fill(night ? '#0a141a18' : '#0a141a36', x, R.int(8, 32), R.int(12, 31), 73);
+      fill(night ? '#fff8dc15' : '#d4dde830', x, 4, 1, 93);
     }
-    for (const x of [0, 62, 123]) fill(metal, x, 0, 5, 128);
+    for (const x of [0, 63, 125]) {
+      fill(metal, x, 0, 3, 128);
+      fill(night ? '#86694f' : '#949da0', x, 0, 1, 128);
+    }
     if (type === 'shopGlass') for (const x of [33, 92]) fill(metal, x, 20, 3, 108);
     fill(metal, 0, 18, 128, 4); fill(metal, 0, 118, 128, 10);
     fill(night ? '#302834' : '#a1aab1', 0, 118, 128, 2);
     fill(metal, 0, 0, 128, 5);
-    for (const x of [10, 73]) fill(type === 'store' ? '#d5f7ff' : warm, x, 10, 45, 3);
+    for (const x of [10, 73]) fill(type === 'store' ? '#d5f7ff' : warm, x, 10, 45, 2);
   };
 }
 export const shopPanel = type => [128, 128, windowShop(type, false), windowShop(type, true)];

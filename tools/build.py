@@ -329,7 +329,8 @@ def build_home():
         return "".join(f'<span class="kc">{k}</span>' if k not in ("/",) else '<span class="kc-or">/</span>' for k in keys)
     keys = [
         (kc("W", "A", "S", "D"), "駕駛（也可用方向鍵）"),
-        (kc("Space"), "手煞車"),
+        (kc("S", "/", "↓"), "煞車，停穩後按住 0.4 秒倒車"),
+        (kc("Space"), "手煞車／機車急煞"),
         (kc("Q", "/", "E"), "左／右方向燈"),
         (kc("B"), "安全帶／安全帽"),
         (kc("C"), "切換視角（駕駛座、後方、俯視）"),
@@ -340,7 +341,9 @@ def build_home():
         (kc("R"), "模擬檢舉"),
         (kc("F"), "互動"),
         (kc("M"), "音效開關"),
+        (kc("G"), "台北導航換目的地"),
         (kc("Tab"), "圖鑑、成就、車庫"),
+        (kc("Esc"), "關閉選單"),
     ]
     keys_html = "\n    ".join(f'<div><dt>{k}</dt><dd>{d}</dd></div>' for k, d in keys)
 
@@ -357,7 +360,7 @@ def build_home():
 <main id="main">
 <section class="hero" aria-labelledby="game-name">
   <div class="scene">
-    <img fetchpriority="high" src="assets/img/market.webp" width="1920" height="1080" alt="遊戲實景，紅色小車停在星燈夜市前">
+    <img fetchpriority="high" src="{asset('assets/img/market.webp')}" width="1920" height="1080" alt="遊戲實景，紅色斜背轎跑停在星燈夜市前">
   </div>
   <div class="hero-inner">
     <div class="overline"><span>FINES</span>台灣 3D 開放世界駕駛遊戲</div>
@@ -409,7 +412,7 @@ def build_home():
         <button type="button" aria-pressed="false" data-shot="garage">車庫</button>
       </div>
     </div>
-    <img class="game-still" src="docs/screenshots/game.jpg" width="1280" height="800" loading="lazy" alt="白天的晴空市遊戲畫面">
+    <img class="game-still" src="{asset('docs/screenshots/game.jpg')}" width="1280" height="800" loading="lazy" alt="白天的晴空市遊戲畫面">
   </div>
 </section>
 
@@ -418,7 +421,7 @@ def build_home():
     <h2 id="how-title">玩法說明</h2>
     <button type="button" class="close-how" aria-label="關閉玩法說明" hidden>×</button>
     <div class="how-intro">
-      <img src="assets/img/hero-game-960.jpg" width="960" height="600" alt="晴空市中正路的遊戲畫面">
+      <img src="{asset('assets/img/hero-game-960.jpg')}" width="960" height="600" alt="晴空市中正路的遊戲畫面">
       <p>先繫上安全帶！第一次來，可以選「晴空集星」，照雷達上的星星走，依序開過夜市、商圈和號誌塔。市區有油門輔助，記得自己打方向燈、煞車停等紅燈。天黑、下雨或進隧道前，先開頭燈。<br>想自己逛就選「自由探索」，也能挑戰連續守法駕駛 500 公尺。遇到警車攔停，依提示停車收單，再到<a href="violations/">違規圖鑑</a>查原因。</p>
     </div>
     <p class="role-how"><a href="ride/">星港夜騎</a>　跟著導航騎過 4.8 公里的晴空高架。按 A、D 變換車道，W 油門，S 煞車，C 切換巡航跟車。<br><a href="taipei/">真實台北</a>　依開放街圖重建的信義區。從市府路出發，跟著導航開到台北 101、國父紀念館等地標，按 G 換目的地，按 C 切換駕駛座與車外視角。<br><a href="play/?mode=tunnel">雪山隧道</a>　繫好安全帶，按住油門往頭城。隧道內保持車道，小型車與前車至少相距 50 公尺。遊戲路程已縮短。<br><a href="play/?role=scooter">機車上路</a>　按 B 或點「安全帽」戴好再出發。看到兩段左轉標誌，先直行到待轉區。<a href="violations/#scooter">看機車罰單</a><br><a href="play/?role=walk">行人檢舉</a>　W／S 前後走，A／D 轉向。靠近紅標車，面向目標按 R 或點「檢舉」。只記錄遊戲成績。</p>

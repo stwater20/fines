@@ -61,7 +61,7 @@
 
 ![從市府路看台北 101 的夜間駕駛座視角](docs/screenshots/taipei.jpg)
 
-晴空市與信義區都可以按 `N` 切換白天、黃昏、夜晚和雨天。也可以在網址使用 `time=day`、`time=dusk`、`time=night` 或 `time=rain` 選擇出發時的天氣與光線。中、高畫質會額外繪製街景在路面的倒影。
+晴空市與信義區的車輛沿用《星港夜騎》的車身建模方式。兩地都可以按 `N` 切換白天、黃昏、夜晚和雨天。也可以在網址使用 `time=day`、`time=dusk`、`time=night` 或 `time=rain` 選擇出發時的天氣與光線。中、高畫質會額外繪製街景在路面的倒影。
 
 - 約 1.5 公里見方，包含忠孝東路、仁愛路、信義路、市府路、松仁路、松智路與基隆路，共 844 棟建物、34 個號誌路口。台北 101、國父紀念館和大巨蛋另外建模。
 - 導航會帶你到 8 個地標，提示下一個轉彎和前方燈號。按 `G` 換目的地，`C` 切換視角。汽車、機車都能開。
@@ -226,8 +226,10 @@ fines/
 | `batches.js` / `kit.js` | 合併幾何、貼圖圖集（效能） |
 | `ui.js` | HUD、罰單卡、圖鑑、模式切換、觸控按鈕 |
 | `vehicles.js` / `models.js` / `toon.js` / `vehicle-finish.js` | 車輛與人物模型、車漆和燈具 |
+| `city-output.js` / `tyre-wear.js` | 城市明暗調整、信義區車道磨耗 |
+| `brake.js` | 煞停與倒車切換 |
 | `fleet.js` | 同款車輛與行人合併繪製（效能） |
-| `cockpit.js` / `cockpit-trim.js` | 駕駛座與機車龍頭視角（獨立小場景、後視鏡、雨刷、儀表） |
+| `cockpit.js` / `cockpit-trim.js` / `cockpit-sedan.js` | 駕駛座與機車龍頭視角（獨立小場景、後視鏡、雨刷、儀表） |
 | `showroom.js` | 車庫的 3D 旋轉展示台與燈光 |
 | `share.js` | 罰單卡存成圖片與分享 |
 | `progress.js` / `daily.js` | 成就與塗裝、今日任務 |

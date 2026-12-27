@@ -2,16 +2,17 @@
 // 車內是另一個小場景，用自己的鏡頭疊在街景上畫，所以貼近鏡頭的方向盤不會被裁掉，也不影響遠處標線的深度精度。
 // 座標和車子相同：+z 往前、+x 是駕駛的左手邊、y = 0 是路面。
 import * as THREE from 'three';
+import { bonnet, crashPad, pillar, steeringWheel, wingMirror } from './cockpit-sedan.js';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { canvasTex, FONT } from './toon.js';
-import { part, polished, bake, rounded, slab, beam, oval, pipe, glassOf } from './cockpit-trim.js';
+import { part, polished, enamel, leather, createFinish, lightFinish, bake, rounded, slab, beam, oval, pipe, glassOf } from './cockpit-trim.js';
 
-const PADTOP = 0x222736, TRIM = polished(0x788496), SOFT = 0x303746, INK = 0x0c1018, ROOF = 0x303646, ACCENT = 0x2ce8e1;
+const PADTOP = leather(0x191a20), TRIM = polished(0x717780), SOFT = leather(0x25262c), INK = 0x090b0f, ROOF = leather(0x303138), ACCENT = 0x82c6d4;
 const HOOD = { mikan: 0xff9a2e, sky: 0x19aefa, taxi: 0xffc21a, pickup: 0x2f74c8, garbage: 0xffc93a, camper: 0x35b7a6, itasha: 0xffffff, gold: 0xf2b632 };
 /** the tall cabs sit higher; the garbage truck is a cab-over, so there is no bonnet to see */
 const CAB = { garbage: { lift: 0.62, bonnet: false }, pickup: { lift: 0.12, bonnet: false }, camper: { lift: 0.2, bonnet: false } };
 const EYE = { car: new THREE.Vector3(0.36, 1.43, -0.12), scooter: new THREE.Vector3(0, 1.72, -0.2) };
-const PITCH = { car: -0.094, scooter: -0.182 };
+const PITCH = { car: -0.105, scooter: -0.182 };
 const WIPE = 1.5; // seconds per wiper stroke, up and back
 
 /* ------------------------------------------------------------------ little builders */
@@ -65,7 +66,7 @@ function rainGlass(w, h, k) {
 const G_W = 640, G_H = 256;
 function drawGauge(g, d) {
   const bg = g.createLinearGradient(0,0,0,G_H);
-  bg.addColorStop(0,'#0c121d'); bg.addColorStop(.8,'#122237'); bg.addColorStop(1,'#080f17');
+  bg.addColorStop(0,'#080d13'); bg.addColorStop(.56,'#101b26'); bg.addColorStop(.59,'#0c141d'); bg.addColorStop(1,'#03060a');
   g.fillStyle = bg; g.fillRect(0,0,G_W,G_H);
   const cx = G_W/2, cy = 145, over = d.kmh > d.limit + 3;
   const start = Math.PI*.80, sweep = Math.PI*1.40, angle = v => start+sweep*Math.min(v/160,1);
@@ -73,7 +74,12 @@ function drawGauge(g, d) {
     g.lineWidth = width; g.strokeStyle = color;
     g.beginPath(); g.arc(cx,cy,123,start,angle(end)); g.stroke();
   };
-  arc(160,12,'#32465a'); arc(d.kmh,12,over ? '#ff6057' : '#2cffe4');
+  arc(160,7,'#2f3d4c'); arc(d.kmh,8,over ? '#ff5249' : '#70d6ec');
+  const needle = angle(d.kmh);
+  g.save();
+  g.translate(cx,cy); g.rotate(needle);
+  g.fillStyle = over ? '#ff4740' : '#f48e54'; g.beginPath(); g.moveTo(92,-6); g.lineTo(131,0); g.lineTo(92,6); g.fill();
+  g.restore();
   for (let v=0;v<=160;v+=5) {
     const a = angle(v), x = Math.cos(a), y = Math.sin(a), major = !(v%20);
     const r = major ? 98 : 107;
@@ -88,16 +94,23 @@ function drawGauge(g, d) {
   g.fillStyle = '#fff'; g.beginPath(); g.arc(505,113,50,0,7); g.fill();
   g.strokeStyle = '#e72b35'; g.lineWidth = 12; g.beginPath(); g.arc(505,113,44,0,7); g.stroke();
   g.fillStyle = '#111'; g.font = 'bold ' + (d.limit>99 ? 38 : 49) + 'px Arial,sans-serif'; g.fillText(d.limit,505,115);
-  g.fillStyle = '#203549'; g.beginPath(); g.roundRect(88,67,93,91,24); g.fill();
-  g.font = 'bold 72px Arial,sans-serif'; g.fillStyle = d.gear === 'R' ? '#ff8178' : '#fff'; g.fillText(d.gear,135,117);
+  g.fillStyle = '#6b7885'; g.font = 'bold 19px Arial,sans-serif'; g.fillText('G E A R',130,74);
+  g.font = 'bold 68px Arial,sans-serif'; g.fillStyle = d.gear === 'R' ? '#ff8178' : '#f4f7ff'; g.fillText(d.gear,130,126);
+  for (const x of [84,463]) {
+    g.fillStyle = '#283d4c'; g.fillRect(x,169,95,2);
+  }
   // indicators
   const arrow = (x, s, on) => { g.fillStyle = on ? '#3dff9a' : '#262b37'; g.beginPath(); g.moveTo(x - s * 24, 32); g.lineTo(x, 12); g.lineTo(x, 24); g.lineTo(x + s * 20, 24); g.lineTo(x + s * 20, 40); g.lineTo(x, 40); g.lineTo(x, 52); g.fill(); };
   arrow(196, 1, d.left); arrow(444, -1, d.right);
   // tell-tales
   g.font = `800 25px ${FONT}`;
-  const lamp = (x, text, color) => { g.fillStyle = color; g.beginPath(); g.roundRect(x - 58, 179, 116, 42, 9); g.fill(); g.fillStyle = color === '#262b37' ? '#7d869b' : '#111'; g.fillText(text, x, 201); };
-  lamp(122, d.scooter ? '安全帽' : '安全帶', d.belt ? '#262b37' : '#ff5a50');
-  lamp(518, '頭燈', d.lights ? '#3dff9a' : d.dark ? '#ffb02e' : '#262b37');
+  const lamp = (x, text, color) => {
+    g.fillStyle = color;
+    g.fillText(text, x, 197);
+    g.beginPath(); g.arc(x - 49,195,5,0,7); g.fill();
+  };
+  lamp(124, d.scooter ? '安全帽' : '安全帶', d.belt ? '#687686' : '#ff6554');
+  lamp(512, '頭燈', d.lights ? '#5bffc0' : d.dark ? '#ffb02e' : '#687686');
 }
 
 /* ------------------------------------------------------------------ interiors */
@@ -105,12 +118,12 @@ function buildCar(K) {
   const g = new THREE.Group();
   const pad = PADTOP, soft = SOFT, trim = TRIM, ink = INK, roof = ROOF;
   // dashboard: padded top, light band, lower panel
-  across(g, [[1.24, 1.06], [0.74, 1.13], [0.66, 1.1], [0.66, 1.03], [1.24, 1.0]], -0.98, 0.98, pad);
+  crashPad(g);
   across(g, [[0.662, 1.032], [0.655, 0.985], [0.7, 0.93], [0.9, 0.93], [0.9, 1.032]], -0.98, 0.98, trim);
   across(g, [[0.7, 0.93], [0.76, 0.55], [1.1, 0.4], [1.1, 0.93]], -0.98, 0.98, soft);
   rounded(g, 1.96, .042, .025, .01, polished(0x1c2330), 0, 1.010, .648);
-  slab(g, 1.96, .004, .006, K.accent, 0, 1.034, .638);
-  for (const y of [1.075, 1.079]) slab(g, 1.96, .0014, .002, 0x81889b, 0, y, .659);
+  slab(g, 1.96, .0023, .006, K.accent, 0, 1.034, .638);
+
   for (const x of [-.64,.36]) {
     rounded(g, .36,.021,.058,.008, ink, x,1.102,.984);
     for (const z of [.969,.982,.995]) slab(g,.32,.002,.004,soft,x,1.113,z);
@@ -136,38 +149,37 @@ function buildCar(K) {
     c.fillStyle = '#000b'; c.fillRect(0, 0, 270, 30); c.fillStyle = '#fff'; c.font = `800 18px ${FONT}`; c.textAlign = 'center'; c.fillText('倒車影像', 135, 21);
   }) })); guide.position.z = 0.001;
   // vents, glovebox, console
-  for (const x of [0.78, -0.33, -0.8]) {
+  for (const x of [0.766, -.321, -.79]) {
     rounded(g, .21, .056, .025, .01, trim, x, .997, .645);
     rounded(g, .203, .051, .018, .008, ink, x,.997,.636);
-    for (const y of [.982,.997,1.012]) slab(g,.19,.003,.018,soft,x,y,.62);
-    rounded(g,.037,.01,.012,.004,trim,x,.997,.607);
+    for (const y of [.98,.991,1.002,1.013]) {
+      slab(g,.19,.003,.018,0x202329,x,y,.62).rotation.x = .18;
+      slab(g,.19,.001,.002,0x67707b,x,y+.002,.611);
+    }
+    rounded(g,.039,.01,.012,.004,trim,x,.997,.607);
+    for (let i=-4; i<=4; i++) slab(g,.001,.006,.002,0x202329,x+i*.003,.997,.601);
   }
   slab(g, 0.5, 0.17, 0.02, 0x303746, -0.6, 0.82, 0.705).rotation.x = -0.16;
   slab(g, 0.3, 0.3, 0.9, soft, 0, 0.55, 0.3); part(g, new THREE.SphereGeometry(0.035, 14, 10), ink, 0, 0.84, 0.22); slab(g, 0.02, 0.14, 0.02, trim, 0, 0.77, 0.24);
   // the lucky green snack every engineer in Taiwan puts on a machine, drawn as our own bag
-  const snack = screen(g, 0.12, 0.155, new THREE.MeshBasicMaterial({ map: canvasTex(192, 248, (c) => {
+  const snack = screen(g, 0.094, 0.118, new THREE.MeshBasicMaterial({ map: canvasTex(192, 248, (c) => {
     c.fillStyle = '#17a34a'; c.fillRect(0, 0, 192, 248); c.fillStyle = '#0d7a35'; for (let k = 0; k < 12; k++) { c.fillRect(k * 16, 0, 8, 14); c.fillRect(k * 16, 234, 8, 14); }
     c.fillStyle = '#ffe11a'; c.beginPath(); c.arc(96, 104, 66, 0, 7); c.fill(); c.fillStyle = '#d8232a'; c.font = `900 58px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('平安', 96, 107);
     c.fillStyle = '#fff'; c.font = `800 27px ${FONT}`; c.fillText('一路順行', 96, 204);
-  }), side: THREE.DoubleSide }), -0.745, 1.185, 0.82, 0.12, -0.42); K.shade.push(snack.material);
+  }), side: THREE.DoubleSide }), -0.762, 1.149, 0.838, 0.22, -0.42); K.shade.push(snack.material);
   // body: bonnet, wings, doors, pillars, roof
-  if (K.cab.bonnet !== false) {
-    across(g, [[1.18, 1.0], [1.7, 1.0], [2.05, 0.93], [2.14, 0.84], [2.14, 0.7], [1.18, 0.7]], -0.9, 0.9, K.paint);
-    for (const s of [-1, 1]) { rounded(g, 0.05, 0.016, 0.78, .006, K.paint, s * 0.5, 1.004, 1.5); rounded(g, 0.16, 0.12, 1.0, .045, K.paint, s * 0.94, 0.94, 1.62).rotation.x = 0.05; }
-  }
+  if (K.cab.bonnet !== false) bonnet(g,K.paint);
   slab(g, 1.9, 0.02, 0.14, ink, 0, 1.035, 1.2);
   for (const s of [-1, 1]) {
     slab(g, 0.1, 0.56, 2.3, soft, s * 0.98, 0.78, -0.05); slab(g, 0.14, 0.035, 2.3, pad, s * 0.965, 1.065, -0.05); slab(g, 0.09, 0.05, 0.5, trim, s * 0.9, 0.9, 0.12);
-    beam(g, [s * 0.97, 1.04, 1.2], [s * 0.84, 1.8, 0.36], 0.075, 0.05, 0x353c4a);
+    pillar(g,s);
     beam(g, [s * 0.98, 1.04, -0.42], [s * 0.86, 1.8, -0.46], 0.16, 0.06, roof);
     beam(g, [s * 0.85, 1.79, 0.4], [s * 0.86, 1.79, -1.2], 0.06, 0.07, roof);
-    slab(g, 0.02, 0.09, 0.05, ink, s * 0.95, 1.12, 0.98);
+
     const m = new THREE.Group(); m.position.set(s * 1.145, 1.19, s > 0 ? .902 : .98); // door mirror turned to the driver
     m.rotation.y = s > 0 ? 0.36 : -0.52; g.add(m);
     beam(g, [s*.945,1.11,.94], [s*1.10,1.155,m.position.z+.06],.066,.039,ink);
-    rounded(m,.27,.18,.105,.048,K.paint,0,0,.057);
-    rounded(m,.257,.165,.043,.021,ink,0,0,.008);
-    const face = glassOf(0.235, 0.145, s > 0 ? 0.52 : 0.06, s > 0 ? 0.94 : 0.48, 0.05, 0.95, K.rear, .021); face.rotation.y = Math.PI; face.position.z = -.014; m.add(face);
+    wingMirror(m,s,K);
     // front seats
     slab(g, 0.5, 0.16, 0.5, soft, s * 0.42, 0.66, -0.1); if (s < 0) { slab(g, 0.5, 0.62, 0.14, soft, s * 0.42, 1.0, -0.42).rotation.x = -0.14; slab(g, 0.27, 0.17, 0.1, soft, s * 0.42, 1.41, -0.49); }
   }
@@ -178,12 +190,27 @@ function buildCar(K) {
   const glass = new THREE.Group(); glass.position.set(0, 1.055, 1.17); glass.rotation.x = -Math.atan2(0.8, 0.75); g.add(glass);
   // Windshield edge tint. Leave the road itself fully clear.
   for (const top of [false, true]) {
-    const tint = canvasTex(16,64,c => {
-      const grad = c.createLinearGradient(0,top ? 0 : 64,0,top ? 64 : 0);
+    const tint = canvasTex(768,112,c => {
+      const grad = c.createLinearGradient(0,top ? 0 : 112,0,top ? 112 : 0);
       grad.addColorStop(0,top ? '#05234480' : '#0b1b3170');
       grad.addColorStop(.45,top ? '#10365338' : '#20344d18');
       grad.addColorStop(1,'#11254000');
-      c.fillStyle = grad; c.fillRect(0,0,16,64);
+      c.fillStyle = grad; c.fillRect(0,0,768,112);
+      if (top) {
+        // 黑色陶瓷點狀邊框，向內逐漸淡出。
+        for (let j=0;j<6;j++) {
+          c.fillStyle = 'rgba(8,16,24,' + (.86-.13*j) + ')';
+          for (let x=j%2*2;x<768;x+=4) {
+            c.beginPath(); c.arc(x,j*4+3,1.8-j*.2,0,Math.PI*2); c.fill();
+          }
+        }
+      } else {
+        c.strokeStyle = 'rgba(196,216,255,.074)';
+        c.lineWidth = 3;
+        for (const y of [58,65,72]) {
+          c.beginPath(); c.moveTo(32,y+17); c.quadraticCurveTo(340,y-22,746,y+14); c.stroke();
+        }
+      }
     });
     const pane = new THREE.MeshBasicMaterial({map:tint,transparent:true,depthWrite:false});
     screen(glass,top ? 1.76 : 1.9,top ? .27 : .16,pane,0,top ? .945 : .08,.001);
@@ -201,61 +228,33 @@ function buildCar(K) {
   assembly.position.set(.088,1.595,.492); g.add(assembly);
   const mir = new THREE.Group(); mir.rotation.set(-0.1, -0.36, 0, 'YXZ'); assembly.add(mir);
   rounded(mir,.298,.094,.044,.018,ink,0,0,.023);
+  rounded(mir,.048,.01,.019,.005,soft,0,-.048,.014);
+  slab(mir,.005,.002,.002,K.accent,0,-.048,.004);
+  oval(mir,ink,0,.035,.048,.031,.022,.022);
   rounded(mir,.285,.083,.017,.008,polished(0x606873),0,0,.008);
   const face = glassOf(0.28, 0.078, 0.2, 0.8, 0.2, 0.72, K.rear, .009); face.rotation.y = Math.PI; face.position.z = -.001; mir.add(face);
-  beam(assembly,[0,.027,.027],[0,.325,-.091], 0.018, 0.018, ink);
+  beam(assembly,[0,.027,.027],[0,.401,-.118],.015,.016,ink);
+  beam(assembly,[0,.068,.019],[0,.121,-.009],.032,.025,pad);
   slab(g, 0.075, 0.05, 0.06, ink, -0.24, 1.72, 0.52); K.rec = slab(g, 0.012, 0.012, 0.004, flat(0xff3b30), -0.222, 1.725, 0.488);
-  const charm = new THREE.Group(); charm.position.set(0,-.047,-.011); charm.scale.setScalar(.8); assembly.add(charm); K.charm = charm;
-  pipe(charm, [[-.012,.004,0],[0,-.062,0],[.012,.004,0]],.0018, polished(0xdc7d29));
+  const charm = new THREE.Group(); charm.position.set(0,-.047,-.011); charm.scale.setScalar(.62); assembly.add(charm); K.charm = charm;
+  pipe(charm, [[-.012,.004,0],[0,-.062,0],[.012,.004,0]],.00135,0x692821);
   oval(charm, polished(0xffbd42),0,-.059,0,.006,.007,.006);
   const omamori = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, map: canvasTex(96, 144, (c) => {
-    c.fillStyle = '#d8232a'; c.fillRect(0, 0, 96, 144); c.strokeStyle = '#ffd54a'; c.lineWidth = 7; c.strokeRect(7, 7, 82, 130);
-    c.fillStyle = '#ffd54a'; c.font = `900 40px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('平', 48, 52); c.fillText('安', 48, 97);
+    const cloth = c.createLinearGradient(0,0,96,0);
+    cloth.addColorStop(0,'#480d0a'); cloth.addColorStop(.44,'#a63122'); cloth.addColorStop(1,'#500813');
+    c.fillStyle = cloth; c.fillRect(0,0,96,144);
+    c.strokeStyle = '#ddb487'; c.lineWidth = 3; c.setLineDash([4,3]); c.strokeRect(7,7,82,130);
+    c.fillStyle = '#fcd395'; c.font = `600 35px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('平', 48, 52); c.fillText('安', 48, 97);
   }) }); K.shade.push(omamori);
-  screen(charm, 0.04, 0.06, omamori, 0, -0.088, 0, 0, -0.4);
+  rounded(charm,.042,.063,.009,.004,leather(0x750f10),0,-.088,.005).rotation.y = -.4;
+  screen(charm,.04,.06,omamori,.001,-.088,-.001,0,-.4);
   oval(charm, polished(0xffb338),0,-.121,0,.006,.007,.006);
-  part(charm,new THREE.CylinderGeometry(.004,.009,.021,12),0xb32612,0,-.138,0);
+  for (let i=-2;i<=2;i++) {
+    part(charm,new THREE.CylinderGeometry(.0015,.0022,.025,6),i%2 ? 0x831f1b : 0xbb4f30,i*.0028,-.139,0).rotation.z = i*.083;
+  }
   // Flat-bottom three-spoke wheel, stitched rim, floating hub and controls.
   const col = new THREE.Group(); col.position.set(.36,1.085,.405); col.rotation.x = .35; g.add(col);
-  const wheel = new THREE.Group(); col.add(wheel); K.wheel = wheel;
-  const ring = (r,w,mat,z=0,a=0,span=2*Math.PI) => {
-    const geo = new THREE.TorusGeometry(r,w,12,Math.max(6,Math.ceil(16*span)),span).rotateZ(a);
-    const p = geo.attributes.position;
-    for (let i=0; i<p.count; i++) if (p.getY(i)<-.14) p.setY(i,-.14+(p.getY(i)+.14)*.48);
-    geo.computeVertexNormals();
-    part(wheel,geo,mat,0,0,z);
-  };
-  ring(.194,.018,0x151a23);
-  ring(.18,.0011,0x8d7965,-.011);
-  ring(.193,.0188,polished(0xe9b729),0,1.532,.078);
-  for (const s of [-1,1]) {
-    ring(.194,.020,0x262d39,0,(s>0 ? 0 : Math.PI)-.49,1.16);
-    for (const a of [-.5,.67]) ring(.194,.0203,trim,0,(s>0 ? a : Math.PI-a)-.01,.02);
-    beam(wheel,[s*.03,-.014,.007],[s*.185,.008,.004],.056,.031,ink);
-    beam(wheel,[s*.031,-.036,-.008],[s*.172,-.018,-.007],.008,.007,trim);
-    beam(wheel,[s*.022,-.052,.008],[s*.039,-.16,.004],.022,.022,trim);
-    rounded(wheel,.081,.046,.015,.006,polished(0x151820),s*.123,.001,-.011);
-    for (const y of [-.008,.011]) for (const x of [.105,.136]) {
-      rounded(wheel,.028,.015,.008,.003,soft,s*x,y,-.018);
-      if (x < .12) {
-        slab(wheel,.011,.002,.002,0xc3d3df,s*x,y,-.023);
-        if (y>0) slab(wheel,.002,.008,.002,0xc3d3df,s*x,y,-.023);
-      } else {
-        for (const d of [-1,1]) slab(wheel,.008,.002,.002,0xc3d3df,s*x+d*.003,y,-.023).rotation.z = -d*Math.sign(y)*.57;
-      }
-    }
-    oval(wheel,0x151b26,s*.173,.059,.001,.022,.037,.019).rotation.z = s*.27;
-  }
-  rounded(wheel,.177,.126,.045,.022,trim,0,-.01,.002);
-  rounded(wheel,.171,.123,.064,.03,0x1c222e,0,-.009,0);
-  ring(.033,.0026,trim,-.034);
-  const logo = part(wheel, new THREE.CircleGeometry(.031,36), new THREE.MeshBasicMaterial({ map: canvasTex(128,128,c => {
-    const gr = c.createLinearGradient(0,0,0,128);
-    gr.addColorStop(0,'#475164'); gr.addColorStop(.5,'#161920'); gr.addColorStop(1,'#252c38');
-    c.fillStyle = gr; c.fillRect(0,0,128,128);
-    c.fillStyle = '#ffc926'; c.font = '900 85px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('罰',64,67);
-  }) }),0,0,-.034);
-  logo.rotation.y = Math.PI; K.shade.push(logo.material);
+  K.wheel = steeringWheel(col);
   const stalk = new THREE.Group(); stalk.position.z = .07; col.add(stalk); K.stalk = stalk;
   for (const s of [-1,1]) {
     const host = s > 0 ? stalk : col, z = s > 0 ? 0 : .07;
@@ -322,16 +321,13 @@ function buildScooter(K) {
     pipe(mount,[[0,0,0],[s*.016,.071,.01],[s*.086,.112,.036],[s*.155,.163,.057]],.007,polished(0x222732));
     part(mount,new THREE.CylinderGeometry(.011,.016,.021,10),TRIM,0,.014,0);
     const mirror = new THREE.Group(); mirror.position.set(s*.18,.167,.009); mount.add(mirror);
-    rounded(mirror,.224,.15,.085,.041,K.paint,0,0,.044);
-    rounded(mirror,.22,.146,.056,.027,INK,0,0,.019);
-    const face = glassOf(.202,.124,s>0 ? .48 : .04,s>0 ? .96 : .52,.04,.96,K.rear,.035);
-    face.rotation.y = Math.PI; face.position.z = -.01; mirror.add(face);
+    wingMirror(mirror,s,K,true);
     K.mirrors.push({mount,mirror,s});
     // 四指蜷入握把，護指與袖口各自分層。右手跟著油門轉。
     const hand = new THREE.Group(); hand.position.set(s*.373,.108,-.05); bar.add(hand);
     if (s < 0) K.throttle = hand;
-    oval(hand,0x151a21,0,.017,-.032,.062,.039,.077);
-    oval(hand,0x252c39,-s*.052,-.003,-.019,.021,.022,.049).rotation.y = s*.33;
+    oval(hand,leather(0x151a21),0,.017,-.032,.062,.039,.077);
+    oval(hand,leather(0x252c39),-s*.052,-.003,-.019,.021,.022,.049).rotation.y = s*.33;
     for (let i=0;i<4;i++) {
       const x = s*(i*.031-.046), y = -.004*Math.abs(i-1.2);
       oval(hand,INK,x,y+.023,0,.016,.027,.045).rotation.x = -.2;
@@ -339,14 +335,14 @@ function buildScooter(K) {
       rounded(hand,.023,.022,.034,.009,polished(0x272e39),x,y+.058,-.012);
       rounded(hand,.016,.002,.004,.001,TRIM,x,y+.069,-.02);
     }
-    pipe(hand,[[-.056,.035,-.049],[0,.054,-.05],[.056,.035,-.049]],.001,0x79849c);
+    for (const z of [-.048,-.052]) pipe(hand,[[-.052,.042,z],[0,.056,z-.004],[.052,.042,z]],.0009,0x7c7d88);
     for (const [r,z,mat] of [[.052,-.075,0x151a21],[.057,-.089,SOFT],[.055,-.105,K.paint]]) {
       part(hand,new THREE.CylinderGeometry(r,r,.022,24),mat,s*.011,.004,z).rotation.x = Math.PI/2;
     }
     rounded(hand,.045,.014,.028,.005,polished(0x161b27),s*.012,.056,-.098);
     const sleeve = new THREE.Group(); sleeve.position.set(s*.391,.11,-.136);
     sleeve.rotation.set(-.35,-s*.32,0,'YXZ'); bar.add(sleeve);
-    for (const [r,q,z,len,mat] of [[.05,.067,.056,.116,0x111521],[.067,.07,.113,.021,SOFT],[.069,.07,.13,.015,K.paint],[.071,.115,.34,.41,0x1b2230]]) {
+    for (const [r,q,z,len,mat] of [[.05,.067,.056,.116,leather(0x111521)],[.067,.07,.113,.021,SOFT],[.069,.07,.13,.015,K.paint],[.071,.115,.34,.41,leather(0x1b2230)]]) {
       part(sleeve,new THREE.CylinderGeometry(r,q,len,24),mat,0,0,-z).rotation.x = Math.PI/2;
     }
     for (const x of [-.019,-.014]) pipe(sleeve,[[x,.069,-.145],[x,.081,-.263],[x,.11,-.52]],.0014,0x677181);
@@ -368,6 +364,7 @@ export class Cockpit extends Pass {
     this.scene.add(this.hemi, this.sun, this.sun.target, this.glow, this.street);
     this.rt = new THREE.WebGLRenderTarget(640, 200, { type: THREE.UnsignedByteType, samples: 0 });
     this.rt.texture.colorSpace = THREE.SRGBColorSpace;
+    this.finish = createFinish(this.rt.texture);
     this.rearCam = new THREE.PerspectiveCamera(27, 3.2, 0.3, 2200);
     const gc = document.createElement('canvas'); gc.width = G_W; gc.height = G_H;
     this.g2 = gc.getContext('2d'); this.gTex = new THREE.CanvasTexture(gc); this.gTex.colorSpace = THREE.SRGBColorSpace; this.gTex.anisotropy = 4;
@@ -394,7 +391,7 @@ export class Cockpit extends Pass {
         m.dispose();
       });
     }
-    const paint = polished(this.role === 'scooter' ? 0x098dcc : HOOD[id] ?? color ?? 0xff4238);
+    const paint = enamel(this.role === 'scooter' ? 0x165783 : HOOD[id] ?? color ?? 0xff4238);
     const K = this.K = {
       paint, street: this.sTex, accent: flat(ACCENT), cab: CAB[id] || {}, shade: [],
       gauge: new THREE.MeshBasicMaterial({ map: this.gTex }), map: new THREE.MeshBasicMaterial({ map: this.mapTex }), rear: new THREE.MeshBasicMaterial({ map: this.rt.texture }),
@@ -402,7 +399,7 @@ export class Cockpit extends Pass {
     };
     this.body = this.role === 'scooter' ? buildScooter(K) : buildCar(K);
     this.lift = K.cab.lift || 0;
-    this.scene.add(bake(this.body));
+    this.scene.add(bake(this.body, this.finish));
     this.key = '';
   }
 
@@ -493,9 +490,12 @@ export class Cockpit extends Pass {
       const dx = s.lamp[0] - p.x, dz = s.lamp[1] - p.z;
       this.street.color.setHex(0xffc27a); this.street.position.set(clamp(dx * ch - dz * sh, -3, 3), 2.6, clamp(dx * sh + dz * ch, -4, 4)); this.street.intensity = s.lamp[2] * 6;
     } else this.street.intensity = 0;
+    lightFinish(this, s.night, s.wet);
+    K.rear.color.setRGB(.91,.96,.98);
+    K.map.color.setScalar(1-s.night*.31);
     const dim = 1 - s.night * 0.55;
     for (const m of K.shade) m.color.setScalar(dim);
-    K.accent.color.setHex(ACCENT).multiplyScalar(1 - s.night * 0.35);
+    K.accent.color.setHex(ACCENT).multiplyScalar(.21 + s.night * .49);
     // redraw the cluster only when it reads differently
     const d = { kmh: Math.round(p.kmh), limit: s.limit || 50, gear: p.vf < -0.3 ? 'R' : p.kmh < 1 && p.handbrake ? 'P' : 'D', left: p.sigL && s.blink, right: p.sigR && s.blink, belt: car4 ? p.belt : p.helmet, lights: p.lights, dark: s.night > 0.35 || s.wet > 0.5, scooter: !car4 };
     const key = Object.values(d).join();
@@ -506,8 +506,8 @@ export class Cockpit extends Pass {
   setStreet(name) {
     if (name === this.name) return;
     this.name = name; const g = this.s2;
-    g.fillStyle = '#0b1929'; g.fillRect(0,0,432,58);
-    g.fillStyle = '#37e5e3'; g.beginPath(); g.moveTo(34,9); g.lineTo(50,47); g.lineTo(34,39); g.lineTo(18,47); g.fill();
+    g.fillStyle = '#101820'; g.fillRect(0,0,432,58);
+    g.fillStyle = '#a1c7d6'; g.beginPath(); g.moveTo(34,9); g.lineTo(50,47); g.lineTo(34,39); g.lineTo(18,47); g.fill();
     for (let i=0;i<4;i++) g.fillRect(372+i*11,36-i*7,7,8+i*7);
     g.fillStyle = '#fff'; g.font = '800 36px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(name,216,31,302); this.sTex.needsUpdate = true;

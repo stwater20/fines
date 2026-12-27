@@ -1,15 +1,15 @@
 // 晴空宮: a southern-Taiwanese temple with swallow-tail roofs, dragon columns, a 牌樓 gate and a slab-paved court.
 import * as THREE from 'three';
-import { box, hull, cyl, beam } from './kit.js';
+import { box, hull, cyl, beam, vtext } from './kit.js';
 import { slabs, streetShade } from './env.js';
 import { canvasTex, toon } from './toon.js';
 
-const RED = 0xb8352b, DEEP = 0x8e2620, GOLD = 0xf0b83c, JADE = 0x2f8f6a, STONE = 0xd9d2c4, GREY = 0xa9a79f;
-const CERAMIC = [0x2f8f6a, 0xf0b83c, 0xe8597a, 0x3d8fd0, 0xf4efe0, 0xe0762a]; // 剪黏 mosaic colours
+const RED = 0x813529, DEEP = 0x54261f, GOLD = 0xb28a51, JADE = 0x32594e, STONE = 0x9c9a90, GREY = 0x676863;
+const CERAMIC = [0x46665a, 0xc0985c, 0x8c4843, 0x416374, 0xb7b1a3, 0x975037]; // 剪黏 mosaic colours
 
 /** double-pitched tile roof along x with rising eaves and a ridge that sweeps up into swallow tails */
-export function swallowRoof(B, cx, y, cz, w, d, h, { tail = 1.8, lift = 0.7, tile = [0xe8803a, 0xc9602a] } = {}) {
-  const k0 = Math.min(1, 0.35 + w / 32), g = B.solid, N = Math.max(8, Math.round(w / 0.62) | 1), ROWS = 3;
+export function swallowRoof(B, cx, y, cz, w, d, h, { tail = 1.8, lift = 0.7, tile = [0x9f5742, 0x814433] } = {}) {
+  const k0 = Math.min(1, 0.35 + w / 32), g = B.solid, N = Math.max(8, Math.round(w / 0.34) | 1), ROWS = 3;
   const up = (t) => Math.abs(t) ** 3, prof = (s) => 0.62 * s + 0.38 * s * s;
   const P = (t, s, e) => [cx + t * w / 2, y + lift * up(t) * (1 - s) + (h + lift * 0.9 * up(t)) * prof(s), cz + e * d / 2 * (1 - s)];
   for (let k = 0; k < N; k++) {
@@ -55,7 +55,7 @@ export function swallowRoof(B, cx, y, cz, w, d, h, { tail = 1.8, lift = 0.7, til
 function dragon(g, path, r) {
   for (let k = 0; k + 1 < path.length; k++) {
     const t = k / (path.length - 1), th = r * (1 - 0.7 * t);
-    beam(g, path[k], path[k + 1], th, k % 2 ? JADE : 0x46b083);
+    beam(g, path[k], path[k + 1], th, k % 2 ? JADE : 0x4b7763);
     const [x, y, z] = path[k]; box(g, x, y + th * 0.7, z, th * 0.4, th * 0.5, th * 0.4, GOLD);
   }
   const [x, y, z] = path[0]; box(g, x, y + r * 0.2, z, r * 1.5, r * 1.3, r * 1.3, GOLD); box(g, x, y + r * 1.1, z, r * 0.4, r * 0.8, r, 0xe8597a);
@@ -63,7 +63,7 @@ function dragon(g, path, r) {
 
 export function buildTemple({ scene, B, world, colliders, a, b, G, signTex }) {
   const g = B.solid, cx = a + G / 2, hz = b + G / 2 + 9, front = hz - 6;
-  const court = new THREE.Mesh(new THREE.PlaneGeometry(G - 24, G - 22), slabs(0xd8bea2, cx, 2.6));
+  const court = new THREE.Mesh(new THREE.PlaneGeometry(G - 24, G - 22), slabs(0x959084, cx, 2.6));
   court.rotation.x = -Math.PI / 2; court.position.set(cx, 0.22, b + G / 2); court.receiveShadow = true; scene.add(court);
   for (const dx of [-1, 1]) for (const z of [b + 20, b + G - 16]) world.trees.push([cx + dx * (G / 2 - 16), z, 1.05]);
 
@@ -99,11 +99,11 @@ export function buildTemple({ scene, B, world, colliders, a, b, G, signTex }) {
     if (stone) for (let q = 0; q < 16; q++) { const u = q * 0.62, v = u + 0.62, yy = 1.7 + q * 0.27; beam(g, [x + Math.sin(u) * 0.46, yy, z + Math.cos(u) * 0.46], [x + Math.sin(v) * 0.46, yy + 0.27, z + Math.cos(v) * 0.46], 0.24, q % 2 ? GOLD : JADE); }
     else for (const yy of [1.7, 5.5]) cyl(g, x, yy, z, 0.45, 0.45, 0.2, 10, GOLD);
   }
-  box(g, cx, 6.25, front - 0.6, 23.5, 0.5, 0.5, 0x2a6f9a);
+  box(g, cx, 6.25, front - 0.6, 23.5, 0.5, 0.5, 0x304b50);
   for (let k = 0; k < 24; k++) box(g, cx - 11.3 + k * 0.983, 6.25, front - 0.88, 0.42, 0.3, 0.08, CERAMIC[k % 6]);
   const low = swallowRoof(B, cx, 6.9, hz - 0.4, 30, 19, 3.3, { lift: 1.0, tail: 1.4 });
   slab(cx, 10.4, hz - 0.4, 17, 2.4, 5.4, RED, 0.08); box(g, cx, 11.2, hz - 0.4, 17.2, 0.36, 5.6, GOLD);
-  for (let k = 0; k < 9; k++) box(g, cx - 7.2 + k * 1.8, 10.4, hz - 3.14, 1.1, 0.8, 0.08, k % 2 ? 0x2a6f9a : JADE);
+  for (let k = 0; k < 9; k++) box(g, cx - 7.2 + k * 1.8, 10.4, hz - 3.14, 1.1, 0.8, 0.08, k % 2 ? 0x304b50 : JADE);
   const high = swallowRoof(B, cx, 11.6, hz - 0.4, 21, 9.5, 2.5, { lift: 0.9, tail: 2.2 });
   for (const s of [-1, 1]) {
     dragon(g, Array.from({ length: 13 }, (_, k) => { const x = s * (1.9 + k * 0.42), t = x / 10.5; return [cx + x, high(t) + 0.42 + Math.sin(k * 0.95) * 0.3 * (1 - k / 16), hz - 0.4]; }), 0.46);
@@ -124,13 +124,30 @@ export function buildTemple({ scene, B, world, colliders, a, b, G, signTex }) {
   for (const s of [-1, 1]) {
     for (const [dx, h] of [[7, 8.2], [11.6, 6.2]]) {
       const x = cx + s * dx;
-      slab(x, h / 2 + 0.2, gz, 0.95, h, 0.95, RED, 0.07); slab(x, 0.75, gz, 1.5, 1.1, 1.9, STONE, 0.05); box(g, x, 1.45, gz, 1.1, 0.3, 1.1, GOLD);
+      // Layered granite plinth, lacquered timber and corbel brackets.
+      box(g, x, .36, gz, 1.54, .32, 1.72, GREY);
+      box(g, x, .57, gz, 1.42, .11, 1.54, STONE);
+      cyl(g, x, .61, gz, .57, .68, .52, 12, STONE);
+      cyl(g, x, 1.13, gz, .52, .59, .16, 12, GREY);
+      cyl(g, x, 1.29, gz, .43, .46, h - 1.09, 16, RED);
+      for (const y of [1.3, 1.46, h - 1.38, h - 1.24]) cyl(g, x, y, gz, .47, .47, .07, 16, GOLD);
+      for (let k = 0; k < 3; k++) {
+        const span = 1.04 + k * .33;
+        box(g, x, h - .46 + k * .27, gz, span, .23, span * .88, k === 1 ? JADE : DEEP);
+        box(g, x, h - .35 + k * .27, gz, span + .05, .045, span * .9, GOLD);
+      }
+      const tablet = B.region('pillar' + s, 64, 448, (ctx, w, height) => {
+        ctx.fillStyle = '#392321'; ctx.fillRect(0, 0, w, height);
+        ctx.strokeStyle = '#a5844e'; ctx.lineWidth = 2; ctx.strokeRect(3, 3, w - 6, height - 6);
+        vtext(ctx, s < 0 ? '晴光普照千家福' : '空谷長迎萬里春', w / 2, 15, height - 15, 47, '#d7b579', 600);
+      });
+      if (dx === 7) B.signBox(x, 3.82, gz - .46, .46, 3.47, .1, Math.PI, tablet, 'front', B.edgeWood);
       colliders.circles.push({ x, z: gz, r: 0.95 });
     }
-    slab(cx + s * 9.3, 5.5, gz, 4.2, 0.9, 0.6, 0x2a6f9a, 0.05);
+    slab(cx + s * 9.3, 5.5, gz, 4.2, 0.9, 0.6, 0x304b50, 0.05);
     swallowRoof(B, cx + s * 9.5, 6.6, gz, 6.6, 3, 0.95, { tail: 0.9, lift: 0.4 });
   }
-  slab(cx, 6.2, gz, 14, 0.7, 0.7, 0x2a6f9a, 0.06); slab(cx, 8.1, gz, 14.4, 0.6, 0.8, JADE, 0.06); box(g, cx, 7.15, gz, 13.2, 1.3, 0.3, DEEP);
+  slab(cx, 6.2, gz, 14, 0.7, 0.7, 0x304b50, 0.06); slab(cx, 8.1, gz, 14.4, 0.6, 0.8, JADE, 0.06); box(g, cx, 7.15, gz, 13.2, 1.3, 0.3, DEEP);
   for (let k = 0; k < 13; k++) for (const e of [-1, 1]) box(g, cx - 6 + k, 6.2, gz + e * 0.37, 0.5, 0.34, 0.06, CERAMIC[k % 6]);
   swallowRoof(B, cx, 8.7, gz, 17.5, 4, 1.5, { tail: 1.7, lift: 0.6 });
   for (const e of [-1, 1]) { const m = face(6.2, 1.35, name, cx, 7.15, gz + e * 0.2); if (e > 0) m.rotation.y = 0; }

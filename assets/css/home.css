@@ -4,8 +4,8 @@
   position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center;
   min-height: 46vw; padding-block: clamp(40px, 4.5vw, 86px); color: white; background: var(--coal);
 }
-.home .scene { position: absolute; inset: 0 -9% 0 auto; width: 84%; z-index: -3; }
-.home .scene img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 54% 50%; }
+.home .scene { position: absolute; inset: 0 -15% 0 auto; width: 90%; z-index: -3; }
+.home .scene img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 38% 50%; }
 .home .hero::before, .home .hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
 .home .hero::before {
   z-index: -2; background: linear-gradient(0deg,var(--coal),transparent 17%),
@@ -134,7 +134,7 @@ html:has(dialog[open]) { overflow: hidden; }
   .home .hero-inner { width: 42%; margin-left: 4.5%; }
   .home .mode { padding-inline: .8em; column-gap: .45em; font-size: 17px; }
   .home .mode span { font-size: 13px; padding-left: .6em; margin: 0; }
-  .home .scene { right: -12%; height: min(100%, 49vw); mask-image: linear-gradient(black 80%, transparent); }
+  .home .scene { right: -18%; height: min(100%, 49vw); mask-image: linear-gradient(black 80%, transparent); }
   .home .hero::before { background: linear-gradient(101deg,var(--coal) 32%, #111117eb 40%, transparent 55%); }
   .home .gameplay-inner { grid-template-columns: 1fr 1.3fr; gap: 3vw; }
   .home .gameplay-inner > div > p { font-size: 15px; }
@@ -142,7 +142,7 @@ html:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 760px) {
   .home .hero { display: block; padding: min(62vw, 342px) 0 14px; }
   .home .scene { inset: 0 0 auto; width: 100%; height: min(79vw,440px); }
-  .home .scene img { object-position: 64% 46%; }
+  .home .scene img { object-position: 46% 46%; }
   .home .hero::before { height: min(79vw, 440px); background: linear-gradient(transparent 56%,var(--coal) 99%); }
   .home .hero::after { mask-image: linear-gradient(transparent 30%, black); }
   .home .hero-inner { width: min(88%, 435px); margin: auto; text-align: center; }

@@ -5,24 +5,25 @@ import { makeBatches } from './batches.js';
 import { BAYS, facadeMaterial } from './facade.js';
 import { RoadSigns } from './roadsigns.js';
 import { SignalFaces, BLANK, STAND, WALK_A, WALK_B } from './signals.js';
-import { asphalt, paving, water, streetShade } from './env.js';
+import { asphalt, paving, water, streetShade, roadPaint, urbanLawn } from './env.js';
 import { toon } from './toon.js';
+import { tyreWear } from './tyre-wear.js';
 import { makeSky, ridges } from './sky.js';
 import { plant } from './nature.js';
 import { Knock } from './knock.js';
 import { Walls, BOX, lightFor, lightLeft } from './xinyi-map.js';
 
-const ROAD = 0x596273, SIDE = 0xd9d3c6, LOT = 0xc3cbd6, GRASS = 0x7fc074, WATER = 0x5fb4dc;
+const ROAD = 0x596273, SIDE = 0xb7b4ac, LOT = 0xa49f99, GRASS = 0x78865b, WATER = 0x547486;
 const Y_ROAD = 0.03, Y_PAINT = 0.06, Y_SIDE = 0.2;
-const POLE = 0x6f7894, HOUSING = 0x24452f;
+const POLE = 0x777d80, HOUSING = 0x23332e;
 export const TOWER = { x: 8, z: 388 };                          // 台北 101
 const DOME = '臺北大巨蛋', HALL = '國父紀念館';
 
 const TINT = [
-  [0xe8dcc6, 0xd9c3a8, 0xe9e4da, 0xc9b8a0, 0xdcc9c0, 0xcfd3cc, 0xe3cdb0, 0xb99f88],
-  [0xe9ecef, 0xd7dde2, 0xe8e0d2, 0xc4cbd3, 0xdccdbb, 0xb7c2cb],
-  [0x88bfd6, 0x6991b6, 0xa2c8ce, 0x70a598, 0xaaa9c7],
-  [0xf0ece4, 0xe2e4e8, 0xe9ddd0, 0xd8dce2],
+  [0xc3bfb0, 0xa39889, 0xd5d4ce, 0x9b978f, 0xbbae9e, 0x959b99, 0xbdb1a2, 0x967d72],
+  [0xc9cdcc, 0x959fa5, 0xc0bdb8, 0x6d777d, 0xb8ab9d, 0x9a9d9d],
+  [0x789599, 0x6b7f89, 0xa3a7a3, 0x779592, 0x948d89],
+  [0xc7c2b8, 0x9fa4a7, 0xc1b4a8, 0xababac],
 ];
 
 export function buildXinyi(scene, map) {
@@ -133,6 +134,7 @@ export function buildXinyi(scene, map) {
       if (go.straight || go.left || go.right) laneArrow(way, L.s - 15, map.lane(way, k), go);
     }
   }
+  tyreWear(scene, map, Y_ROAD + 0.012);
   for (const c of map.crossings) for (const [s0, s1] of c.spans) { // 枕木紋
     const n = Math.floor((s1 - s0 - 0.8) / 1), start = s0 + (s1 - s0 - (n - 1)) / 2;
     for (let k = 0; k < n; k++) {
@@ -148,7 +150,7 @@ export function buildXinyi(scene, map) {
   /** outer walls and roof of a polygon between y0 and h */
   const extrude = (rings, y0, h, kind, tint, roof, { cap = true, x: X, z: Z } = {}) => {
     const W = walls[kind].at(X, Z), Q = solid.at(X, Z), bay = kind === 3 ? 5 : kind === 0 ? 3.6 : 3.8, floor = kind === 3 ? 5 : 3.5;
-    const floors = Math.max(1, Math.round((h - y0) / floor)), du = Math.floor(R() * BAYS) / BAYS, dv = Math.floor(R() * BAYS) / BAYS;
+    const floors = Math.max(1, Math.round((h - y0) / floor)), du = Math.floor(R() * 251), dv = Math.floor(R() * 251);
     rings.forEach((r, hole) => {
       let area = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) area += r[j][0] * r[i][1] - r[i][0] * r[j][1];
       const sign = (area > 0 ? 1 : -1) * (hole ? -1 : 1);
@@ -157,7 +159,8 @@ export function buildXinyi(scene, map) {
         if (sign > 0) [a, b] = [b, a]; // a → b runs left to right as seen from the street
         const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) continue;
         const nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L, n = Math.max(1, Math.round(L / bay));
-        W.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], h, b[1]], [a[0], h, a[1]], [du, dv, du + n / BAYS, dv + floors / BAYS], tint);
+        const u = (du + i * 7) / BAYS, v = dv / BAYS;
+        W.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], h, b[1]], [a[0], h, a[1]], [u, v, u + n / BAYS, v + floors / BAYS], tint);
         if (cap) { // parapet: a crisp band along the roof edge
           const o = 0.22, A = [a[0] + nx * o, a[1] + nz * o], C = [b[0] + nx * o, b[1] + nz * o];
           Q.quad([A[0], h - 0.35, A[1]], [C[0], h - 0.35, C[1]], [C[0], h + 0.75, C[1]], [A[0], h + 0.75, A[1]], UV1, roof);
@@ -165,20 +168,34 @@ export function buildXinyi(scene, map) {
           Q.quad([b[0] - nx * 0.25, h, b[1] - nz * 0.25], [a[0] - nx * 0.25, h, a[1] - nz * 0.25], [a[0] - nx * 0.25, h + 0.75, a[1] - nz * 0.25], [b[0] - nx * 0.25, h + 0.75, b[1] - nz * 0.25], UV1, roof);
         }
         // Recessed soffit, projecting fascia and a light rail above office and mall entrances.
-        if (cap && !hole && L > 6 && (kind >= 2 || kind === 1 && h > 38)) {
+        const lobby = cap && !hole && L > 6 && h > 6 && (kind >= 2 || kind === 1 && h > 38);
+        if (lobby) {
           const P = (s, y, d) => [a[0] + nz * s + nx * d, y, a[1] - nx * s + nz * d];
-          const cy = kind === 3 ? 4.55 : 4.3;
-          Q.quad(P(0, cy, 0), P(L, cy, 0), P(L, cy, 1.35), P(0, cy, 1.35), UV1, 0x414151);
-          Q.quad(P(0, cy, 1.35), P(L, cy, 1.35), P(L, cy + .35, 1.35), P(0, cy + .35, 1.35), UV1, 0x736457);
+          const cy = kind === 3 ? 4.55 : 4.3, ry = Math.atan2(nx, nz);
+          const shade = kind === 2 ? 0x40515a : 0x5c564d;
+          Q.quad(P(0, cy, 0), P(L, cy, 0), P(L, cy, 1.35), P(0, cy, 1.35), UV1, 0x292729);
+          Q.quad(P(0, cy, 1.35), P(L, cy, 1.35), P(L, cy + .35, 1.35), P(0, cy + .35, 1.35), UV1, shade);
           Q.quad(P(0, cy + .35, 1.35), P(L, cy + .35, 1.35), P(L, cy + .35, 0), P(0, cy + .35, 0), UV1, roof);
-          B.glow.quad(P(0, cy, 1.37), P(L, cy, 1.37), P(L, cy + .11, 1.37), P(0, cy + .11, 1.37), UV1, [1.14, .79, .42]);
+          B.glow.quad(P(0, cy, 1.37), P(L, cy, 1.37), P(L, cy + .06, 1.37), P(0, cy + .06, 1.37), UV1, [.55, .37, .22]);
+          // Lobby windows, recessed doors and vertical sunshades. The deep
+          // stone ribs all line up with upper-floor mullions.
+          for (let j = 0; j < n; j++) {
+            const s = L * j / n, end = L * (j + 1) / n;
+            const panel = (j + 3) % 6 === 0 || j === Math.floor(n / 2) ? B.d.entry : B.d.lobby;
+            B.detail.quad(P(s, Y_SIDE, .065), P(end, Y_SIDE, .065), P(end, cy, .065), P(s, cy, .065), panel);
+            if (j === 0 || j % (kind === 2 ? 2 : 3) || L < 13) continue;
+            const width = kind === 2 ? .24 : .62;
+            box(Q, ...P(s, cy / 2, .58), .59, cy, .72, roof, ry, { py: false, ny: false });
+            box(Q, ...P(s, (h + cy) / 2, .22), width, h - cy, .52, tint, ry,
+              { py: false, ny: false, nz: false, px: { col: shade }, nx: { col: shade } });
+          }
           if (kind === 2) {
-            const color = du < .4 ? [.21, .49, .85] : du < .75 ? [.69, .43, .21] : [.18, .69, .68];
-            B.glow.quad(P(0, h, .26), P(L, h, .26), P(L, h + .3, .26), P(0, h + .3, .26), UV1, color);
-            if (L > 12) Q.quad(P(0, cy, .22), P(.6, cy, .22), P(.6, h, .22), P(0, h, .22), UV1, 0x344760);
+            const color = du % 3 === 0 ? [.16, .27, .37] : du % 3 === 1 ? [.46, .32, .18] : [.2, .37, .34];
+            B.glow.quad(P(0, h, .26), P(L, h, .26), P(L, h + .18, .26), P(0, h + .18, .26), UV1, color);
+            if (L > 12) Q.quad(P(0, cy, .22), P(.6, cy, .22), P(.6, h, .22), P(0, h, .22), UV1, shade);
           }
         }
-        if (!hole && y0 < 1 && kind !== 2 && L > 5) signs.push({ a, b, L, nx, nz, h });
+        if (!hole && y0 < 1 && kind !== 2 && L > 5) signs.push({ a, b, L, nx, nz, h, lobby });
       }
     });
     flat(Q, rings, h + 0.02, 0xb7b6b0);
@@ -205,7 +222,7 @@ export function buildXinyi(scene, map) {
       loft(solid.at(...c), b.rings[0], c, [[0.8, 13], [1.0, 16.5], [0.99, 17.6], [0.8, 20.5], [0.62, 26], [0.5, 31]], (s) => (s < 3 ? 0xc78a22 : 0xe9ae34));
     } else {
       const hall = b.name === '臺北市政府';
-      extrude(b.rings, 0, b.h, b.kind, hall ? 0xdcbda9 : tint, hall ? 0xa9705c : b.kind === 2 ? 0x55707f : b.kind === 0 ? [0x8d8378, 0xa39a8c, 0x7f8a86][Math.floor(R() * 3)] : 0xc2c6ca, at);
+      extrude(b.rings, 0, b.h, b.kind, hall ? 0xb8a89d : tint, hall ? 0x85736a : b.kind === 2 ? 0x55707f : b.kind === 0 ? [0x8d8378, 0xa39a8c, 0x7f8a86][Math.floor(R() * 3)] : 0x969693, at);
       const Q = solid.at(...c), big = Math.abs(b.rings[0].reduce((s, p, i, r) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
       if (big > 90 && b.kind !== 3) { // rooftop: stair house, water tank or plant room, only where the outline covers it
         const [x, z] = c, o = { x, z, r: 3 }; world.walls.push(o); // the centre of a concave outline may lie outside
@@ -219,24 +236,25 @@ export function buildXinyi(scene, map) {
 
   /* 台北 101: a tapering base, eight flared segments of eight floors, crown and spire; 508 m */
   (function taipei101() {
-    const { x, z } = TOWER, W = walls[2].at(x, z), Q = solid.at(x, z), GLASS = 0x48b48c, TRIM = 0xb4c9bd;
+    const { x, z } = TOWER, W = walls[2].at(x, z), Q = solid.at(x, z), GLASS = 0x63998c, TRIM = 0x728a83;
     const ring = (a, k = 0.16) => { const c = a * k; return [[-a + c, a], [a - c, a], [a, a - c], [a, -a + c], [a - c, -a], [-a + c, -a], [-a, -a + c], [-a, a - c]].map(p => [x + p[0], z + p[1]]); };
     const tube = (geo, r0, y0, r1, y1, col, n = 0) => {
       const A = ring(r0), C = ring(r1), v = Math.floor(y0 / 3.1) / BAYS;
       for (let i = 0; i < 8; i++) {
         const j = (i + 1) % 8, w = Math.max(1, Math.round(Math.hypot(A[j][0] - A[i][0], A[j][1] - A[i][1]) / 3.4)) / BAYS;
-        geo.quad([A[i][0], y0, A[i][1]], [A[j][0], y0, A[j][1]], [C[j][0], y1, C[j][1]], [C[i][0], y1, C[i][1]], n ? [0, v, w, v + n / BAYS] : UV1, col);
+        const u = (i * 17 + n) / BAYS;
+        geo.quad([A[i][0], y0, A[i][1]], [A[j][0], y0, A[j][1]], [C[j][0], y1, C[j][1]], [C[i][0], y1, C[i][1]], n ? [u, v, u + w, v + n / BAYS] : UV1, col);
       }
     };
     const deck = (r, y, col) => flat(Q, [ring(r)], y, col);
     tube(W, 31, 0, 24.5, 112, GLASS, 27); tube(Q, 25.6, 110, 25.6, 114, TRIM); deck(25.6, 114, TRIM);
-    const jade = [.14, 1.05, .84], gold = [1.32, .78, .27];
+    const jade = [.15, .46, .41], gold = [.79, .57, .32];
     tube(B.glow, 25.75, 111.3, 25.75, 112.2, jade);
     for (let k = 0; k < 8; k++) {
       const y = 114 + k * 34.4;
       tube(W, 21.5, y, 26.6, y + 32, GLASS, 8); tube(Q, 27.4, y + 31.4, 27.4, y + 33.6, TRIM); deck(27.4, y + 33.6, TRIM);
-      tube(B.glow, 27.6, y + 31.5, 27.6, y + 32.55, jade);
-      // Illuminate both sides of each chamfer and outline the 如意 under each eave.
+      tube(B.glow, 27.6, y + 31.5, 27.6, y + 32.1, jade);
+      // Chamfer lighting and the bronze 如意 beneath each eave.
       const foot = ring(21.7), lip = ring(26.8);
       for (let i = 0; i < 8; i++) {
         const j = (i + 1) % 8;
@@ -250,10 +268,10 @@ export function buildXinyi(scene, map) {
       for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
         const P = frame(x + dx * 27, y + 27, z + dz * 27, Math.atan2(dx, dz));
         for (const side of [-1, 1]) {
-          const stem = [[0, -2.6], [3.8, .8], [2.4, 2.2], [1.1, 1.1]];
+          const stem = [[0, -2.2], [3.7, .3], [3.7, 1.6], [1.4, 1.6], [1.4, .55]];
           for (let i = 1; i < stem.length; i++) {
             const end = j => P(stem[j][0] * side, stem[j][1], 0);
-            beam(B.glow, end(i - 1), end(i), .87, gold);
+            beam(Q, end(i - 1), end(i), .74, 0xa78c60);
           }
         }
       }
@@ -281,9 +299,19 @@ export function buildXinyi(scene, map) {
       if (R() < 0.14) continue;
       const s0 = pad + k * 4.2 + 0.15, s1 = s0 + 3.9, o = 0.07, P = (s, y, d = o) => [w.a[0] + ux * s + w.nx * d, y, w.a[1] + uz * s + w.nz * d];
       const kind = kinds[Math.floor(R() * kinds.length)], shop = B.shops[Math.floor(R() * B.shops.length)], y0 = Y_SIDE, m = P((s0 + s1) / 2, 0, 0.25);
-      B.detail.quad(P(s0, y0), P(s1, y0), P(s1, 3.15), P(s0, 3.15), B.d[kind], kind === 'shutter' ? [0xd7dde0, 0xb9c7cf, 0xd8cdb8][Math.floor(R() * 3)] : 0xffffff);
-      if (w.h > 5) B.signBox(m[0], 3.75, m[2], 3.8, 0.95, 0.3, ry, B.hSign(...shop));
-      if (w.h > 11 && R() < 0.2) { const q = P(s1, 0, 0.95); B.signBox(q[0], 6.6, q[2], 0.22, 3.2, 1.3, ry, B.vSign(...B.shops[Math.floor(R() * B.shops.length)]), 'sides'); }
+      const color = kind === 'shutter' ? [0xd7dde0, 0xb9c7cf, 0xd8cdb8][Math.floor(R() * 3)] : 0xffffff;
+      const blade = w.h > 11 && R() < .2 ? B.shops[Math.floor(R() * B.shops.length)] : null;
+      if (w.lobby) continue;
+      B.detail.quad(P(s0, y0), P(s1, y0), P(s1, 3.15), P(s0, 3.15), B.d[kind], color);
+      if (w.h > 5) {
+        B.signBox(m[0], 3.57, m[2], 3.68, .79, .24, ry, B.hSign(...shop));
+        box(B.solid, ...P(s0 + 1.95, 3.12, .4), 4.16, .1, .87, 0x555653, ry, { nz: false });
+      }
+      if (blade) {
+        const q = P(s1, 0, .62);
+        B.signBox(q[0], 5.56, q[2], .18, 2.38, .89, ry, B.vSign(...blade), 'sides');
+        box(B.solid, ...P(s1, 5.56, .09), .13, 2, .22, 0x393f44, ry);
+      }
     }
   }
 
@@ -361,6 +389,29 @@ export function buildXinyi(scene, map) {
   }
 
   /* ---------------------------------------------------------------- trees, lamps, parked scooters */
+  const hedge = rng(317);
+  // Place clipped shrubs only on wide, uninterrupted pavement beside an existing tree.
+  for (const t of map.trees) {
+    if (t.park) continue;
+    const curb = map.near(t.x, t.z, 2.7)[0];
+    if (!curb || !curb.e.major || curb.e.w < 13 || curb.d < curb.e.w / 2 + .94 || hedge() < .21) continue;
+    const ry = curb.h + Math.PI / 2, P = frame(t.x, Y_SIDE, t.z, ry);
+    const a = hedge.range(1.4, 2.55), h = hedge.range(.66, 1.04);
+    const blocked = (s, d) => {
+      const [x, , z] = P(s, 0, d);
+      return onRoad(x, z) || !map.on('side', x, z);
+    };
+    if (blocked(a, .68) || blocked(-a, .68) || blocked(a, -.68) || blocked(-a, -.68)) continue;
+    box(B.solid, ...P(0, .11, 0), a * 2, .26, 1.24, 0x8c8982, ry,
+      { py: { col: 0x4f493f }, ny: false });
+    for (const d of [-.47, 0, .47]) {
+      const y = h - Math.abs(d) * .26;
+      B.detail.quad(P(-a, .23, d), P(a, .23, d), P(a, y, d), P(-a, y, d), B.d.hedge);
+    }
+    for (const s of [-a, a]) {
+      B.detail.quad(P(s, .23, -.47), P(s, .23, .47), P(s, h - .12, .47), P(s, h - .12, -.47), B.d.hedge);
+    }
+  }
   const key = (t) => Math.floor((t.x + 800) / 300) * 8 + Math.floor((t.z + 800) / 300);
   const bind = (mesh, items) => items.forEach((it, n) => { if (it.prop) it.prop.inst.push({ im: mesh, n }); });
   const trees = map.trees.map(t => {
@@ -378,7 +429,7 @@ export function buildXinyi(scene, map) {
   const lampAt = (l, m) => m.makeRotationY(l.ry).setPosition(l.x, 0.15, l.z);
   for (const [geo, mat, opts] of [[post, vertexToon(), { shadow: true }], [head, headMat, { receive: false }]]) for (const { mesh, items } of instancedTiles(scene, geo.build(), mat, lamps, lampAt, { key, ...opts })) bind(mesh, items);
   world.lamps = map.lamps.map((l, i) => [l.x + l.dx * 2.7, l.z + l.dz * 2.7, 8.11, lamps[i].prop]);
-  const paints = [0xe5483f, 0x3f86d6, 0xf6f7f4, 0x3a4157, 0xffd25a, 0x7fc9b2, 0x9aa5b8];
+  const paints = [0x882e28, 0x344b64, 0xe2e5e3, 0x262a2d, 0xae8d54, 0x54625f, 0x899194];
   let parked = 0;
   for (const way of map.ways) {
     if (!way || way.e.c < 3 || parked > 460) continue;
@@ -391,7 +442,7 @@ export function buildXinyi(scene, map) {
   }
 
   /* ---------------------------------------------------------------- meshes */
-  scene.add(roads.mesh(asphalt(ROAD, false)), sides.mesh(paving(SIDE)), lots.mesh(paving(LOT)), greens.mesh(toon(GRASS)), far.mesh(vertexToon()), paint.mesh(vertexToon()));
+  scene.add(roads.mesh(asphalt(ROAD, false)), sides.mesh(paving(SIDE)), lots.mesh(paving(LOT)), greens.mesh(urbanLawn(GRASS)), far.mesh(vertexToon()), paint.mesh(roadPaint()));
   if (!pools.empty) scene.add(pools.mesh(water(WATER)));
   const mats = TINT.map((_, k) => facadeMaterial(k, gradientMap));
   walls.forEach((q, k) => { for (const g of q.all.values()) scene.add(g.mesh(mats[k], { shadow: true })); });

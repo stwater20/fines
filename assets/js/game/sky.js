@@ -1,4 +1,4 @@
-// Sky dome: gradient, sun or moon with halo, stylised clouds and stars, all in one draw call. Also the distant ridges.
+// Sky dome: gradient, sun or moon with halo, layered clouds and stars, all in one draw call. Also the distant ridges.
 import * as THREE from 'three';
 import { ENV, noise } from './env.js';
 import { Geo, rng } from './kit.js';
@@ -34,8 +34,9 @@ export function makeSky() {
           c += vec3(0.9, 0.95, 1.0) * step(0.9, r) * (1.0 - smoothstep(0.01, 0.079, length(f + (vec2(h21(id + 3.1), h21(id + 7.7)) - 0.5) * 0.6))) * tw * smoothstep(0.3, 0.9, uNight) * smoothstep(0.02, 0.25, d.y) * (1.0 - uWet);
         }
         // sun by day, moon with maria by night
-        float disc = smoothstep(0.9992, 0.99937, s);
-        vec3 moon = vec3(1.0, 0.98, 0.9) * (1.18 - 0.28 * smoothstep(0.5, 0.62, texture2D(uNoise, d.xy * 3.2).r));
+        float disc = smoothstep(0.99969, 0.99974, s);
+        vec3 moon = vec3(1.0, 0.98, 0.9) * (1.74 - 0.86 * smoothstep(0.4, 0.64, n(d.xy * 6.5)));
+        c += glow * (0.35 * pow(s, 280.0) + 0.68 * pow(s, 1700.0)) * (1.0 - uWet);
         c = mix(c, mix(glow * 2.6, moon, smoothstep(0.55, 0.9, uNight)), disc * (1.0 - uWet));
         // Backlit billows, with a high, thin layer of wind-swept cloud.
         if (d.y > 0.0) {
@@ -46,9 +47,9 @@ export function makeSky() {
           float cloud = smoothstep(cut - 0.025, cut + 0.1, a);
           float haze = smoothstep(0.48, 0.72, n(p * vec2(0.36, 1.27) - uTime * 0.001));
           vec3 cb = mix(dim, lit, edge * 0.84 + 0.16 * (1.0 - cloud));
-          cb += glow * pow(s, 10.0) * (0.3 + edge * 0.38) * (1.0 - uWet);
-          c = mix(c, lit, haze * 0.38);
-          c = mix(c, cb, cloud * smoothstep(0.02, 0.24, h) * (0.98 - uNight * 0.33));
+          cb += glow * pow(s, 10.0) * (0.3 + edge * 0.38) * (1.0 - 0.88 * uNight) * (1.0 - uWet);
+          c = mix(c, lit, haze * 0.25);
+          c = mix(c, cb, cloud * smoothstep(0.02, 0.24, h) * (0.98 - uNight * 0.43));
         }
         if (vP.y < 0.0) c = hor;
         c += (h21(gl_FragCoord.xy) - 0.5) / 640.0;   // hides banding
@@ -67,15 +68,16 @@ export function ridges(geo, { gap = 0.3, k: K = 1 } = {}) {
   const R = rng(4111);
   const layers = [[545, 60, 62, [0x2f7d62, 0x3c8f6c, 0x4aa077]], [650, 110, 90, [0x3f8f87, 0x4b9f96, 0x58aea3]], [780, 175, 120, [0x5b9fc0, 0x67abca, 0x74b8d4]]];
   layers.forEach(([rad, base, amp, cols], li) => {
-    const N = 252, ph = R() * 9, H = [], J = [];
+    const N = 768, ph = R() * 9, H = [], J = [];
     for (let k = 0; k <= N; k++) {
       const a = (k % N) / N * Math.PI * 2;
-      const v = 0.5 + 0.28 * Math.sin(a * 3 + ph) + 0.2 * Math.sin(a * 7 + ph * 2.1) + 0.16 * Math.sin(a * 13 + ph * 3.7) + (((k % N) * 7919 + li * 31) % 13) / 13 * 0.24;
+      const v = 0.5 + 0.28 * Math.sin(a * 3 + ph) + 0.2 * Math.sin(a * 7 + ph * 2.1) + 0.16 * Math.sin(a * 13 + ph * 3.7) + 0.055 * Math.sin(41 * a + ph) + 0.034 * Math.sin(97 * a) + 0.045 * R();
       const off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))), open = li < 2 ? Math.min(1, Math.max(0, (off - gap) / 0.28)) : Math.min(1, 0.35 + off);
       H.push(open ? Math.max(2, (base * 0.55 + amp * v) * open) : 0); // 0 = left out: the tunnel road runs through here
       J.push(((k % N) * 131 + li * 17) % 11 / 11 - 0.5);
     }
-    const P = (k, r, y) => { const a = k / N * Math.PI * 2; return [Math.cos(a) * r * K, y * K * (K > 1 ? 0.7 : 1), Math.sin(a) * r * K]; };
+    H[N] = H[0];
+    const P = (k, r, y) => { const a = k / N * Math.PI * 2; return [Math.cos(a) * r * K, y * K * (K > 1 ? 0.50 : 0.78), Math.sin(a) * r * K]; };
     for (let k = 0; k < N; k++) { // two rows of facets: foothill and crest, zig-zagged so that light catches the spurs
       if (!H[k] || !H[k + 1]) continue;
       const m0 = 0.5 + J[k] * 0.3, m1 = 0.5 + J[k + 1] * 0.3, d0 = rad - 46 - J[k] * 46, d1 = rad - 46 - J[k + 1] * 46;

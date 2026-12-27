@@ -46,7 +46,7 @@ export const ACHIEVEMENTS = [
 ];
 
 export const SKINS = [
-  { id: 'sakura', name: '晴空小車', desc: '晴空市最常見的可愛小車，可自由換色。', colors: [0xff4238, 0xff8fb1, 0x8fd3ff, 0xffd36b, 0x9be3a8, 0xc6a8ff, 0xffffff, 0xff7a59, 0x3d4a7a] },
+  { id: 'sakura', name: '晴空小車', desc: '低車頂斜背轎跑，可自由換色。', colors: [0xff4238, 0xff8fb1, 0x8fd3ff, 0xffd36b, 0x9be3a8, 0xc6a8ff, 0xffffff, 0xff7a59, 0x3d4a7a] },
   { id: 'mikan', name: '橘子汽水號', desc: '橘色車身，奶油白車頂配上貓耳和星星。', unlock: 'star-tour' },
   { id: 'sky', name: '晴空特仕版', desc: '晴空藍車身，搭配黃黑賽車條紋。', unlock: 'clean-run' },
   { id: 'taxi', name: '計程車小黃', desc: '台灣街頭的黃色風景。', unlock: 'clean-2' },

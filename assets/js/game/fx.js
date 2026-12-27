@@ -55,6 +55,29 @@ export class Fx {
         float a = smoothstep(1.0, 0.1, abs(x)) * smoothstep(0.0, 0.1, v) * pow(1.0 - v, 1.35);
         gl_FragColor = vec4(vec3(1.0, 0.86, 0.6) * a * vK, 1.0); }`,
     }), 2);
+    // One batch for both pairs. Face the current camera so the mirrors also
+    // show the right end of each car, even when the main view faces away.
+    this.lenses = new Quads(scene, 384, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `attribute float aK; varying vec2 p; varying vec3 colorK;
+        void main() {
+          vec3 pos = instanceMatrix[3].xyz;
+          vec3 eye = cameraPosition - pos;
+          float facing = dot(normalize(eye), instanceMatrix[2].xyz) * sign(aK);
+          colorK = (aK > 0. ? vec3(.76,.88,1.) : vec3(1.,.019,.004))
+                 * smoothstep(.10,.68,facing) * abs(aK);
+          p = uv * 2. - 1.;
+          vec4 v = viewMatrix * vec4(pos,1.);
+          v.xy += p * vec2(.98,.72) * (1. + min(.65,length(eye)*.007));
+          gl_Position = projectionMatrix * v;
+        }`,
+      fragmentShader: `varying vec2 p; varying vec3 colorK;
+        void main() {
+          float r = length(p);
+          float v = .45 * exp(-5.1*r) + 1.62 * exp(-19.*r) + .2 * exp(-4.*abs(p.x)-60.*abs(p.y));
+          gl_FragColor = vec4(colorK * v * (1. - smoothstep(.7,1.,r)), 1.);
+        }`,
+    }), 3);
     this.lampK = { value: 0 };
     this.skids(scene); this.puffs(scene); this.rainfall(scene);
   }
@@ -63,7 +86,16 @@ export class Fx {
   /** light pool ahead of a vehicle whose bumper is `front` metres from its centre */
   beam(x, z, h, front, size, k) {
     const L = 17 * size, d = front + L / 2 - 0.4;
-    this.beams.put(x + Math.sin(h) * d, 0.1, z + Math.cos(h) * d, h, 9 * size, L, k * 0.3);
+    this.beams.put(x + Math.sin(h) * d, 0.1, z + Math.cos(h) * d, h, 9 * size, L, k * 0.45);
+  }
+
+  runningLights(car, h, lamp, on) {
+    const s = Math.sin(h), c = Math.cos(h);
+    for (let dir = -1; dir <= 1; dir += 2) {
+      const x = car.x + c * dir * lamp.side, z = car.z - s * dir * lamp.side;
+      this.lenses.put(x + s * lamp.reach, lamp.head, z + c * lamp.reach, h, 1, 1, on);
+      this.lenses.put(x - s * lamp.reach, lamp.tail, z - c * lamp.reach, h, 1, 1, -on * (car.brake ? 1.95 : .76));
+    }
   }
 
   /** Keep both passes tied to the lamp head, including when a collision brings a post down. */
@@ -225,7 +257,7 @@ export class Fx {
 
   /** end of frame: upload the queued instances. density 0–1 thins the rain on slow machines */
   update(dt, camera, height, density = 1) {
-    this.shadows.flush(); this.beams.flush();
+    this.shadows.flush(); this.beams.flush(); this.lenses.flush();
     if (this.posts) this.lightStreet(camera);
     const wet = ENV.wet.value > 0.03;
     this.drops.visible = this.rings.visible = wet;

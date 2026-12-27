@@ -35,17 +35,22 @@ function cityStrip() {
 }
 
 // The strip turns with the reflected ray, shifting slowly past the car as it
-// travels. Glass preserves the seats and defroster seen through the rear pane.
-export function coachwork(map = null) {
-  if (!map && enamel) return enamel;
+// travels. The signed pane UVs select the dark glass reflection response.
+export function coachwork() {
+  if (enamel) return enamel;
   const mat = new T.MeshPhongMaterial({
-    map, vertexColors: !map, shininess: 62, specular: map ? 0x788697 : 0x586780,
+    vertexColors: true, shininess: 80, specular: 0x566480,
   });
-  if (!map) enamel = mat;
+  enamel = mat;
   mat.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, { cityStrip: {value: cityStrip()}, night: ENV.night, wet: ENV.wet, sheen: ENV.sheen });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 pane; varying float panelY;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\npane = uv; panelY = position.y;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `
       #include <common>
+      varying vec2 pane;
+      varying float panelY;
       uniform sampler2D cityStrip;
       uniform float night, wet;
       uniform vec3 sheen;
@@ -55,20 +60,30 @@ export function coachwork(map = null) {
       float edge = pow(1. - clamp(dot(ray,normal),0.,1.),3.);
       float scroll = dot(cameraPosition.xz,vec2(.0037,.0023));
       float azimuth = atan(r.z,r.x) * .159155 + scroll;
-      vec2 st = vec2(azimuth,clamp(.40+.44*r.y,.02,.97));
-      vec3 city = texture2D(cityStrip,st).rgb;
+      bool window = pane.x < -.5;
+      float horizontal = pane.y-.5;
+      if (window) {
+        vec3 view = inverseTransformDirection(vec3(0.,0.,-1.),viewMatrix);
+        azimuth = atan(view.z,view.x)*.159155+scroll + horizontal*(.214+.067*(pane.x+1.5));
+      }
+      float elevation = window ? .48 + .43*(pane.x+1.5) + .078*r.y - horizontal*horizontal*.25 : .40+.44*r.y;
+      vec2 st = vec2(azimuth,clamp(elevation,.02,.97));
+      vec3 city = texture2D(cityStrip,st,window ? 1.45 : .7).rgb;
       vec3 highlights = city * (.22+smoothstep(.52,.95,max(city.r,city.b))) * vec3(1.,.86,.88);
       city = mix(city,highlights*.65,night);
-      #ifdef USE_MAP
-        outgoingLight = diffuseColor.rgb * mix(.91,.19,night) + city*(.16+.32*edge);
-        outgoingLight += sheen * (.06+.08*wet);
-      #else
+      if (window) {
+        float defrost = .008 * smoothstep(.95,1.,fract(pane.x*11.));
+        float bevel = smoothstep(0.,.065,min(.5-abs(horizontal),.5-abs(pane.x+1.5)));
+        outgoingLight = diffuseColor.rgb * mix(.57,.19,night) + city*(.13+.14*edge)*bevel;
+        outgoingLight += sheen * (.026+.056*wet) + vec3(defrost);
+      } else {
         float gloss = smoothstep(.03,.31,length(diffuseColor.rgb));
-        float fresnel = .035 + .24*edge + wet*.038;
-        outgoingLight *= .88;
-        outgoingLight += (city*fresnel + sheen*.035)*gloss;
-        outgoingLight += diffuseColor.rgb * (.065+.23*night);
-      #endif
+        float fresnel = .056 + .27*edge + wet*.06;
+        float glaze = .71+.29*smoothstep(.32,.85,panelY);
+        outgoingLight *= .84*glaze;
+        outgoingLight += (city*fresnel + sheen*.024)*gloss;
+        outgoingLight += diffuseColor.rgb * (.051+.17*night)*glaze;
+      }
       #include <opaque_fragment>
     `);
   };

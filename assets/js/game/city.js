@@ -5,15 +5,15 @@ import { box, hull, cyl, hipRoof, frame, UV1 } from './kit.js';
 import { BAYS } from './facade.js';
 
 const Y0 = 0.2, FLOOR = 3.4;
-const WALLS = [0xf1e6d2, 0xead2b4, 0xdcb48f, 0xe8bca3, 0xd4a389, 0xf3eee6, 0xdcd6c8, 0xcfdcd2, 0xebdcb9, 0xf0d9c4, 0xe3c4a8];
-const TALL_WALLS = [0xf3eee6, 0xe6ddd0, 0xd9dfe3, 0xefe3cf];
-const ROOF = 0xbcae9a;
-const SHEET = [0x5b8fc7, 0x4fa3a5, 0xe4e4e0, 0xb0553a, 0x6f9fd0, 0x5b8fc7];
-const TANK = [0xdfe4e9, 0xdfe4e9, 0x5f93c9, 0xf2f2ee];
-const GRILLE = [0xe9eef2, 0xcfd6dc, 0x50695a, 0x8a6a52, 0xe9eef2];
-const SHUTTER = [0xffffff, 0xd6e4f0, 0xeee6cc, 0xdfe6dc];
-const ARCADE_FLOOR = [0xb5654a, 0xa9a196, 0xc98a6a, 0x9d8f7d];
-const SCOOTER = [0xf2f2f2, 0xd9432b, 0x3e8ed0, 0x2b2b2b, 0x9fd8c8, 0xf2c94c, 0xb0b7bf, 0xf28c28, 0xf2f2f2, 0x6e9a45];
+const WALLS = [0xbcb9b0, 0xb2a595, 0x9d9385, 0xb49886, 0x937369, 0xd7d2c9, 0xa7a39a, 0x929c9c, 0xbab8ac, 0xcdc8c0, 0x9c9992];
+const TALL_WALLS = [0x939ea0, 0x7a8081, 0xbabcb9, 0x7e8c93];
+const ROOF = 0x938e86;
+const SHEET = [0x556a79, 0x55706e, 0xafb3b1, 0x85564a, 0x6a767f, 0x5e696b];
+const TANK = [0x979ea3, 0xb5b8b8, 0x505f6c, 0xc6c6c1];
+const GRILLE = [0xa0a6a6, 0x81878b, 0x4c5653, 0x6b5d56, 0xb3b6b9];
+const SHUTTER = [0xe0ded6, 0x99a3ac, 0xc4bba3, 0xc9cecd];
+const ARCADE_FLOOR = [0x805f51, 0x7f7b72, 0x967868, 0x827d76];
+const SCOOTER = [0xe5e5e2, 0x912d22, 0x2c4264, 0x242426, 0x6c8483, 0xae8a52, 0xa3a9ae, 0xa45935, 0xdbdcdb, 0x44584a];
 const FRONTS = ['shopGoods', 'shopFood', 'shopGlass', 'motor', 'shutter', 'shutter', 'shopGoods'];
 
 const pick = (R, a) => a[Math.floor(R() * a.length)];
@@ -30,26 +30,48 @@ export function house(B, R, p) {
   const wall = p.wall ?? pick(R, WALLS), wallDk = mul(wall, 0.9);
   const U = floors * FLOOR, top = Y0 + G + U;
   const nbW = Math.max(1, Math.round(w / 3.2)), nbD = Math.max(1, Math.round(d / 3.2));
-  const u0 = Math.floor(R() * BAYS), v0 = Math.floor(R() * BAYS);
-  const fac = (n, k) => ({ geo: B.facade, uv: [(u0 + k) / BAYS, v0 / BAYS, (u0 + k + n) / BAYS, (v0 + floors) / BAYS], col: wall });
+  const u0 = Math.floor(R() * 251), v0 = Math.floor(R() * 251), office = floors >= 9;
+  const fac = (n, k) => ({ geo: office ? B.office : B.facade, uv: [(u0 + k * 7) / BAYS, v0 / BAYS, (u0 + k * 7 + n) / BAYS, (v0 + floors) / BAYS], col: wall });
   const blank = { col: wallDk };
   let c = T(0, Y0 + G + U / 2, 0);
   box(B.solid, c[0], c[1], c[2], w, U, d, wallDk, ry, {
     pz: fac(nbW, 0), nz: fac(nbW, 1), px: p.blankSides && p.sideWin !== 'px' ? blank : fac(nbD, 2), nx: p.blankSides && p.sideWin !== 'nx' ? blank : fac(nbD, 3),
-    py: { col: ROOF }, ny: A ? { col: 0xddd3c4 } : false,
+    py: { col: ROOF }, ny: A ? { col: 0x99938c } : false,
   });
+  // Stacked projecting slabs and deep jambs on the street facade.
+  const fin = mul(wall, .7), faceZ = d / 2;
+  for (let j = 0; j <= nbW; j++) {
+    if (j && j < nbW && (j % 2 || u0 % 3 === 0)) continue;
+    const lx = (j / nbW - .5) * (w - .25);
+    box(B.solid, ...T(lx, Y0 + G + U / 2, faceZ + .1), office ? .17 : .24, U, .27, wall, ry,
+      { nz: false, py: false, ny: false, px: { col: fin }, nx: { col: fin } });
+  }
+  if (!office) {
+    const depth = [.28, .5, .74][v0 % 3];
+    for (let f = 1; f <= floors; f++) {
+      box(B.solid, ...T(0, Y0 + G + f * FLOOR, faceZ + depth / 2), w, .14, depth, wallDk, ry,
+        { nz: false, ny: { col: fin }, py: { col: 0x747879 } });
+    }
+    // Painted rainwater pipe follows the party wall down to the arcade.
+    box(B.solid, ...T(w / 2 - .35, Y0 + G + U / 2, faceZ + .08), .095, U, .14, 0x5a5c59, ry,
+      { nz: false, py: false, ny: false });
+  }
 
   /* ground floor: shopfront bays (+ arcade) */
   const store = p.store;
   const lzF = d / 2 - A;
   c = T(0, Y0 + G / 2, -A / 2);
   const storeSide = store && p.storeSide ? { geo: B.detail, uv: B.d.store, col: 0xffffff } : undefined;
-  box(B.solid, c[0], c[1], c[2], w, G, d - A, wallDk, ry, { py: false, ny: false, [p.storeSide || 'none']: storeSide });
+  box(B.solid, c[0], c[1], c[2], w, G, d - A, fin, ry, { py: false, ny: false, [p.storeSide || 'none']: storeSide });
   const nb = Math.max(1, Math.round(w / 3.4)), bw = w / nb;
   for (let j = 0; j < nb; j++) {
     const kind = store ? 'store' : pick(R, FRONTS);
     const lx0 = -w / 2 + j * bw + (store ? 0.06 : 0.14), lx1 = -w / 2 + (j + 1) * bw - (store ? 0.06 : 0.14), y1 = Y0 + G - (store ? 0.2 : 0.4);
-    B.detail.quad(T(lx0, Y0, lzF + 0.03), T(lx1, Y0, lzF + 0.03), T(lx1, y1, lzF + 0.03), T(lx0, y1, lzF + 0.03), B.d[kind], kind === 'shutter' ? pick(R, SHUTTER) : 0xffffff);
+    const tint = kind === 'shutter' ? pick(R, SHUTTER) : 0xffffff;
+    const panel = office ? (j === Math.floor(nb / 2) ? B.d.entry : B.d.lobby) : B.d[kind];
+    B.detail.quad(T(lx0, Y0, lzF + .045), T(lx1, Y0, lzF + .045), T(lx1, y1, lzF + .045), T(lx0, y1, lzF + .045), panel, office ? 0xffffff : tint);
+    if (j) box(B.solid, ...T(lx0 - .13, Y0 + G / 2, lzF + .11), .24, G, .25, 0x464c4e, ry,
+      { py: false, ny: false, nz: false });
   }
   // End units turn the shop windows around the corner. Keep the passage open under the arcade.
   for (const side of [-1, 1]) {
@@ -58,24 +80,28 @@ export function house(B, R, p) {
     const end = (u, y) => T(side * (w / 2 + .04), y, -A / 2 - u * side);
     for (let i = 0; i < bays; i++) {
       const a = (d - A) * (i / bays - .5) + .2, b = (d - A) * ((i + 1) / bays - .5) - .2;
-      const panel = i % 3 === 1 ? B.d.shutter : B.d.shopGlass;
+      const panel = office ? B.d.lobby : i % 3 === 1 ? B.d.shutter : B.d.shopGlass;
       B.detail.quad(end(a, Y0), end(b, Y0), end(b, G - .22), end(a, G - .22), panel);
     }
     const edge = (d - A) / 2;
-    B.glow.quad(end(-edge, G), end(edge, G), end(edge, G + .09), end(-edge, G + .09), UV1, [.8, .58, .35]);
+    B.glow.quad(end(-edge, G), end(edge, G), end(edge, G + .045), end(-edge, G + .045), UV1, [.43, .31, .18]);
   }
   if (p.sign !== false) {
     const canopy = T(0, Y0 + G - .12, d / 2 + .21);
     box(B.solid, ...canopy, w, .22, .49, 0x3b4251, ry, { nz: false });
     const edge = T(0, Y0 + G - .16, d / 2 + .47);
-    box(B.glow, ...edge, w - .16, .055, .03, store ? [.28, .93, .72] : [1, .68, .35], ry,
+    box(B.glow, ...edge, w - .16, .045, .03, store ? [.28, .72, .55] : [.54, .36, .22], ry,
       { px: false, nx: false, py: false, ny: false, nz: false });
   }
   if (A) {
-    const colC = mul(wall, 0.96);
+    const colC = mul(wall, .82);
     const cols = [-w / 2 + 0.35];
     if (p.extraCol) cols.push(w / 2 - 0.35);
-    for (const lx of cols) { c = T(lx, Y0 + G / 2, d / 2 - 0.35); box(B.solid, c[0], c[1], c[2], 0.7, G, 0.7, colC, ry); hull(B.outline, c[0], c[1], c[2], 0.7, G, 0.7, 0.05, ry); }
+    for (const lx of cols) {
+      box(B.solid, ...T(lx, Y0 + G / 2, faceZ - .35), .47, G, .57, colC, ry, { py: false, ny: false });
+      box(B.solid, ...T(lx, Y0 + .37, faceZ - .35), .55, .74, .65, 0x393e3d, ry, { ny: false });
+      box(B.solid, ...T(lx, Y0 + G - .28, faceZ - .35), .58, .56, .68, fin, ry, { py: false });
+    }
     c = T(0, Y0 + 0.01, d / 2 - A / 2);
     box(B.solid, c[0], c[1], c[2], w, 0.03, A, pick(R, ARCADE_FLOOR), ry, { pz: false, nz: false, px: false, nx: false, ny: false });
     // parked scooters under the arcade (騎樓停車)
@@ -98,22 +124,28 @@ export function house(B, R, p) {
       // shop boards keep the 4:1 texture aspect (at most ±20 % stretch): wide facades carry a row of
       // different shops' boards, one per ~4.7 m, instead of one board smeared across the building
       const usable = w - 0.4, n = Math.max(1, Math.floor((usable + 0.3) / 4.7));
-      const slot = usable / n, sw = Math.min(n > 1 ? slot - 0.3 : usable, 5.0), sh = Math.min(1.05, sw / 4);
+      const slot = usable / n, sw = Math.min(n > 1 ? slot - .5 : usable, 4.4), sh = Math.min(.92, sw / 4);
       for (let i = 0; i < n; i++) {
-        c = T(-usable / 2 + slot * (i + 0.5), Y0 + G + 0.62, d / 2 + 0.12);
-        B.signBox(c[0], c[1], c[2], sw, sh, 0.22, ry, B.hSign(...pick(R, B.shops)));
+        const reg = B.hSign(...pick(R, B.shops));
+        if (office) continue;
+        c = T(-usable / 2 + slot * (i + .5), Y0 + G + .48, d / 2 + .15);
+        B.signBox(...c, sw, sh, .23, ry, reg);
       }
     }
   }
   if (floors >= 2 && R() < (p.vsign ?? 0.7)) {
-    const side = R() < 0.5 ? 1 : -1, lx = side * (w / 2 - 0.55), lz = d / 2 + 0.95;
-    const yb = Y0 + G + 1.45, seg = 2.55, n = Math.max(1, Math.min(3, Math.floor((top - 0.6 - yb) / seg)));
+    const side = R() < .5 ? 1 : -1, lx = side * (w / 2 - .55), lz = d / 2 + .79;
+    const yb = Y0 + G + 1.45, n = Math.max(1, Math.min(3, Math.floor((top - .6 - yb) / 2.55)));
+    const count = office ? 0 : Math.min(n, u0 % 3 === 0 ? 2 : 1), seg = 2.05 + .13 * (v0 % 5);
     for (let i = 0; i < n; i++) {
       const [name, bg, fg] = pick(R, B.shops);
+      if (i >= count) continue;
       c = T(lx, yb + seg * (i + 0.5), lz);
-      B.signBox(c[0], c[1], c[2], 0.26, seg - 0.1, 1.05, ry, B.vSign(name, bg, fg), 'sides');
+      B.signBox(...c, .18, seg - .1, seg * .36, ry, B.vSign(name, bg, fg), 'sides');
     }
-    for (const yy of [yb + 0.3, yb + seg * n - 0.3]) { c = T(lx, yy, d / 2 + 0.2); box(B.solid, c[0], c[1], c[2], 0.08, 0.08, 0.5, 0x6b7078, ry); }
+    if (count) for (const yy of [yb + .3, yb + seg * count - .3]) {
+      box(B.solid, ...T(lx, yy, faceZ + .25), .077, .077, .52, 0x51555a, ry);
+    }
   }
 
   /* 鐵窗 iron window cages */
@@ -133,7 +165,8 @@ export function house(B, R, p) {
       if (R() < 0.4) continue;
       const s = R() < 0.5 ? 1 : -1, f = Math.floor(R() * floors);
       c = T(s * (w / 2 + 0.3), Y0 + G + f * FLOOR + 1.0, (R() - 0.5) * (d - 3));
-      box(B.solid, c[0], c[1], c[2], 0.6, 0.62, 0.95, 0xe8ebee, ry);
+      if (!office) box(B.solid, ...c, .59, .62, .95, 0xb6b7b4, ry,
+        { [s > 0 ? 'px' : 'nx']: { geo: B.detail, uv: B.d.ac, col: 0xffffff } });
     }
   }
 
@@ -161,7 +194,7 @@ export function house(B, R, p) {
   }
   if (p.crown) { // lit crown on tall towers
     for (const [lx, lz, ww, dd] of [[0, d / 2 + 0.02, w, 0.04], [0, -d / 2 - 0.02, w, 0.04], [w / 2 + 0.02, 0, 0.04, d], [-w / 2 - 0.02, 0, 0.04, d]]) {
-      const q = T(lx, top - 0.5, lz); box(B.glow, q[0], q[1], q[2], ww, 0.28, dd, [0.95, 0.8, 0.6], ry);
+      const q = T(lx, top - .5, lz); box(B.glow, ...q, ww, .14, dd, [.58, .47, .32], ry);
     }
   }
 
@@ -235,8 +268,8 @@ export function betel(B, R, colliders, x, z, ry) {
   let c = T(0, Y0 + 1.5, 0);
   box(B.solid, c[0], c[1], c[2], 5, 3, 4, 0xfff5e6, ry, { pz: { geo: B.detail, uv: B.d.shopGlass, col: 0xffffff } });
   hull(B.outline, c[0], c[1], c[2], 5, 3, 4, 0.1, ry);
-  c = T(0, Y0 + 3.12, 0.2); box(B.solid, c[0], c[1], c[2], 5.8, 0.24, 4.8, 0xd9432b, ry);
-  const neon = [[2.6, 0.35, 1.5], [0.4, 2.4, 1.1], [0.5, 1.3, 2.8]];
+  c = T(0, Y0 + 3.12, 0.2); box(B.solid, c[0], c[1], c[2], 5.8, 0.24, 4.8, 0x713f36, ry);
+  const neon = [[.85, .18, .24], [.16, .75, .45], [.2, .47, .95]];
   neon.forEach((col, k) => { c = T(0, Y0 + 2.55 + k * 0.17, 2.06); box(B.glow, c[0], c[1], c[2], 4.9, 0.08, 0.08, col, ry); });
   for (const s of [-1, 1]) { c = T(s * 2.48, Y0 + 1.5, 2.06); box(B.glow, c[0], c[1], c[2], 0.08, 2.9, 0.08, neon[0], ry); }
   c = T(0, Y0 + 3.75, 2.25);

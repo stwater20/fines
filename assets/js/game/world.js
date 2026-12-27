@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toon, outline, canvasTex, FONT } from './toon.js';
 import { Geo, box as kbox, hull, cyl, beam, hipRoof, frame, instancedTiles } from './kit.js';
-import { asphalt, meadow, pavement, water } from './env.js';
+import { asphalt, meadow, pavement, water, roadPaint, urbanLawn } from './env.js';
 import { makeSky, ridges } from './sky.js';
 import { plant } from './nature.js';
 import { RoadSigns } from './roadsigns.js';
@@ -26,7 +26,7 @@ import { ST } from '../sectools-data.js';
 export * from './layout.js';
 /** key of the block whose north-west corner is grid line (i·G, j·G) */
 const K = (i, j) => i * G + ',' + j * G;
-const ROAD_C = 0x506080, SIDE_C = 0xf2e5c6, GRASS_C = 0x90d98a;
+const ROAD_C = 0x506080, SIDE_C = 0xb0ada5, GRASS_C = 0x718253;
 
 function rand(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 const R = rand(20261208);
@@ -149,7 +149,7 @@ export function buildWorld(scene, { walking = false } = {}) {
   };
   const SIG = new SignalFaces();
   world.pedHeads = [];
-  const PED_POLE = 0x6f7894, SIG_BOX = 0x24452f; // 號誌燈箱連同罩簷全箱漆深綠色 (§199)
+  const PED_POLE = 0x666a6c, SIG_BOX = 0x142323; // 號誌燈箱連同罩簷全箱漆深綠色 (§199)
   /** 行人專用號誌 at both ends of a crosswalk, each facing the far kerb: 站立 red over 行走 green, countdown beside */
   const pedSignals = (cw) => {
     const [x0, x1, z0, z1] = cw.rect, ix = cw.ix;
@@ -232,10 +232,12 @@ export function buildWorld(scene, { walking = false } = {}) {
   redCurbs.push(...RED_CURBS);
   const yellowCurbs = [['h', 0, -1, -2 * G], ['h', 0, -1, 0], ['v', 0, 1, -2 * G], ['h', 2 * G, -1, -G], ['v', G, -1, -2 * G], ['h', -G, 1, -2 * G], ['v', 2 * G, 1, G]];
 
-  const markMat = (col) => new THREE.MeshBasicMaterial({ color: col });
-  if (white.length) scene.add(new THREE.Mesh(mergeGeometries(white), markMat(0xf7f4ea)));
-  if (yellow.length) scene.add(new THREE.Mesh(mergeGeometries(yellow), markMat(0xffc94a)));
-  if (red.length) scene.add(new THREE.Mesh(mergeGeometries(red), markMat(0xe8424f)));
+  for (const [patches, color] of [[white, 0xf3f1ec], [yellow, 0xffbb2f], [red, 0xcf3032]]) {
+    if (!patches.length) continue;
+    const paint = new THREE.Mesh(mergeGeometries(patches), roadPaint(color));
+    paint.receiveShadow = true;
+    scene.add(paint);
+  }
 
   // painted words: 慢 on the approaches to the school zone and the hot-spring street
   for (const [x, z, dx, dz] of [[-26, -G + 3, 1, 0], [-26, 3, 1, 0], [3, 24, 0, -1], [-3, -G - 24, 0, 1], [G + 24, -3, -1, 0], [G + 26, -G - 3, -1, 0], [G - 3, 26, 0, -1], [G + 3, 26, 0, -1], [-G + 16, -2 * G - 3, -1, 0], [-2 * G + 3, -2 * G + 22, 0, -1]]) decal('慢', x, z, dx, dz, 3.4);
@@ -409,24 +411,77 @@ export function buildWorld(scene, { walking = false } = {}) {
   }
   function buildMarket(a, b) {
     world.lanterns = [];
-    const awn = [0xff6b6b, 0xffc145, 0x5ec7ff, 0x9b7bff, 0x6fd39a];
+    const awn = [0x853e34, 0xa07b4e, 0x355066, 0x624d46, 0x385a51];
+    const menus = [
+      ['古早味蚵仔煎', '#6c271e', '#ffe6b9', 'OYSTER OMELET'], ['炭烤香腸', '#352a26', '#ffdda2', 'CHARCOAL GRILL'],
+      ['手工地瓜球', '#dbaf64', '#492419', 'SWEET POTATO'], ['藥燉排骨', '#54332c', '#f5debc', 'HERBAL SOUP'],
+      ['珍珠鮮奶茶', '#244f46', '#f2ead8', 'BUBBLE TEA'], ['海鮮炒麵', '#2b4053', '#fff1d2', 'FRIED NOODLES'],
+      ['酥炸雞排', '#852f24', '#fff1ce', 'FRIED CHICKEN'], ['傳統豆花', '#e4d3ad', '#51322c', 'TOFU PUDDING'],
+      ['大腸麵線', '#58372c', '#f4d6a6', 'VERMICELLI'],
+    ].map(args => B.hSign(...args));
+    const steel = 0x42454a;
     const NR = Math.floor((G - 36) / 15) + 1, NK = Math.floor((G - 28) / 8.4) + 1, NL = Math.floor((G - 20) / 3.8) + 1;
     for (let row = 0; row < NR; row++) for (let k = 0; k < NK; k++) {
       const x = a + 14 + k * 8.4, z = b + 18 + row * 15;
-      mbox(x, 1.4, z, 6, 2.4, 4, 0xfff2df, 0.08);
-      hipRoof(B.solid, x, 2.75, z, 6.4, 4.6, 0.85, awn[(k + row) % awn.length], 0.3);
+      const i = (k + 3 * row) % menus.length, cloth = awn[(k + row) % awn.length];
+      const y = 3.27 + .09 * (k % 3);
+      // Back-to-back service counters with a common galley. Leave the ends open.
+      const rear = { geo: B.detail, uv: i === 4 || i === 7 ? B.d.shopGoods : B.d.shopFood, col: 0xffffff };
+      kbox(B.solid, x, .67, z, 5.96, .94, 3.98, 0x453b34, 0, { ny: false, py: { col: 0x878480 } });
+      kbox(B.solid, x, 1.98, z, 5.6, 1.82, .65, steel, 0, { pz: rear, nz: rear, ny: false });
+      hipRoof(B.solid, x, y, z, 6.24, 4.15, .7 + i % 2 * .24, cloth, .24, 0, 0x39302c);
+      kbox(B.solid, x, y - .11, z, 6.71, .24, 4.61, cloth, 0, { py: false, ny: { col: steel } });
+      for (const s of [-1, 1]) {
+        const edge = z + 1.91 * s;
+        for (const dx of [-2.87, 2.87]) {
+          beam(B.solid, [x + dx, .21, edge], [x + dx, y, edge], .095, steel);
+          beam(B.solid, [x + dx, y - .86, edge], [x + dx * .77, y - .18, edge], .052, steel);
+        }
+        B.signBox(x, y - .47, z + 2.14 * s, 3.62, .83, .13, s > 0 ? 0 : Math.PI, menus[i]);
+        kbox(B.solid, x, 1.12, edge, 6.1, .09, .49, 0xb4b4a9);
+        kbox(B.solid, x, .72, z + 2.01 * s, 5.55, .61, .064, cloth);
+        kbox(B.glow, x, y - .93, edge, 3.52, .05, .065, [1.5, 1.18, .74]);
+        // Serving trays, steamer or glass display, and stacked takeout cups.
+        const dx = i % 2 ? 1.68 : -1.68;
+        const front = z + 1.61 * s;
+        if (i % 3 === 0) {
+          cyl(B.solid, x + dx, 1.16, front, .36, .38, .44, 10, 0xa9aaa9);
+          cyl(B.solid, x + dx, 1.6, front, .11, .39, .12, 10, 0x696e73);
+        } else {
+          const panel = { geo: B.detail, uv: B.d.shopGoods, col: 0xd7c8b5 };
+          kbox(B.solid, x + dx, 1.52, front, 1.36, .73, .64, steel, 0, { pz: panel, nz: panel, ny: false });
+        }
+        kbox(B.solid, x, 1.2, front, 1.35, .14, .59, 0x797a77, 0, { py: { col: 0xac6a3d } });
+        for (const offset of [0, .24]) cyl(B.solid, x - dx + offset, 1.16, front, .107, .075, .39 - offset * .5, 6, 0xe4ded1);
+      }
       colliders.boxes.push({ x0: x - 3, x1: x + 3, z0: z - 2, z1: z + 2 });
     }
-    // lantern strings
-    for (let row = 0; row < NR; row++) for (let k = 0; k < NL; k++) {
-      const x = a + 10 + k * 3.8, z = b + 25.5 + row * 15, y = 5.8 - Math.sin((k / (NL - 1)) * Math.PI) * 0.8;
-      B.lantern(x, y, z, 0.7, k % 2 ? 0xffb6a0 : 0xffffff, 0.7);
+    // Mast feet sit within the stall footprints. Cables follow the lantern sag.
+    for (let row = 0; row < NR; row++) {
+      const z = b + 25.5 + row * 15;
+      let last;
+      for (let k = 0; k < NL; k++) {
+        const x = a + 10 + k * 3.8, y = 5.8 - Math.sin(k / (NL - 1) * Math.PI) * .8;
+        const node = [x, y + .22, z];
+        if (last) beam(B.solid, last, node, .034, 0x262626);
+        beam(B.solid, node, [x, y - .04, z], .026, steel);
+        if (k === 0 || k === NL - 1) {
+          const px = k === 0 ? a + 11.15 : a + 16.85 + (NK - 1) * 8.4;
+          beam(B.solid, [px, .2, z - 5.62], [px, 6.65, z - 5.62], .105, steel);
+          beam(B.solid, [px, 6.63, z - 5.62], node, .04, steel);
+        }
+        B.lantern(x, y, z, .7, k % 2 ? 0xffb6a0 : 0xffffff, .7);
+        last = node;
+      }
     }
     // drink stall at the road (z = 0 road, south side), entrance marker
     const sx = a + G / 2, sz = b + 13;
-    mbox(sx, 1.5, sz, 7, 2.6, 4, 0xffe9b8, 0.1);
-    mbox(sx, 3.6, sz, 8, 0.5, 5, 0xff4f6d, 0.1);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.8), new THREE.MeshBasicMaterial({ map: signTex('夜市啤酒攤', '#ff4f6d', '#fff7d6', false) }));
+    const bottles = { geo: B.detail, uv: B.d.shopGoods, col: 0xffffff };
+    kbox(B.solid, sx, 1.78, sz, 7, 3.16, 4, steel, 0, { px: bottles, nx: bottles, nz: bottles, pz: bottles });
+    kbox(B.solid, sx, 1.09, sz - 2.12, 7.14, .14, .42, 0x898580);
+    kbox(B.glow, sx, 3.22, sz - 2.08, 6.87, .07, .12, [1.3, .98, .7]);
+    mbox(sx, 3.6, sz, 8, 0.5, 5, 0x5e3533, 0.1);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.8), new THREE.MeshBasicMaterial({ map: signTex('夜市啤酒攤', '#83342e', '#fff7d6', false) }));
     sign.position.set(sx, 4.8, sz - 2.1); sign.rotation.y = Math.PI; scene.add(sign);
     colliders.boxes.push({ x0: sx - 3.5, x1: sx + 3.5, z0: sz - 2, z1: sz + 2 });
     const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.8, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.5, 1.6, 0.5), transparent: true, opacity: 0.85 }));
@@ -450,7 +505,7 @@ export function buildWorld(scene, { walking = false } = {}) {
   }
 
   /* traffic signals (static parts merged, lamps instanced) & street-name plates */
-  const POLE_C = 0x6f7894, HOUSING_C = SIG_BOX;
+  const POLE_C = 0x666a6c, HOUSING_C = SIG_BOX;
   const lampCol = {
     r: new THREE.Color(2.6, 0.16, 0.1), y: new THREE.Color(2.8, 1.7, 0.2), g: new THREE.Color(0.15, 2.3, 1.15), off: new THREE.Color(0x1f2a24),
   };
@@ -658,7 +713,7 @@ export function buildWorld(scene, { walking = false } = {}) {
 
   ridges(B.solidNS);
   farms();
-  if (!lawn.empty) scene.add(lawn.mesh(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toon(0xffffff).gradientMap })));
+  if (!lawn.empty) scene.add(lawn.mesh(urbanLawn()));
 
   /** 三合院 farmhouses among the paddies: red brick, black-tiled roofs, a threshing yard open towards the city */
   function farms() {

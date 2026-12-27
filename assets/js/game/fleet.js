@@ -15,13 +15,14 @@ const SLOT_COLOR = `
 // A cheap vertex highlight for instanced car paint. Only the player's car
 // needs to sample the city panorama at fragment resolution.
 const GLOSS = `
-  if (aSlot > .5) {
+  if (aSlot > .5 || uv.x < -.5) {
     vec3 n = normalize(mat3(instanceMatrix) * normal);
     vec3 v = normalize(cameraPosition - (instanceMatrix * vec4(position,1.)).xyz);
     float rim = 1. - clamp(dot(n,v),0.,1.);
     float strip = smoothstep(.52,.93,reflect(-v,n).y);
     vColor.rgb *= .68 + .32*smoothstep(.26,.98,position.y);
     vColor.rgb += vec3(.68,.78,1.) * (.11*rim*rim + .09*strip);
+    if (uv.x < -.5) vColor.rgb += vec3(.045,.078,.126)*(.24+uv.y);
   }`;
 const LAMP_PARS = 'attribute float aSlot;\nattribute vec4 iLamp;\nvarying vec3 lens;\n';
 const LAMP_COLOR = `
