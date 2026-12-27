@@ -157,7 +157,7 @@ export class UI {
   constructor(root, input, role = 'car', site = null) {
     this.role = role;
     this.site = site; // the real 信義區 map (xinyi.js) instead of 晴空市
-    root.classList.toggle('site', !!site);
+    root.classList.toggle('xinyi', !!site); // .site paints the full background of non-game pages
     root.classList.add('role-' + role);
     this.root = root;
     this.input = input;
