@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import { toon } from './toon.js';
 
-export const ENV = { time: { value: 0 }, night: { value: 0 }, wet: { value: 0 }, sheen: { value: new THREE.Color(0x9fc6e8) }, noise: { value: null } };
+export const ENV = {
+  street: { value: null }, project: { value: new THREE.Matrix4() }, reflect: { value: 0 },
+  time: { value: 0 }, night: { value: 0 }, wet: { value: 0 }, sheen: { value: new THREE.Color(0x9fc6e8) }, noise: { value: null } };
 
 /* ------------------------------------------------------------------ tileable noise: r, g smooth · b fine grain */
 function hash(x, y, s) { const n = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return n - Math.floor(n); }
@@ -53,29 +55,61 @@ export function surface(mat, key, { pars = '', diffuse = '', light = '', vertex 
   return mat;
 }
 
-const WET_LIGHT = `
+// Disturb the reflected sky with patches of standing water and fine surface ripples.
+const WET_STONE = `
   if (uWet > 0.01) {
-    vec3 V = normalize(vViewPosition), up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-    float fr = pow(1.0 - clamp(dot(V, up), 0.0, 1.0), 3.0);
-    vec4 q = texture2D(uNoise, vW.xz / 61.0);
-    float puddle = smoothstep(0.52, 0.6, q.g), rip = texture2D(uNoise, vW.xz / 2.3 + vec2(0.0, uTime * 0.35)).r;
-    vec3 neon = mix(vec3(1.0, 0.42, 0.24), vec3(0.24, 0.52, 1.0), smoothstep(0.35, 0.65, q.r));
-    vec3 refl = mix(uSheen, uSheen * 0.6 + neon * 0.42, uNight);
-    outgoingLight += refl * uWet * fr * mix(0.22, 0.95, puddle) * (0.75 + 0.5 * rip);
+    vec3 ray = normalize(cameraPosition - vW);
+    float fr = pow(1.0 - clamp(ray.y, 0.0, 1.0), 3.0);
+    vec3 q = texture2D(uNoise, vW.xz / 31.0).rgb;
+    vec3 t = texture2D(uNoise, vW.xz / 4.7).rgb;
+    float water = smoothstep(0.51, 0.59, q.g + (t.r - 0.5) * 0.32);
+    float ripple = texture2D(uNoise, vW.xz / 2.3 + vec2(0.0, uTime * 0.25)).r;
+    vec3 reflected = uSheen * (0.65 + 0.35 * ripple);
+    outgoingLight += reflected * uWet * fr * mix(0.05, 0.23, water);
   }`;
-
-/** grid: 晴空市's 100 m street grid gets wheel tracks along its lanes; real streets (false) only general wear */
+/** Grid streets have paired tyre tracks. On both maps, sample aggregate in metres so it stays fixed as the player moves. */
 export function asphalt(color, grid = true) {
   return surface(toon(color, { unique: true }), grid ? 'asphalt' : 'asphalt-plain', {
+    uniforms: { uStreet: ENV.street, uProject: ENV.project, uReflect: ENV.reflect },
+    pars: 'uniform sampler2D uStreet; uniform mat4 uProject; uniform float uReflect;',
     diffuse: `
-      vec3 a = texture2D(uNoise, vW.xz / 43.0).rgb, b = texture2D(uNoise, vW.xz / 5.3).rgb;
-      float k = 1.0 + (a.r - 0.5) * 0.26 + (b.b - 0.5) * 0.16 + (b.r - 0.5) * 0.08;
-      ${grid ? `vec2 d = abs(mod(vW.xz + 50.0, 100.0) - 50.0);           // distance to the nearest street in x and z
+      vec3 tar = texture2D(uNoise, vW.xz / 33.0).rgb;
+      vec3 stone = texture2D(uNoise, vW.xz / 9.4).rgb;
+      vec3 grit = texture2D(uNoise, vW.xz / 3.65).rgb;
+      float chips = 0.92 * (grit.b - 0.5) + 0.65 * (stone.b - 0.5);
+      float wear = 0.51 * (tar.r - 0.5) + 0.34 * (stone.g - 0.5) + 0.22 * (grit.r - 0.5);
+      float seam = smoothstep(0.66, 0.69, tar.g + 0.07 * (stone.r - 0.5));
+      float k = 1.0 + wear + chips - 0.2 * seam;
+      ${grid ? `vec2 d = abs(mod(vW.xz + 50.0, 100.0) - 50.0);
       float inside = step(max(abs(vW.x), abs(vW.z)), 252.0);
-      float q = d.x < 6.0 && d.y > 9.0 ? d.x : d.y < 6.0 && d.x > 9.0 ? d.y : 99.0, lane = abs(q - 3.0);
-      k -= inside * (0.085 * smoothstep(0.5, 0.12, abs(lane - 0.82)) + 0.05 * smoothstep(0.4, 0.0, lane)) * (0.5 + a.g);` : ''}
-      diffuseColor.rgb *= k * mix(1.0, 0.6, uWet);`,
-    light: WET_LIGHT,
+      float across = d.x < 6.0 && d.y > 9.0 ? d.x : d.y < 6.0 && d.x > 9.0 ? d.y : 99.0;
+      float lane = abs(across - 3.0 + 0.22 * (tar.g - 0.5));
+      k -= inside * 0.19 * (1.0 - smoothstep(0.09, 0.54, abs(lane - 0.82))) * (0.4 + stone.r);
+      k -= inside * 0.25 * smoothstep(4.9, 6.0, min(d.x, d.y));` : ''}
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.108, 0.116, 0.131), 0.76);
+      diffuseColor.rgb *= max(0.14, k) * (1.0 - 0.48 * uWet);
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(1.22, 1.12, 1.0), uNight);`,
+    light: `
+      vec3 ray = normalize(cameraPosition - vW);
+      float fr = pow(1.0 - clamp(ray.y, 0.0, 1.0), 3.0);
+      vec3 rough = texture2D(uNoise, vW.xz / 12.3).rgb;
+      float film = 0.68 + (rough.b - 0.5) * 0.75 + (rough.r - 0.5) * 0.62;
+      outgoingLight += film * (fr * uSheen * 0.115 + uNight * vec3(0.031, 0.033, 0.047));
+      if (uWet > 0.01 || uReflect > 0.0) {
+        vec3 drops = texture2D(uNoise, vW.xz / 4.7).rgb - 0.5;
+        float water = smoothstep(0.46, 0.61, texture2D(uNoise, vW.xz / 31.0).g + drops.r * 0.35);
+        vec3 reflection = uSheen;
+        if (uReflect > 0.0) {
+          vec4 q = uProject * vec4(vW, 1.0);
+          vec2 uv = q.xy * (0.5 / max(q.w, 0.01)) + 0.5;
+          float fade = smoothstep(0.0, 0.08, 0.5 - max(abs(uv.x - 0.5), abs(uv.y - 0.5)));
+          uv += (drops.rg + rough.gb - 0.5) * vec2(0.029, 0.095) * (1.0 - 0.68 * water * uWet);
+          vec3 buildings = texture2D(uStreet, uv).rgb;
+          reflection = mix(reflection, buildings, fade);
+        }
+        float strength = uWet * (0.14 + 0.66 * water) + uNight * uReflect * 0.25;
+        outgoingLight += reflection * (0.12 + 0.88 * fr) * strength * (0.85 + drops.b * 0.53);
+      }`,
   });
 }
 
@@ -117,14 +151,14 @@ export function pavement(color) {
       vec2 c = floor(g), f = abs(fract(g) - 0.5);
       float far = smoothstep(70.0, 18.0, vViewPosition.z), id = texture2D(uNoise, (c + 0.5) / 256.0).b;
       vec3 tile = diffuseColor.rgb * mix(1.0, 0.9 + id * 0.2, far); tile = mix(tile, tile * vec3(1.0, 0.86, 0.76), step(0.7, id) * far * 0.8);
-      tile *= 1.0 - far * 0.2 * smoothstep(0.44, 0.48, max(f.x * 0.98, f.y));
+      tile *= 0.88 + 0.24 * texture2D(uNoise, vW.xz / 4.6).b - far * 0.2 * smoothstep(0.44, 0.48, max(f.x * 0.98, f.y));
       vec3 lot = diffuseColor.rgb * vec3(0.93, 0.93, 0.92) * (0.92 + a.r * 0.18);
       vec3 col = mix(tile, lot, smoothstep(10.0, 10.15, e));
       float strip = step(9.12, e) * step(e, 9.5) * step(12.0, max(d.x, d.y));
       vec2 s = fract(vW.xz * 3.2) - 0.5;
       col = mix(col, vec3(0.95, 0.66, 0.16) * (1.0 - far * 0.18 * step(0.1, dot(s, s))), strip * 0.86);
       diffuseColor.rgb = col * mix(1.0, 0.7, uWet);`,
-    light: WET_LIGHT.replace('0.22, 0.95', '0.08, 0.4'),
+    light: WET_STONE,
   });
 }
 
@@ -137,9 +171,9 @@ export function paving(color) {
       vec2 c = floor(g), f = abs(fract(g) - 0.5);
       float far = smoothstep(60.0, 14.0, vViewPosition.z), id = texture2D(uNoise, (c + 0.5) / 256.0).b;
       vec3 tile = diffuseColor.rgb * mix(1.0, 0.9 + id * 0.2, far) * (0.93 + a.r * 0.14); tile = mix(tile, tile * vec3(1.0, 0.87, 0.78), step(0.74, id) * far * 0.7);
-      tile *= 1.0 - far * 0.18 * smoothstep(0.44, 0.48, max(f.x * 0.98, f.y));
+      tile *= 0.88 + 0.24 * texture2D(uNoise, vW.xz / 4.6).b - far * 0.18 * smoothstep(0.44, 0.48, max(f.x * 0.98, f.y));
       diffuseColor.rgb = tile * mix(1.0, 0.7, uWet);`,
-    light: WET_LIGHT.replace('0.22, 0.95', '0.08, 0.4'),
+    light: WET_STONE,
   });
 }
 
@@ -159,7 +193,7 @@ export function slabs(color, cx, half) {
       col *= 1.0 - far * 0.24 * smoothstep(0.45, 0.485, max(f.x, f.y));
       col = mix(col, vec3(0.62, 0.27, 0.2), edge * 0.8);
       diffuseColor.rgb = col * mix(1.0, 0.7, uWet);`,
-    light: WET_LIGHT.replace('0.22, 0.95', '0.08, 0.4'),
+    light: WET_STONE,
   });
 }
 
@@ -187,6 +221,16 @@ export function foliage(mat, key) {
     vpars: 'attribute float aSway;\n',
     vertex: `{ vec4 o = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float ph = o.x * 0.21 + o.z * 0.17;
       transformed.xz += aSway * vec2(sin(uTime * 1.35 + ph) + 0.4 * sin(uTime * 3.1 + ph * 2.3 + position.y), 0.7 * cos(uTime * 1.1 + ph * 1.4)) * 0.11; }`,
+    // Vary the leaf clumps along all three axes and cut small openings around the crown.
+    diffuse: `
+      vec2 p = vW.xz + vW.y * vec2(0.37, 0.73);
+      vec3 mass = texture2D(uNoise, p * 0.64).rgb;
+      vec3 tips = texture2D(uNoise, (vW.xy + vec2(vW.z * 0.54, -vW.z * 0.77)) * 1.86).rgb;
+      float lobe = mass.r * 0.55 + tips.g * 0.36 + tips.b * 0.09;
+      float edge = 1.0 - abs(dot(normalize(vViewPosition), normalize(vNormal)));
+      if (lobe < 0.20 + edge * 0.28) discard;
+      vec3 tint = mix(vec3(0.34, 0.45, 0.53), vec3(1.7, 1.53, 1.04), smoothstep(0.22, 0.78, lobe));
+      diffuseColor.rgb *= tint * (0.57 + 0.9 * tips.b) * (1.0 - 0.26 * uWet);`,
     light: 'outgoingLight += diffuseColor.rgb * vec3(1.0, 0.6, 0.28) * uNight * 0.3 * exp(-max(vW.y, 0.0) / 6.0);',
   });
 }

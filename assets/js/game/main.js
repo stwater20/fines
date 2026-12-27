@@ -12,6 +12,7 @@ import { bakeGroup } from './fleet.js';
 import { updateLOD } from './kit.js';
 import { ENV } from './env.js';
 import { Fx } from './fx.js';
+import { streetReflection } from './road-light.js';
 import { TIERS, AutoQuality, tierOf } from './quality.js';
 import { Traffic } from './traffic.js';
 import { makeShowroom, SHOWROOM } from './showroom.js';
@@ -103,6 +104,7 @@ addEventListener('resize', resize);
 
 /* ---------------- world ---------------- */
 const world = site ? site.build(scene) : buildWorld(scene, { walking });
+const reflectStreet = streetReflection(scene, world);
 const starMarker = makeStarMarker();
 scene.add(starMarker);
 // knocked-over street furniture: the car loses some speed, the camera shakes, chips fly; leaving a
@@ -152,7 +154,7 @@ const audioEvents = ['keydown', 'pointerdown', 'pointerup'];
 for (const event of audioEvents) addEventListener(event, unlockAudio, true);
 
 const SEAT = 3; // state.camMode of the driver's-seat view
-const state = { paused: false, menu: false, garageCam: false, camMode: 0, inside: false, clean: 0, shake: 0, zoneId: null, pending: [], dispatchAt: 0, tod: 0, hornElise: 0, sessionDrive: 0, pullStart: 0, achT: 0 };
+const state = { paused: false, menu: false, garageCam: false, camMode: 0, inside: false, clean: 0, shake: 0, zoneId: null, pending: [], dispatchAt: 0, tod: Math.max(0, ['day', 'dusk', 'night', 'rain'].indexOf(params.get('time'))), hornElise: 0, sessionDrive: 0, pullStart: 0, achT: 0 };
 
 /* ---------------- player ---------------- */
 const player = {
@@ -718,10 +720,10 @@ function checkAchievements() {
 
 /* ---------------- time of day ---------------- */
 const TOD = [
-  { name: '白天', top: 0x2694ed, mid: 0x7fd0ff, hor: 0xf4f6ea, fog: 0xc6e4f4, hs: 0xfff8eb, hg: 0xbac8ef, sc: 0xffefcf, lit: 0xffffff, dim: 0xb4cdec, glow: 0xfff2cf, hi: 1.65, si: 2.35, night: 0, wet: 0, cover: 0.42, sun: [-60, 88, -52] },
-  { name: '黃昏', top: 0x4a5fa8, mid: 0xf0a383, hor: 0xffc27a, fog: 0xf0bd94, hs: 0xffd4a8, hg: 0x9a7c86, sc: 0xffa860, lit: 0xffd9b0, dim: 0xb27a9a, glow: 0xffb066, hi: 1.3, si: 2.3, night: 0.45, wet: 0, cover: 0.6, sun: [-88, 34, -46] },
-  { name: '夜晚', top: 0x0b0f2a, mid: 0x1f2450, hor: 0x5a3a5a, fog: 0x251f3a, hs: 0x8a7fb8, hg: 0x3a2e3a, sc: 0xa8b4ff, lit: 0x4a4a78, dim: 0x23244a, glow: 0x9aa8e8, hi: 1.05, si: 0.6, night: 1, wet: 0, cover: 0.3, sun: [-70, 52, -64] },
-  { name: '雨天', top: 0x5f7486, mid: 0x8b9dab, hor: 0xb4bfc6, fog: 0x9fadb7, hs: 0xdfe9f2, hg: 0x8b99a8, sc: 0xdfe8f0, lit: 0xb9c4cc, dim: 0x7e8d9a, glow: 0xc8d2da, hi: 1.75, si: 0.7, night: 0.22, wet: 1, cover: 1, sun: [-60, 88, -52] },
+  { name: '白天', top: 0x2763b1, mid: 0x79b8ec, hor: 0xfff4dd, fog: 0xc3d9ec, hs: 0xe1f0ff, hg: 0xb6bbd7, sc: 0xffebc9, lit: 0xfff9f1, dim: 0x9ab3d8, glow: 0xffeccc, hi: 1.64, si: 2.55, night: 0, wet: 0, cover: 0.26, sun: [58, 76, -44] },
+  { name: '黃昏', top: 0x414d90, mid: 0xcb8499, hor: 0xffc676, fog: 0xe5aca0, hs: 0xffdbbf, hg: 0x9686a6, sc: 0xff9951, lit: 0xffdbad, dim: 0x815e85, glow: 0xff9856, hi: 1.35, si: 2.6, night: 0.45, wet: 0, cover: 0.57, sun: [-88, 29, -46] },
+  { name: '夜晚', top: 0x09112a, mid: 0x293d70, hor: 0xa56182, fog: 0x493e69, hs: 0x94ade4, hg: 0x776585, sc: 0xa9c6ff, lit: 0x695c88, dim: 0x182441, glow: 0x92c8ff, hi: 1.1, si: 0.74, night: 1, wet: 0, cover: 0.35, sun: [6, 26, 94] },
+  { name: '雨天', top: 0x425576, mid: 0x7c94ac, hor: 0xc2d4dd, fog: 0x879caf, hs: 0xdfe9f2, hg: 0x8b99a8, sc: 0xdfe8f0, lit: 0xc2cfd6, dim: 0x526583, glow: 0xc8d2da, hi: 1.68, si: 0.62, night: 0.22, wet: 1, cover: 1, sun: [-60, 88, -52] },
 ];
 const TOD_COLORS = ['top', 'mid', 'hor', 'fog', 'hs', 'hg', 'sc', 'lit', 'dim', 'glow'], TOD_VALUES = ['hi', 'si', 'night', 'wet', 'cover'];
 const cur = { hi: 1.55, si: 2.4, night: 0, wet: 0, cover: 0.4, sun: new THREE.Vector3(-60, 88, -52) };
@@ -740,10 +742,12 @@ function applyTod(dt, snap = false) {
   for (const key of ['top', 'mid', 'hor', 'lit', 'dim', 'glow']) u[key].value.copy(cur[key]);
   u.cover.value = cur.cover; u.sun.value.copy(cur.sun).normalize();
   ENV.night.value = cur.night; ENV.wet.value = cur.wet; ENV.sheen.value.copy(cur.mid).lerp(cur.hor, 0.4);
-  scene.fog.color.copy(cur.fog); scene.fog.near = (site ? 320 : 190) - cur.wet * (site ? 240 : 130); scene.fog.far = (site ? 3000 : 900) - cur.wet * (site ? 1900 : 420);
+  scene.fog.color.copy(cur.fog);
+  scene.fog.near = 36 - cur.wet * 25;
+  scene.fog.far = (site ? 1320 : 710) * (1 - cur.wet * 0.52 - cur.night * 0.21);
   hemi.color.copy(cur.hs); hemi.groundColor.copy(cur.hg); hemi.intensity = cur.hi;
   sunL.color.copy(cur.sc); sunL.intensity = cur.si;
-  fx.lampK.value = Math.max(0, cur.night - 0.2) * 1.25;
+  fx.lampK.value = Math.max(cur.wet * 0.65, (cur.night - 0.16) / 0.84);
   world.setNight(cur.night);
   document.body.classList.toggle('night', cur.night > 0.6);
   ui.setNight?.(cur.night > 0.5);
@@ -795,13 +799,17 @@ function sitInside(on) {
   document.body.classList.toggle('cockpit', on);
   sound.inside = on;
   if (on) cockpit.reset();
-  else if (was) { camPos.set(player.x - Math.sin(player.h) * 6, 3, player.z - Math.cos(player.h) * 6); camLook.set(player.x, 1.4, player.z); }
+  else if (was) {
+    const ahead = riding ? 4 : 6, back = riding ? 4 : 7.5;
+    camPos.set(player.x - Math.sin(player.h) * back, 3, player.z - Math.cos(player.h) * back);
+    camLook.set(player.x + Math.sin(player.h) * ahead, 1.4, player.z + Math.cos(player.h) * ahead);
+  }
 }
 let nearLamp = null, lampT = 0;
 function seatCamera(dt) {
   if ((lampT -= dt) < 0) { // the street lamp whose light falls into the car
     lampT = 0.08; nearLamp = null;
-    if (cur.night > 0.3) { let best = 11; for (const [x, z] of world.lamps) { const d = Math.hypot(x - player.x, z - player.z); if (d < best) { best = d; nearLamp = [x, z, (1 - d / 11) * cur.night]; } } }
+    if (cur.night > 0.3) { let best = 11; for (const [x, z, , prop] of world.lamps) { if (prop.down) continue; const d = Math.hypot(x - player.x, z - player.z); if (d < best) { best = d; nearLamp = [x, z, (1 - d / 11) * cur.night]; } } }
   }
   const pd = police.active ? Math.hypot(police.x - player.x, police.z - player.z) : 99;
   cockpit.update(dt, { p: player, car, camera, hemi, sun: sunL, sunDir: tmpV.copy(cur.sun).normalize(), night: cur.night, wet: mountainRoad(player.x, player.z) && player.x > PORTAL && player.x < EXIT ? 0 : cur.wet,
@@ -820,8 +828,8 @@ if (cockpit) { // look around by dragging on the picture
   const drop = (e) => { if (e.pointerId === id) { id = null; cockpit.look.held = false; } };
   canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop);
 }
-const camPos = new THREE.Vector3(player.x - 10.5, 4.6, player.z);
-const camLook = new THREE.Vector3(player.x + 4, 1.4, player.z);
+const camPos = new THREE.Vector3(player.x - 9.5, 3.8, player.z);
+const camLook = new THREE.Vector3(player.x + 6, 1.4, player.z);
 function updateCamera(dt) {
   const p = player, fx = Math.sin(p.h), fz = Math.cos(p.h);
   if (cockpit) sitInside(state.camMode === SEAT && !state.garageCam);
@@ -843,7 +851,7 @@ function updateCamera(dt) {
   if (state.inside) return seatCamera(dt);
   const modes = walking ? [[4.6, 3.1, 3.5]]
     : riding ? [[6, 3.25, 4.5], [3.5, 2.55, 5], [.01, 36, 0]]
-    : [[10.5, 4.6, 4], [6.5, 2.6, 6], [0.01, 42, 0]];
+    : [[9.5, 3.8, 6], [6.5, 2.6, 6], [0.01, 42, 0]];
   // Ease the chase camera under the arch before entering either tube.
   const covered = !site && p.x > PORTAL - 22 && p.x < EXIT + 22 && Math.abs(p.z) < 17;
   const cam = covered && state.camMode === 2 ? 0 : modes[state.camMode] ? state.camMode : 0;
@@ -858,6 +866,8 @@ function updateCamera(dt) {
     up = Math.min(up, 3.85);
     back = Math.min(back, 9);
   }
+  // The close chase camera needs extra room around the rear bumper on a narrow tablet.
+  if (!narrow && !riding && !walking && cam === 1 && camera.aspect < 1.25) back += (1.25 - camera.aspect) * 3;
   const want = new THREE.Vector3(p.x - fx * back, up, p.z - fz * back);
   if (covered) {
     const center = Math.sign(p.z) * BORE;
@@ -1230,6 +1240,7 @@ function frame(now) {
   if (state.paused && !state.garageCam && frames % 4) return; // a dialog covers the street: redraw it now and then
   drawStreet(dt, blink);
   if (state.inside && !state.garageCam) cockpit.rearView(renderer, scene, car, [4, 3, 2, 2][tier]);
+  reflectStreet(renderer, camera, state.garageCam ? 0 : tier);
   composer.render();
 }
 const viewDir = new THREE.Vector3();
@@ -1240,7 +1251,7 @@ function drawStreet(dt, blink) {
   const L = Math.hypot(viewDir.x, viewDir.z);
   const view = L > 0.05 ? { x: camera.position.x, z: camera.position.z, fx: viewDir.x / L, fz: viewDir.z / L } : { x: p.x, z: p.z, fx: 0, fz: 0 };
   if (!state.garageCam) {
-    fx.blob(p.x, p.z, p.h, p.width + 0.25, p.half + 0.25, walking ? 0.3 : riding ? 0.34 : 0.46, car.position.y + 0.095);
+    fx.blob(p.x, p.z, p.h, p.width + 0.25, p.half + 0.25, walking ? 0.38 : riding ? 0.53 : 0.76, car.position.y + 0.095);
     if (!walking && on > 0.2 && p.lights) fx.beam(p.x, p.z, p.h, p.half, riding ? 0.7 : 1.15, on * 0.8);
     if (police.active) { fx.blob(police.x, police.z, police.h, 1.25, 2.4, 0.44); if (on > 0.2) fx.beam(police.x, police.z, police.h, 2.16, 1, on); }
   }

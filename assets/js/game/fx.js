@@ -44,7 +44,7 @@ export class Fx {
     this.scene = scene;
     this.shadows = new Quads(scene, 260, new THREE.ShaderMaterial({
       ...GROUND, vertexShader: VERT,
-      fragmentShader: 'varying float vK; varying vec2 vU; void main(){ vec2 d = abs(vU * 2.0 - 1.0); float e = pow(pow(d.x, 3.0) + pow(d.y, 3.0), 0.3333); gl_FragColor = vec4(0.03, 0.035, 0.09, vK * smoothstep(1.0, 0.45, e)); }',
+      fragmentShader: 'varying float vK; varying vec2 vU; void main(){ vec2 d = abs(vU * 2.0 - 1.0); float e = pow(pow(d.x, 3.0) + pow(d.y, 3.0), 0.3333); gl_FragColor = vec4(0.003, 0.004, 0.008, vK * (1.0 - smoothstep(0.52, 1.0, e))); }',
     }), 1);
     // light thrown on the road by headlights: a soft double lobe that starts at the bumper
     this.beams = new Quads(scene, 120, new THREE.ShaderMaterial({
@@ -66,17 +66,78 @@ export class Fx {
     this.beams.put(x + Math.sin(h) * d, 0.1, z + Math.cos(h) * d, h, 9 * size, L, k * 0.3);
   }
 
-  /** warm pools under the street lamps: list of [x, z] */
+  /** Keep both passes tied to the lamp head, including when a collision brings a post down. */
   lamps(list) {
-    const mat = new THREE.ShaderMaterial({
-      ...GROUND, blending: THREE.AdditiveBlending, uniforms: { k: this.lampK },
-      vertexShader: 'varying vec2 vU; void main(){ vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform float k; varying vec2 vU; void main(){ float r = length(vU), a = max(0.0, 1.0 - r); gl_FragColor = vec4(vec3(1.0, 0.7, 0.36) * (a * a * 0.5 + a * 0.14) * k, 1.0); }',
-    });
-    const im = new THREE.InstancedMesh(PLANE(), mat, list.length), M = new THREE.Matrix4();
-    list.forEach(([x, z], n) => im.setMatrixAt(n, M.makeScale(15, 1, 15).setPosition(x, 0.26, z)));
-    im.computeBoundingSphere(); im.renderOrder = 2; im.visible = false;
-    this.scene.add(im); this.pool = im;
+    this.posts = list;
+    const light = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+    this.flares = new Quads(this.scene, list.length, new THREE.ShaderMaterial({
+      ...light,
+      vertexShader: `
+        attribute float aK; varying vec2 p; varying float energy;
+        void main() {
+          p = uv * 2.0 - 1.0;
+          vec4 v = viewMatrix * instanceMatrix[3];
+          energy = aK * (1.0 - smoothstep(80.0, 195.0, -v.z));
+          v.xy += p * (2.65 + max(-v.z, 0.0) * 0.024);
+          v.z += 0.28;
+          gl_Position = projectionMatrix * v;
+        }`,
+      fragmentShader: `
+        varying vec2 p; varying float energy;
+        void main() {
+          float r = length(p);
+          vec3 light = vec3(1.0, 0.38, 0.115) * (0.46 * exp(-3.9*r) + 1.8 * exp(-13.0*r));
+          light += vec3(2.2, 1.8, 0.96) * exp(-29.0*r);
+          light += vec3(0.66, 0.39, 0.19) * exp(-abs(p.y)*115.0 - abs(p.x)*3.7);
+          gl_FragColor = vec4(light * energy * (1.0 - smoothstep(0.64, 1.0, r)), 1.0);
+        }`,
+    }), 3);
+    // h/(h+lamp height) places the specular peak along the line of sight.
+    // Stretch a single quad from the reflection to the diffuse pool under each lamp.
+    this.pools = new Quads(this.scene, list.length, new THREE.ShaderMaterial({
+      ...GROUND, ...light, uniforms: { wet: ENV.wet, noiseTex: ENV.noise },
+      vertexShader: `
+        attribute float aK; uniform float wet;
+        varying vec2 world, delta; varying float energy, peak;
+        void main() {
+          vec3 head = instanceMatrix[3].xyz;
+          vec2 dir = cameraPosition.xz - head.xz;
+          float d = max(length(dir), 0.01);
+          dir /= d;
+          peak = min(d * head.y / (head.y + max(0.1, cameraPosition.y)), 9.0 + 20.0 * wet);
+          delta = vec2(position.x * 22.0, position.z * (22.0 + peak) + 0.5 * peak);
+          world = head.xz + vec2(dir.y, -dir.x) * delta.x + dir * delta.y;
+          energy = aK * (1.0 - smoothstep(40.0, 103.0, d));
+          gl_Position = projectionMatrix * viewMatrix * vec4(world.x, 0.088, world.y, 1.0);
+        }`,
+      fragmentShader: `
+        uniform sampler2D noiseTex; uniform float wet;
+        varying vec2 world, delta; varying float energy, peak;
+        void main() {
+          vec3 stone = texture2D(noiseTex, world / 8.5).rgb - 0.5;
+          vec3 dust = texture2D(noiseTex, world / 3.3).rgb - 0.5;
+          float pool = exp(-0.031 * dot(delta, delta)) * (1.0 - smoothstep(8.5, 11.0, length(delta)));
+          float across = abs(delta.x + stone.g * 0.96 + dust.r * 0.46);
+          float along = delta.y - peak;
+          float streak = exp(-across * (1.4 + wet) - 0.014 * along * along);
+          streak *= 1.0 - smoothstep(7.0, 11.0, along);
+          float textureK = max(0.0, 0.92 + 0.69 * stone.b + 0.59 * dust.b + 0.51 * stone.r);
+          vec3 col = vec3(1.0, 0.64, 0.34) * pool * 0.21 * textureK;
+          col += vec3(1.0, 0.56, 0.24) * streak * textureK * textureK * (0.088 + 0.48 * wet);
+          gl_FragColor = vec4(col * energy, 1.0);
+        }`,
+    }), 2);
+  }
+
+  lightStreet(camera) {
+    const { x: cx, z: cz } = camera.position, k = this.lampK.value;
+    if (k > 0.02) for (const [x, z, y, prop] of this.posts) {
+      const d2 = (x - cx) ** 2 + (z - cz) ** 2;
+      if (prop.down || d2 > 195 ** 2) continue;
+      this.flares.put(x, y, z, 0, 1, 1, k);
+      if (d2 < 103 ** 2) this.pools.put(x, y, z, 0, 1, 1, k);
+    }
+    this.flares.flush(); this.pools.flush();
   }
 
   /* ------------------------------------------------------------ skid marks */
@@ -165,7 +226,7 @@ export class Fx {
   /** end of frame: upload the queued instances. density 0–1 thins the rain on slow machines */
   update(dt, camera, height, density = 1) {
     this.shadows.flush(); this.beams.flush();
-    if (this.pool) this.pool.visible = this.lampK.value > 0.02;
+    if (this.posts) this.lightStreet(camera);
     const wet = ENV.wet.value > 0.03;
     this.drops.visible = this.rings.visible = wet;
     if (wet) { this.eye.value.copy(camera.position); this.drops.geometry.instanceCount = 1100 * density | 0; this.rings.geometry.instanceCount = 240 * density | 0; }

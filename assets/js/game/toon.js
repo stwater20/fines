@@ -4,9 +4,11 @@ import * as THREE from 'three';
 let gradient;
 function gradientMap() {
   if (gradient) return gradient;
-  const data = new Uint8Array([90, 90, 90, 255, 170, 170, 170, 255, 255, 255, 255, 255]);
-  gradient = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
-  gradient.minFilter = gradient.magFilter = THREE.NearestFilter;
+  // Half-Lambert ramp. Keep the illustrated shadows and soften the steps on curved surfaces.
+  const ramp = [16, 25, 34, 44, 52, 60, 68, 77, 88, 104, 128, 158, 188, 214, 237, 255];
+  const data = new Uint8Array(ramp.flatMap(v => [v, v, v, 255]));
+  gradient = new THREE.DataTexture(data, ramp.length, 1, THREE.RGBAFormat);
+  gradient.minFilter = gradient.magFilter = THREE.LinearFilter;
   gradient.needsUpdate = true;
   return gradient;
 }

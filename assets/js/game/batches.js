@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { Geo, TiledGeo, instancedTiles, Atlas, box, cyl, rr, text, vtext, fit, SIGN_FONT } from './kit.js';
 import { toon, OUTLINE } from './toon.js';
 import { streetShade } from './env.js';
+import { facadeMaterial } from './facade.js';
+import { shopPanel } from './facade-shops.js';
 import { parkedScooter } from './models.js';
 
 // Old-street plaques, wooden boards and the tower plaque use the same loaded 黑體 (Noto Sans TC 900) as the road signs:
@@ -19,36 +21,6 @@ function canvas(w, h, draw) {
   return t;
 }
 
-/** one window bay of an apartment facade (tiles horizontally per bay, vertically per floor) */
-function windowTexture() {
-  const t = canvas(64, 64, (g) => {
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 64);
-    g.fillStyle = '#ece6dc'; g.fillRect(0, 58, 64, 6);           // floor slab line
-    g.fillStyle = '#f4efe6'; g.fillRect(10, 10, 44, 40);          // frame
-    const gr = g.createLinearGradient(0, 12, 0, 48);
-    gr.addColorStop(0, '#b9cbd6'); gr.addColorStop(1, '#8ea5b6');
-    g.fillStyle = gr; g.fillRect(12, 12, 40, 36);                 // glass
-    g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(14, 14, 14, 12);
-    g.fillStyle = '#e9e3d8'; g.fillRect(31, 12, 2, 36);           // mullion
-    g.fillStyle = '#d8cfc1'; g.fillRect(9, 49, 46, 4);            // sill
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
-/** 4×4 bays of night windows; sampled at 1/4 scale so every bay picks a lit / dark cell */
-function nightTexture(R) {
-  const t = canvas(256, 256, (g) => {
-    g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-      if (R() < 0.42) continue;
-      g.fillStyle = ['#ffcf8a', '#ffe2b0', '#ffd79a', '#ffc27a', '#cfe4ff'][Math.floor(R() * 5)];
-      g.fillRect(i * 64 + 12, j * 64 + 12, 40, 36);
-    }
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(0.25, 0.25);
-  return t;
-}
 function softDot() {
   return canvas(64, 64, (g) => {
     const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -128,45 +100,11 @@ const DETAILS = {
     g.fillStyle = '#9da2a6'; g.fillRect(0, 0, w, 8); g.fillRect(56, h - 14, 16, 5);
     g.fillStyle = 'rgba(40,40,40,.25)'; g.font = `900 16px ${SIGN_FONT}`; g.textAlign = 'center'; g.fillText('請勿停車', w / 2, h / 2);
   }],
-  shopGoods: [128, 128, (g, w, h) => {
-    g.fillStyle = '#f7efe0'; g.fillRect(0, 0, w, h);
-    for (let r = 0; r < 4; r++) {
-      g.fillStyle = '#c9b79c'; g.fillRect(6, 22 + r * 26, w - 12, 3);
-      for (let k = 0; k < 9; k++) { g.fillStyle = ['#e8573c', '#3e8ed0', '#f2b33d', '#6e9a45', '#d96aa0', '#ffffff'][(k * 7 + r * 3) % 6]; g.fillRect(8 + k * 13, 8 + r * 26, 10, 14); }
-    }
-    g.fillStyle = '#8a5a35'; g.fillRect(0, h - 10, w, 10);
-  }, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = '#5a4a32'; g.fillRect(4, 4, w - 8, h - 16); }],
-  shopFood: [128, 128, (g, w, h) => {
-    g.fillStyle = '#fff3dc'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#c8343b'; g.fillRect(0, 0, w, 22);
-    g.fillStyle = '#fff'; g.font = `900 15px ${SIGN_FONT}`; g.textAlign = 'center'; g.fillText('牛肉麵 · 滷肉飯 · 燙青菜', w / 2, 16);
-    g.fillStyle = '#d9cbb0'; g.fillRect(8, 74, w - 16, 26);
-    g.fillStyle = '#b5b5b5'; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(28 + k * 34, 72, 11, Math.PI, 0); g.fill(); }
-    g.fillStyle = '#8a5a35'; g.fillRect(0, h - 26, w, 26);
-  }, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = '#6a4220'; g.fillRect(4, 24, w - 8, h - 52); }],
-  shopGlass: [128, 128, (g, w, h) => {
-    g.fillStyle = '#dfe9ee'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#9fb7c4'; g.fillRect(6, 6, 56, h - 12); g.fillRect(66, 6, 56, h - 12);
-    g.fillStyle = '#f4efe6'; g.fillRect(14, 18, 36, 46); g.fillStyle = '#f28c28'; g.fillRect(18, 24, 28, 10);
-    g.fillStyle = '#3e8ed0'; g.fillRect(78, 30, 30, 40);
-    g.fillStyle = '#5a6670'; g.fillRect(60, 60, 8, 3);
-  }, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = '#4a4636'; g.fillRect(6, 6, 116, h - 12); }],
-  motor: [128, 128, (g, w, h) => {
-    g.fillStyle = '#4a4e55'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#2a2c30'; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(16 + k * 24, 24, 10, 0, Math.PI * 2); g.fill(); }
-    for (let k = 0; k < 3; k++) {
-      const x = 14 + k * 38; g.fillStyle = ['#e8573c', '#f4f4f4', '#3e8ed0'][k]; g.fillRect(x, 70, 28, 22);
-      g.fillStyle = '#1a1a1a'; g.beginPath(); g.arc(x + 4, 98, 7, 0, Math.PI * 2); g.arc(x + 24, 98, 7, 0, Math.PI * 2); g.fill();
-    }
-    g.fillStyle = '#7a7f86'; g.fillRect(0, h - 12, w, 12);
-  }, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = '#30302a'; g.fillRect(0, 0, w, h - 12); }],
-  store: [128, 128, (g, w, h) => {
-    g.fillStyle = '#eef6f8'; g.fillRect(0, 0, w, h);
-    for (let r = 0; r < 3; r++) for (let k = 0; k < 10; k++) { g.fillStyle = ['#f28c28', '#3e8ed0', '#d9432b', '#6e9a45', '#ffd23a'][(k + r * 2) % 5]; g.fillRect(6 + k * 12, 20 + r * 24, 9, 13); }
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, 6);
-    g.fillStyle = 'rgba(150,180,195,.55)'; g.fillRect(0, 0, 3, h); g.fillRect(62, 0, 4, h); g.fillRect(w - 3, 0, 3, h);
-    g.fillStyle = '#c7d3d8'; g.fillRect(0, h - 8, w, 8);
-  }, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = '#d8ecf2'; g.fillRect(0, 0, w, h - 8); }],
+  shopGoods: shopPanel('shopGoods'),
+  shopFood: shopPanel('shopFood'),
+  shopGlass: shopPanel('shopGlass'),
+  motor: shopPanel('motor'),
+  store: shopPanel('store'),
   corrugated: [128, 128, (g, w, h) => {
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
     for (let x = 0; x < w; x += 8) { g.fillStyle = '#d6d6d6'; g.fillRect(x, 0, 3, h); g.fillStyle = '#ececec'; g.fillRect(x + 3, 0, 2, h); }
@@ -373,8 +311,10 @@ export function makeBatches(R) {
     mats.solid = streetShade(new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap }), 'solid');
     add(B.solid, mats.solid, { shadow: true });
     add(B.solidNS, mats.solid, { shadow: false });
-    mats.facade = streetShade(new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap, map: windowTexture(), emissive: 0xffffff, emissiveMap: nightTexture(R), emissiveIntensity: 0 }), 'facade');
-    add(B.facade, mats.facade, { shadow: true });
+    if (!B.facade.empty) {
+      mats.facade = facadeMaterial(0, gradientMap);
+      add(B.facade, mats.facade, { shadow: true });
+    }
     const dt = det.texture(), dg = detG.texture();
     mats.detail = new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap, map: dt, emissive: 0xffffff, emissiveMap: dg, emissiveIntensity: 0.25, alphaTest: 0.5, side: THREE.DoubleSide });
     streetShade(mats.detail, 'detail');
@@ -476,7 +416,7 @@ export function makeBatches(R) {
   B.setNight = (k) => {
     const m = B.mats;
     if (!m) return;
-    m.facade.emissiveIntensity = k * 1.15;
+    if (m.facade) m.facade.emissiveIntensity = k * 1.15;
     m.detail.emissiveIntensity = 0.22 + k * 1.25;
     m.sign.color.setScalar(0.96 + k * 0.22); // painted boards stay readable: below the bloom threshold
     m.glow.color.setScalar(0.9 + k * 0.9);

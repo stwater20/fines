@@ -1,7 +1,8 @@
 // 晴空市 streetscape: Taiwanese apartment blocks and 騎樓 shophouse rows (鐵窗, 水塔, 頂樓加蓋,
 // 直立招牌), a corner convenience store, betel-nut stands and the 號誌塔 signal tower landmark.
 // Everything is pushed into the shared merged batches (see batches.js).
-import { box, hull, cyl, hipRoof, frame } from './kit.js';
+import { box, hull, cyl, hipRoof, frame, UV1 } from './kit.js';
+import { BAYS } from './facade.js';
 
 const Y0 = 0.2, FLOOR = 3.4;
 const WALLS = [0xf1e6d2, 0xead2b4, 0xdcb48f, 0xe8bca3, 0xd4a389, 0xf3eee6, 0xdcd6c8, 0xcfdcd2, 0xebdcb9, 0xf0d9c4, 0xe3c4a8];
@@ -29,8 +30,8 @@ export function house(B, R, p) {
   const wall = p.wall ?? pick(R, WALLS), wallDk = mul(wall, 0.9);
   const U = floors * FLOOR, top = Y0 + G + U;
   const nbW = Math.max(1, Math.round(w / 3.2)), nbD = Math.max(1, Math.round(d / 3.2));
-  const u0 = Math.floor(R() * 4), v0 = Math.floor(R() * 4);
-  const fac = (n, k) => ({ geo: B.facade, uv: [u0 + k, v0, u0 + k + n, v0 + floors], col: wall });
+  const u0 = Math.floor(R() * BAYS), v0 = Math.floor(R() * BAYS);
+  const fac = (n, k) => ({ geo: B.facade, uv: [(u0 + k) / BAYS, v0 / BAYS, (u0 + k + n) / BAYS, (v0 + floors) / BAYS], col: wall });
   const blank = { col: wallDk };
   let c = T(0, Y0 + G + U / 2, 0);
   box(B.solid, c[0], c[1], c[2], w, U, d, wallDk, ry, {
@@ -49,6 +50,26 @@ export function house(B, R, p) {
     const kind = store ? 'store' : pick(R, FRONTS);
     const lx0 = -w / 2 + j * bw + (store ? 0.06 : 0.14), lx1 = -w / 2 + (j + 1) * bw - (store ? 0.06 : 0.14), y1 = Y0 + G - (store ? 0.2 : 0.4);
     B.detail.quad(T(lx0, Y0, lzF + 0.03), T(lx1, Y0, lzF + 0.03), T(lx1, y1, lzF + 0.03), T(lx0, y1, lzF + 0.03), B.d[kind], kind === 'shutter' ? pick(R, SHUTTER) : 0xffffff);
+  }
+  // End units turn the shop windows around the corner. Keep the passage open under the arcade.
+  for (const side of [-1, 1]) {
+    if (store || (p.blankSides && p.sideWin !== (side > 0 ? 'px' : 'nx'))) continue;
+    const bays = Math.max(1, Math.round((d - A) / 4.2));
+    const end = (u, y) => T(side * (w / 2 + .04), y, -A / 2 - u * side);
+    for (let i = 0; i < bays; i++) {
+      const a = (d - A) * (i / bays - .5) + .2, b = (d - A) * ((i + 1) / bays - .5) - .2;
+      const panel = i % 3 === 1 ? B.d.shutter : B.d.shopGlass;
+      B.detail.quad(end(a, Y0), end(b, Y0), end(b, G - .22), end(a, G - .22), panel);
+    }
+    const edge = (d - A) / 2;
+    B.glow.quad(end(-edge, G), end(edge, G), end(edge, G + .09), end(-edge, G + .09), UV1, [.8, .58, .35]);
+  }
+  if (p.sign !== false) {
+    const canopy = T(0, Y0 + G - .12, d / 2 + .21);
+    box(B.solid, ...canopy, w, .22, .49, 0x3b4251, ry, { nz: false });
+    const edge = T(0, Y0 + G - .16, d / 2 + .47);
+    box(B.glow, ...edge, w - .16, .055, .03, store ? [.28, .93, .72] : [1, .68, .35], ry,
+      { px: false, nx: false, py: false, ny: false, nz: false });
   }
   if (A) {
     const colC = mul(wall, 0.96);

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Geo, box, cyl, beam, hull, frame, instancedTiles, rng, UV1 } from './kit.js';
 import { makeBatches } from './batches.js';
+import { BAYS, facadeMaterial } from './facade.js';
 import { RoadSigns } from './roadsigns.js';
 import { SignalFaces, BLANK, STAND, WALK_A, WALK_B } from './signals.js';
 import { asphalt, paving, water, streetShade } from './env.js';
@@ -17,69 +18,10 @@ const POLE = 0x6f7894, HOUSING = 0x24452f;
 export const TOWER = { x: 8, z: 388 };                          // 台北 101
 const DOME = '臺北大巨蛋', HALL = '國父紀念館';
 
-/* ------------------------------------------------------------------ façade textures: 4 bays × 4 floors, with a lit twin for the night */
-function facadeTextures(R, cell) {
-  const N = 512, C = N / 4, day = document.createElement('canvas'), lit = document.createElement('canvas');
-  day.width = day.height = lit.width = lit.height = N;
-  const g = day.getContext('2d'), e = lit.getContext('2d');
-  e.fillStyle = '#000'; e.fillRect(0, 0, N, N);
-  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
-    g.save(); e.save(); g.translate(i * C, j * C); e.translate(i * C, j * C);
-    cell(g, e, C, R, i, j);
-    g.restore(); e.restore();
-  }
-  return [day, lit].map((c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; });
-}
-const glow = (R) => ['#ffcf8a', '#ffe2b0', '#ffd79a', '#ffedcf', '#cfe4ff'][Math.floor(R() * 5)];
-const glass = (g, x, y, w, h, a, b) => { const q = g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(x, y, w, h); };
-const FACADES = [
-  // 公寓：方磚外牆、鐵窗、冷氣、陽台
-  (g, e, C, R, i, j) => {
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, C, C);
-    g.fillStyle = 'rgba(90,80,70,.10)'; for (let y = 0; y < C; y += 8) g.fillRect(0, y, C, 1); for (let x = 0; x < C; x += 8) g.fillRect(x, 0, 1, C);
-    g.fillStyle = 'rgba(80,70,60,.28)'; g.fillRect(0, C - 7, C, 7);
-    const kind = (i * 7 + j * 3) % 4, on = R() < 0.45, col = glow(R);
-    const win = (x, y, w, h) => {
-      g.fillStyle = '#e9e6df'; g.fillRect(x - 4, y - 4, w + 8, h + 8); glass(g, x, y, w, h, '#9fb6c4', '#5e7788');
-      g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(x + 3, y + 3, w * 0.3, h * 0.4); g.fillStyle = '#e9e6df'; g.fillRect(x + w / 2 - 1.5, y, 3, h);
-      if (on) { e.fillStyle = col; e.fillRect(x, y, w / 2 - 2, h); e.fillRect(x + w / 2 + 2, y, w / 2 - 2, h); }
-    };
-    if (kind === 0) { // 陽台
-      g.fillStyle = '#8b8f94'; g.fillRect(12, 18, C - 24, 88); glass(g, 22, 24, 52, 74, '#8fa7b5', '#566c7b'); g.fillStyle = '#5b6066'; g.fillRect(82, 30, 24, 40);
-      g.fillStyle = '#f2efe8'; g.fillRect(8, 74, C - 16, 36); g.fillStyle = 'rgba(80,70,60,.25)'; for (let x = 14; x < C - 14; x += 9) g.fillRect(x, 78, 2, 28);
-      g.fillStyle = '#5fa35c'; for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(20 + k * 13 + R() * 6, 72, 7, 0, 7); g.fill(); }
-      if (on) { e.fillStyle = col; e.fillRect(22, 24, 52, 48); }
-    } else {
-      win(24, 22, C - 48, 58);
-      if (kind === 1) { g.strokeStyle = '#c4c9cd'; g.lineWidth = 2.4; g.strokeRect(18, 16, C - 36, 72); for (let x = 28; x < C - 20; x += 10) { g.beginPath(); g.moveTo(x, 16); g.lineTo(x, 88); g.stroke(); } g.beginPath(); g.moveTo(18, 62); g.lineTo(C - 18, 62); g.stroke(); }
-      if (kind !== 3) { g.fillStyle = '#dfe3e6'; g.fillRect(C - 50, 92, 34, 22); g.fillStyle = '#9aa3aa'; g.beginPath(); g.arc(C - 38, 103, 8, 0, 7); g.fill(); g.fillStyle = 'rgba(60,50,40,.18)'; g.fillRect(C - 48, 114, 30, 9); }
-    }
-  },
-  // 辦公大樓：水平帶窗
-  (g, e, C, R) => {
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, C, C); g.fillStyle = 'rgba(60,70,90,.16)'; g.fillRect(0, C - 5, C, 5); g.fillRect(0, 30, C, 3);
-    glass(g, 0, 34, C, 62, '#a9c6d8', '#5f8299'); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(6, 38, 24, 26);
-    g.fillStyle = '#e6ebef'; for (const x of [0, C / 2 - 2]) g.fillRect(x, 34, 4, 62);
-    for (const x of [6, C / 2 + 4]) if (R() < 0.5) { e.fillStyle = glow(R); e.fillRect(x, 36, C / 2 - 10, 58); }
-  },
-  // 帷幕高樓
-  (g, e, C, R) => {
-    glass(g, 0, 0, C, C, '#ffffff', '#d5e2ea'); g.fillStyle = 'rgba(40,66,92,.30)'; g.fillRect(0, C - 26, C, 26);
-    g.fillStyle = 'rgba(30,52,78,.5)'; for (const x of [0, C / 2]) g.fillRect(x, 0, 3, C); g.fillRect(0, C - 28, C, 3); g.fillRect(0, 0, C, 2);
-    g.fillStyle = 'rgba(255,255,255,.5)'; if (R() < 0.4) g.fillRect(8, 6, C / 2 - 16, C - 40);
-    for (const x of [5, C / 2 + 5]) if (R() < 0.36) { e.fillStyle = glow(R); e.fillRect(x, 6, C / 2 - 9, C - 38); }
-  },
-  // 百貨：大片牆面與直條燈
-  (g, e, C, R, i, j) => {
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, C, C); g.fillStyle = 'rgba(60,60,80,.13)'; g.fillRect(0, 0, 3, C); g.fillRect(0, C - 3, C, 3);
-    if ((i + j) % 2) { glass(g, 14, 8, C - 28, C - 16, '#b4cbdb', '#7390a6'); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(20, 14, 20, C - 40); e.fillStyle = R() < 0.6 ? '#ffe2b0' : '#5a4a32'; e.fillRect(14, 8, C - 28, C - 16); }
-    else { g.fillStyle = 'rgba(60,60,80,.10)'; for (let x = 20; x < C; x += 22) g.fillRect(x, 0, 5, C); e.fillStyle = '#6a5030'; e.fillRect(20, 0, 3, C); }
-  },
-];
 const TINT = [
   [0xe8dcc6, 0xd9c3a8, 0xe9e4da, 0xc9b8a0, 0xdcc9c0, 0xcfd3cc, 0xe3cdb0, 0xb99f88],
   [0xe9ecef, 0xd7dde2, 0xe8e0d2, 0xc4cbd3, 0xdccdbb, 0xb7c2cb],
-  [0x8fb3c9, 0x7ea3bd, 0x9dbdc9, 0x86a5b0, 0xa8bccb],
+  [0x88bfd6, 0x6991b6, 0xa2c8ce, 0x70a598, 0xaaa9c7],
   [0xf0ece4, 0xe2e4e8, 0xe9ddd0, 0xd8dce2],
 ];
 
@@ -201,12 +143,12 @@ export function buildXinyi(scene, map) {
 
   /* ---------------------------------------------------------------- buildings */
   const quads = () => { const m = new Map(); return { at: (x, z) => { const k = Math.floor((x + 1500) / 520) * 9 + Math.floor((z + 1500) / 520); if (!m.has(k)) m.set(k, new Geo()); return m.get(k); }, all: m }; };
-  const walls = FACADES.map(quads), solid = quads();
+  const walls = TINT.map(quads), solid = quads();
   const signs = []; // where a shop front may stand: { x, z, nx, nz, ... }
   /** outer walls and roof of a polygon between y0 and h */
   const extrude = (rings, y0, h, kind, tint, roof, { cap = true, x: X, z: Z } = {}) => {
     const W = walls[kind].at(X, Z), Q = solid.at(X, Z), bay = kind === 3 ? 5 : kind === 0 ? 3.6 : 3.8, floor = kind === 3 ? 5 : 3.5;
-    const floors = Math.max(1, Math.round((h - y0) / floor)), du = Math.floor(R() * 4) / 4, dv = Math.floor(R() * 4) / 4;
+    const floors = Math.max(1, Math.round((h - y0) / floor)), du = Math.floor(R() * BAYS) / BAYS, dv = Math.floor(R() * BAYS) / BAYS;
     rings.forEach((r, hole) => {
       let area = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) area += r[j][0] * r[i][1] - r[i][0] * r[j][1];
       const sign = (area > 0 ? 1 : -1) * (hole ? -1 : 1);
@@ -215,12 +157,26 @@ export function buildXinyi(scene, map) {
         if (sign > 0) [a, b] = [b, a]; // a → b runs left to right as seen from the street
         const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) continue;
         const nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L, n = Math.max(1, Math.round(L / bay));
-        W.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], h, b[1]], [a[0], h, a[1]], [du, dv, du + n / 4, dv + floors / 4], tint);
+        W.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], h, b[1]], [a[0], h, a[1]], [du, dv, du + n / BAYS, dv + floors / BAYS], tint);
         if (cap) { // parapet: a crisp band along the roof edge
           const o = 0.22, A = [a[0] + nx * o, a[1] + nz * o], C = [b[0] + nx * o, b[1] + nz * o];
           Q.quad([A[0], h - 0.35, A[1]], [C[0], h - 0.35, C[1]], [C[0], h + 0.75, C[1]], [A[0], h + 0.75, A[1]], UV1, roof);
           Q.quad([A[0], h + 0.75, A[1]], [C[0], h + 0.75, C[1]], [b[0] - nx * 0.25, h + 0.75, b[1] - nz * 0.25], [a[0] - nx * 0.25, h + 0.75, a[1] - nz * 0.25], UV1, roof);
           Q.quad([b[0] - nx * 0.25, h, b[1] - nz * 0.25], [a[0] - nx * 0.25, h, a[1] - nz * 0.25], [a[0] - nx * 0.25, h + 0.75, a[1] - nz * 0.25], [b[0] - nx * 0.25, h + 0.75, b[1] - nz * 0.25], UV1, roof);
+        }
+        // Recessed soffit, projecting fascia and a light rail above office and mall entrances.
+        if (cap && !hole && L > 6 && (kind >= 2 || kind === 1 && h > 38)) {
+          const P = (s, y, d) => [a[0] + nz * s + nx * d, y, a[1] - nx * s + nz * d];
+          const cy = kind === 3 ? 4.55 : 4.3;
+          Q.quad(P(0, cy, 0), P(L, cy, 0), P(L, cy, 1.35), P(0, cy, 1.35), UV1, 0x414151);
+          Q.quad(P(0, cy, 1.35), P(L, cy, 1.35), P(L, cy + .35, 1.35), P(0, cy + .35, 1.35), UV1, 0x736457);
+          Q.quad(P(0, cy + .35, 1.35), P(L, cy + .35, 1.35), P(L, cy + .35, 0), P(0, cy + .35, 0), UV1, roof);
+          B.glow.quad(P(0, cy, 1.37), P(L, cy, 1.37), P(L, cy + .11, 1.37), P(0, cy + .11, 1.37), UV1, [1.14, .79, .42]);
+          if (kind === 2) {
+            const color = du < .4 ? [.21, .49, .85] : du < .75 ? [.69, .43, .21] : [.18, .69, .68];
+            B.glow.quad(P(0, h, .26), P(L, h, .26), P(L, h + .3, .26), P(0, h + .3, .26), UV1, color);
+            if (L > 12) Q.quad(P(0, cy, .22), P(.6, cy, .22), P(.6, h, .22), P(0, h, .22), UV1, 0x344760);
+          }
         }
         if (!hole && y0 < 1 && kind !== 2 && L > 5) signs.push({ a, b, L, nx, nz, h });
       }
@@ -263,24 +219,55 @@ export function buildXinyi(scene, map) {
 
   /* 台北 101: a tapering base, eight flared segments of eight floors, crown and spire; 508 m */
   (function taipei101() {
-    const { x, z } = TOWER, W = walls[2].at(x, z), Q = solid.at(x, z), GLASS = 0x7fae9f, TRIM = 0xcfd8c8;
+    const { x, z } = TOWER, W = walls[2].at(x, z), Q = solid.at(x, z), GLASS = 0x48b48c, TRIM = 0xb4c9bd;
     const ring = (a, k = 0.16) => { const c = a * k; return [[-a + c, a], [a - c, a], [a, a - c], [a, -a + c], [a - c, -a], [-a + c, -a], [-a, -a + c], [-a, a - c]].map(p => [x + p[0], z + p[1]]); };
     const tube = (geo, r0, y0, r1, y1, col, n = 0) => {
-      const A = ring(r0), C = ring(r1), v = n / 4;
-      for (let i = 0; i < 8; i++) { const j = (i + 1) % 8, w = Math.max(1, Math.round(Math.hypot(A[j][0] - A[i][0], A[j][1] - A[i][1]) / 3.4)) / 4; geo.quad([A[i][0], y0, A[i][1]], [A[j][0], y0, A[j][1]], [C[j][0], y1, C[j][1]], [C[i][0], y1, C[i][1]], n ? [0, 0, w, v] : UV1, col); }
+      const A = ring(r0), C = ring(r1), v = Math.floor(y0 / 3.1) / BAYS;
+      for (let i = 0; i < 8; i++) {
+        const j = (i + 1) % 8, w = Math.max(1, Math.round(Math.hypot(A[j][0] - A[i][0], A[j][1] - A[i][1]) / 3.4)) / BAYS;
+        geo.quad([A[i][0], y0, A[i][1]], [A[j][0], y0, A[j][1]], [C[j][0], y1, C[j][1]], [C[i][0], y1, C[i][1]], n ? [0, v, w, v + n / BAYS] : UV1, col);
+      }
     };
     const deck = (r, y, col) => flat(Q, [ring(r)], y, col);
     tube(W, 31, 0, 24.5, 112, GLASS, 27); tube(Q, 25.6, 110, 25.6, 114, TRIM); deck(25.6, 114, TRIM);
+    const jade = [.14, 1.05, .84], gold = [1.32, .78, .27];
+    tube(B.glow, 25.75, 111.3, 25.75, 112.2, jade);
     for (let k = 0; k < 8; k++) {
       const y = 114 + k * 34.4;
       tube(W, 21.5, y, 26.6, y + 32, GLASS, 8); tube(Q, 27.4, y + 31.4, 27.4, y + 33.6, TRIM); deck(27.4, y + 33.6, TRIM);
-      tube(B.glow, 27.5, y + 32.2, 27.5, y + 32.7, [1.25, 1.02, 0.55]);
-      for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) box(Q, x + dx * 26.9, y + 27, z + dz * 26.9, dx ? 1.6 : 6, 4.6, dx ? 6 : 1.6, 0xd9c27a); // 如意
+      tube(B.glow, 27.6, y + 31.5, 27.6, y + 32.55, jade);
+      // Illuminate both sides of each chamfer and outline the 如意 under each eave.
+      const foot = ring(21.7), lip = ring(26.8);
+      for (let i = 0; i < 8; i++) {
+        const j = (i + 1) % 8;
+        const rim = (r, dy, width) => {
+          const ax = r[i][0], az = r[i][1], ux = r[j][0] - ax, uz = r[j][1] - az;
+          const d = width / Math.hypot(ux, uz);
+          return [ax + ux * d, y + dy, az + uz * d];
+        };
+        B.glow.quad(rim(foot, 0, 0), rim(foot, 0, .52), rim(lip, 31.5, .52), rim(lip, 31.5, 0), UV1, jade);
+      }
+      for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+        const P = frame(x + dx * 27, y + 27, z + dz * 27, Math.atan2(dx, dz));
+        for (const side of [-1, 1]) {
+          const stem = [[0, -2.6], [3.8, .8], [2.4, 2.2], [1.1, 1.1]];
+          for (let i = 1; i < stem.length; i++) {
+            const end = j => P(stem[j][0] * side, stem[j][1], 0);
+            beam(B.glow, end(i - 1), end(i), .87, gold);
+          }
+        }
+      }
     }
     let y = 114 + 8 * 34.4;
-    for (const [r, h, n] of [[17, 26, 7], [12.5, 18, 5], [8, 13, 3]]) { tube(W, r, y, r * 0.96, y + h, GLASS, n); tube(Q, r + 0.6, y + h - 1.4, r + 0.6, y + h, TRIM); deck(r + 0.6, y + h, TRIM); y += h; }
+    for (const [r, h, n] of [[17, 26, 7], [12.5, 18, 5], [8, 13, 3]]) {
+      tube(W, r, y, r * 0.96, y + h, GLASS, n);
+      y += h;
+      tube(Q, r + .6, y - 1.4, r + .6, y, TRIM);
+      tube(B.glow, r + .75, y - 1.25, r + .75, y - .3, gold);
+      deck(r + .6, y, TRIM);
+    }
     cyl(Q, x, y, z, 1.6, 3.4, 20, 10, TRIM); cyl(Q, x, y + 20, z, 0.5, 1.4, 508 - y - 20, 8, 0xe7ebe6);
-    box(B.glow, x, 508, z, 1, 1.6, 1, [3, 0.4, 0.3]);
+    box(B.glow, x, 508, z, 1.6, 2.1, 1.6, [3, 0.4, 0.3]);
     world.landmarks.push({ id: '101', name: '台北 101', x, z });
   })();
 
@@ -390,7 +377,7 @@ export function buildXinyi(scene, map) {
   const lamps = map.lamps.map(l => ({ x: l.x, z: l.z, ry: Math.atan2(l.dx, l.dz), prop: B.prop('lamp', l.x, l.z, 0.3, () => {}) }));
   const lampAt = (l, m) => m.makeRotationY(l.ry).setPosition(l.x, 0.15, l.z);
   for (const [geo, mat, opts] of [[post, vertexToon(), { shadow: true }], [head, headMat, { receive: false }]]) for (const { mesh, items } of instancedTiles(scene, geo.build(), mat, lamps, lampAt, { key, ...opts })) bind(mesh, items);
-  world.lamps = map.lamps.map(l => [l.x + l.dx * 2.7, l.z + l.dz * 2.7]);
+  world.lamps = map.lamps.map((l, i) => [l.x + l.dx * 2.7, l.z + l.dz * 2.7, 8.11, lamps[i].prop]);
   const paints = [0xe5483f, 0x3f86d6, 0xf6f7f4, 0x3a4157, 0xffd25a, 0x7fc9b2, 0x9aa5b8];
   let parked = 0;
   for (const way of map.ways) {
@@ -406,7 +393,7 @@ export function buildXinyi(scene, map) {
   /* ---------------------------------------------------------------- meshes */
   scene.add(roads.mesh(asphalt(ROAD, false)), sides.mesh(paving(SIDE)), lots.mesh(paving(LOT)), greens.mesh(toon(GRASS)), far.mesh(vertexToon()), paint.mesh(vertexToon()));
   if (!pools.empty) scene.add(pools.mesh(water(WATER)));
-  const mats = FACADES.map((cell, k) => { const [day, lit] = facadeTextures(rng(77 + k), cell); return streetShade(vertexToon({ map: day, emissive: 0xffffff, emissiveMap: lit, emissiveIntensity: 0 }), 'facade'); });
+  const mats = TINT.map((_, k) => facadeMaterial(k, gradientMap));
   walls.forEach((q, k) => { for (const g of q.all.values()) scene.add(g.mesh(mats[k], { shadow: true })); });
   const plain = streetShade(vertexToon(), 'solid'); for (const g of solid.all.values()) scene.add(g.mesh(plain, { shadow: true }));
   B.finish(scene); SIG.build(scene);

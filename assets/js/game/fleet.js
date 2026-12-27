@@ -12,15 +12,37 @@ const LIMB_MOVE = `
 const SLOT_PARS = 'attribute float aSlot;\nattribute vec3 iC1;\nattribute vec3 iC2;\nattribute vec3 iC3;\n';
 const SLOT_COLOR = `
   if (aSlot > 2.5) vColor *= iC3; else if (aSlot > 1.5) vColor *= iC2; else if (aSlot > 0.5) vColor *= iC1;`;
-const LAMP_PARS = 'attribute float aSlot;\nattribute vec4 iLamp;\n';
+// A cheap vertex highlight for instanced car paint. Only the player's car
+// needs to sample the city panorama at fragment resolution.
+const GLOSS = `
+  if (aSlot > .5) {
+    vec3 n = normalize(mat3(instanceMatrix) * normal);
+    vec3 v = normalize(cameraPosition - (instanceMatrix * vec4(position,1.)).xyz);
+    float rim = 1. - clamp(dot(n,v),0.,1.);
+    float strip = smoothstep(.52,.93,reflect(-v,n).y);
+    vColor.rgb *= .68 + .32*smoothstep(.26,.98,position.y);
+    vColor.rgb += vec3(.68,.78,1.) * (.11*rim*rim + .09*strip);
+  }`;
+const LAMP_PARS = 'attribute float aSlot;\nattribute vec4 iLamp;\nvarying vec3 lens;\n';
 const LAMP_COLOR = `
+  lens = vec3(uv,aSlot);
   vColor *= aSlot > 3.5 ? iLamp.w : aSlot > 2.5 ? iLamp.z : aSlot > 1.5 ? iLamp.y : aSlot > 0.5 ? iLamp.x : 1.0;`;
+const LED = `
+  if (abs(lens.z - 2.) < .1) {
+    vec2 d = abs(lens.xy-.5);
+    float relief = smoothstep(.12,.31,max(d.x,d.y));
+    float farFade = 1. - smoothstep(.018,.085,gl_FragCoord.w);
+    diffuseColor.rgb *= mix(.24 + 1.32*relief,1.,farFade);
+  }`;
 
 function patch(mat, key, pars, color, move) {
   mat.onBeforeCompile = (sh) => {
     let v = sh.vertexShader.replace('#include <common>', '#include <common>\n' + pars);
     if (color) v = v.replace('#include <color_vertex>', '#include <color_vertex>\n' + color);
     if (move) v = v.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + move);
+    if (key === 'fleet-lamp') sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 lens;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + LED);
     sh.vertexShader = v;
   };
   mat.customProgramCacheKey = () => key;
@@ -34,6 +56,7 @@ function materials() {
   const edge = (swing) => { const m = OUTLINE.clone(); return swing ? patch(m, 'fleet-edge', LIMB_PARS, '', LIMB_MOVE) : m; };
   MATS = {
     body: [body(false), body(true)], edge: [edge(false), edge(true)],
+    car: patch(new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x4e5d78, shininess: 42 }), 'fleet-car', SLOT_PARS, SLOT_COLOR + GLOSS),
     lamp: patch(new THREE.MeshBasicMaterial({ vertexColors: true }), 'fleet-lamp', LAMP_PARS, LAMP_COLOR, ''),
   };
   return MATS;
@@ -62,7 +85,7 @@ export class Fleet {
     body.setAttribute('iC1', this.c1); body.setAttribute('iC2', this.c2); body.setAttribute('iC3', this.c3);
     const edge = model.body.outline(model.edge);
     if (swing) { body.setAttribute('iSwing', this.swing); edge.setAttribute('iSwing', this.swing); }
-    add(body, M.body[swing], true, true);
+    add(body, !swing && model.width > .7 ? M.car : M.body[swing], true, true);
     add(edge, M.edge[swing], false, false);
     if (!model.lamps.empty) { const g = model.lamps.build(); g.setAttribute('iLamp', this.lamp); add(g, M.lamp, false, false); }
     if (tex && !model.decal.empty) add(model.decal.build(), Fleet.decalMat ||= new THREE.MeshBasicMaterial({ map: tex }), false, false);

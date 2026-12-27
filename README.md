@@ -57,7 +57,11 @@
 
 [**▶ 開進信義區**](https://fines.sectools.tw/taipei/)：坐在駕駛座上，開在依 [OpenStreetMap](https://www.openstreetmap.org/) 重建的真實街道。
 
-![從市府路看台北 101 的駕駛座視角](docs/screenshots/taipei.jpg)
+[夜間開車看台北 101](https://fines.sectools.tw/taipei/?role=car&time=night) ・ [在晴空市騎機車逛夜市](https://fines.sectools.tw/play/?role=scooter&view=seat&time=night)
+
+![從市府路看台北 101 的夜間駕駛座視角](docs/screenshots/taipei.jpg)
+
+晴空市與信義區都可以按 `N` 切換白天、黃昏、夜晚和雨天。也可以在網址使用 `time=day`、`time=dusk`、`time=night` 或 `time=rain` 選擇出發時的天氣與光線。中、高畫質會額外繪製街景在路面的倒影。
 
 - 約 1.5 公里見方，包含忠孝東路、仁愛路、信義路、市府路、松仁路、松智路與基隆路，共 844 棟建物、34 個號誌路口。台北 101、國父紀念館和大巨蛋另外建模。
 - 導航會帶你到 8 個地標，提示下一個轉彎和前方燈號。按 `G` 換目的地，`C` 切換視角。汽車、機車都能開。
@@ -197,6 +201,8 @@ fines/
 | `layout.js` | 路口、標線與號誌的位置；`roadInfo` / `zoneAt` / `roadNameAt`（違規判定靠它，改動要小心） |
 | `world.js` | 依 `layout.js` 蓋出道路、標線、街區與路燈 |
 | `env.js` / `sky.js` / `nature.js` / `fx.js` | 光線與地面質感、天空與遠山、樹木、影子與雨水等效果 |
+| `road-light.js` | 將建築、招牌與天空的倒影投影到路面 |
+| `facade.js` / `facade-shops.js` | 店面、玻璃、室內陳設與窗燈 |
 | `quality.js` | 四級畫質，依實際流暢度自動調整 |
 | `challenge.js` | 守法挑戰的里程計算與共用駕駛條件 |
 | `hsuehshan.js`、`tunnel.js` | 國道 5 號、隧道與洞口模型、雙向通行判定和前車路線 |
@@ -219,9 +225,9 @@ fines/
 | `signage.js` / `roadsigns.js` | 國道設施與台灣路牌 |
 | `batches.js` / `kit.js` | 合併幾何、貼圖圖集（效能） |
 | `ui.js` | HUD、罰單卡、圖鑑、模式切換、觸控按鈕 |
-| `vehicles.js` / `models.js` / `toon.js` | 車輛與人物模型、卡通材質 |
+| `vehicles.js` / `models.js` / `toon.js` / `vehicle-finish.js` | 車輛與人物模型、車漆和燈具 |
 | `fleet.js` | 同款車輛與行人合併繪製（效能） |
-| `cockpit.js` | 駕駛座與機車龍頭視角（獨立小場景、後視鏡、雨刷、儀表） |
+| `cockpit.js` / `cockpit-trim.js` | 駕駛座與機車龍頭視角（獨立小場景、後視鏡、雨刷、儀表） |
 | `showroom.js` | 車庫的 3D 旋轉展示台與燈光 |
 | `share.js` | 罰單卡存成圖片與分享 |
 | `progress.js` / `daily.js` | 成就與塗裝、今日任務 |

@@ -4,13 +4,14 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { toon, box, outline, outlineBox, canvasTex, FONT, OUTLINE } from './toon.js';
 import { sedan, ambulance, camper, wheelModel, decals, HEAD as S_HEAD, TAIL as S_TAIL, LEFT, RIGHT } from './models.js';
 import { bakedToon, bakeGroup, rgb } from './fleet.js';
+import { addLampGlow, alloyWheel, coachwork } from './vehicle-finish.js';
 
 const wheelGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.38, 14);
 wheelGeo.rotateZ(Math.PI / 2);
 const capGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.4, 10).rotateZ(Math.PI / 2);
 const glass = () => toon(0x3d5a8c);
 export const HEAD = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.1, 1.7) });
-export const TAIL = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 0.15, 0.2) });
+export const TAIL = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 0.028, 0.021) });
 const IND_OFF = new THREE.MeshBasicMaterial({ color: 0x8a6a2a });
 const IND_ON = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.8, 0.2) });
 
@@ -27,24 +28,6 @@ function sidePanels(g, tex, width, len, y, z = 0, h = 0.6) {
   }
 }
 
-let rims;
-function wheelTrim(side) {
-  rims ??= new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, c => {
-    c.fillStyle = '#deecfa'; c.fillRect(0, 0, 128, 128);
-    c.translate(64, 64);
-    c.fillStyle = '#293451';
-    c.beginPath(); c.arc(0, 0, 14, 0, Math.PI * 2); c.fill();
-    for (let i = 0; i < 6; i++) {
-      c.rotate(Math.PI / 3);
-      c.beginPath(); c.roundRect(-10, 23, 20, 28, 7); c.fill();
-    }
-  }) });
-  const cap = new THREE.Mesh(new THREE.CircleGeometry(.29, 20), rims);
-  cap.position.x = side * .212;
-  cap.rotation.y = side * Math.PI / 2;
-  return cap;
-}
-
 /** headlights, tail lights, indicators and wheels. Vehicle faces local +z. */
 function addRunningGear(g, { w = 2.1, front = 2.16, back = -2.16, y = 0.85, wheelZ = [1.4, -1.35], wheelX = 1.02, wheelR = 1, round = false } = {}) {
   for (const s of [-1, 1]) {
@@ -52,20 +35,24 @@ function addRunningGear(g, { w = 2.1, front = 2.16, back = -2.16, y = 0.85, whee
       const h = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.06), HEAD);
       h.position.set(s * (w / 2 - 0.37), y, front); g.add(h);
     }
-    const t = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.06), TAIL); t.position.set(s * (w / 2 - 0.37), y, back); g.add(t);
+    if (!round) {
+      const t = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.06), TAIL); t.position.set(s * (w / 2 - 0.37), y, back); g.add(t);
+    }
   }
   const indicators = { left: [], right: [] };
   for (const s of [-1, 1]) for (const z of [front + 0.01, back - 0.01]) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.06), IND_OFF);
-    m.position.set(s * (w / 2 - (round ? 0.24 : 0.07)), y - 0.23, z); g.add(m);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(.2, round ? .067 : .16, .06), IND_OFF);
+    m.position.set(s * (w / 2 - (round ? 0.24 : 0.07)), y - (round ? .19 : .23), z); g.add(m);
     indicators[s > 0 ? 'left' : 'right'].push(m); // local +x is the driver's left
   }
   const wheels = [];
   const wmat = toon(0x2b2b38);
   for (const z of wheelZ) for (const s of [-1, 1]) {
-    const wh = new THREE.Mesh(wheelGeo, wmat); wh.position.set(s * wheelX, 0.44, z); wh.scale.setScalar(wheelR); outline(wh, 1.08); g.add(wh); wheels.push(wh);
-    if (round) wh.add(wheelTrim(s));
-    else wh.add(new THREE.Mesh(capGeo, toon(0xe8e8f0)));
+    const wh = round ? alloyWheel(s) : new THREE.Mesh(wheelGeo, wmat);
+    wh.position.set(s * wheelX, .44, z);
+    wh.scale.multiplyScalar(wheelR);
+    if (!round) { outline(wh, 1.08); wh.add(new THREE.Mesh(capGeo, toon(0xe8e8f0))); }
+    g.add(wh); wheels.push(wh);
   }
   g.userData.indicators = indicators;
   g.userData.wheels = wheels;
@@ -89,62 +76,108 @@ function windowPane() {
   if (cabinGlass) return cabinGlass;
   const tex = canvasTex(512, 224, (c, w, h) => {
     const sky = c.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, '#80cbea'); sky.addColorStop(1, '#344878');
+    sky.addColorStop(0, '#4775a5'); sky.addColorStop(.56,'#203854'); sky.addColorStop(1, '#101b32');
     c.fillStyle = sky; c.fillRect(0, 0, w, h);
     c.save();
     c.transform(1, 0, -.8, 1, 0, 0);
-    c.fillStyle = '#e5fbff66';
+    c.fillStyle = '#e5fbff18';
     c.fillRect(115, 0, 76, h); c.fillRect(213, 0, 24, h); c.fillRect(530, 0, 56, h);
     c.restore();
-    c.fillStyle = '#273555';
+    c.fillStyle = '#0d1425';
     for (const x of [64, 320]) { c.beginPath(); c.roundRect(x, 113, 128, 140, 36); c.fill(); }
     c.fillRect(0, 190, w, 34);
+    c.fillStyle = '#e2ab7340';
+    for (let i=0; i<8; i++) c.fillRect(0, 24+i*23, w, 1.5);
+    c.lineWidth = 16;
+    c.strokeStyle = '#081124'; c.strokeRect(0,0,w,h);
   });
-  cabinGlass = new THREE.MeshBasicMaterial({ map: tex });
+  cabinGlass = coachwork(tex);
   return cabinGlass;
 }
 
-let plate, sideGlass;
+let plate, sideGlass, sunRoof;
 function hatchback(color, racing = false) {
   const g = new THREE.Group();
-  sideGlass ??= new THREE.MeshBasicMaterial({ map: canvasTex(384, 128, (c, w, h) => {
+  sideGlass ??= coachwork(canvasTex(384, 128, (c, w, h) => {
     const sky = c.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, '#8dd7f6'); sky.addColorStop(1, '#356397');
+    sky.addColorStop(0, '#47749e'); sky.addColorStop(1, '#0c1b2f');
     c.fillStyle = sky; c.fillRect(0, 0, w, h);
-    c.transform(1, 0, -.73, 1, 0, 0); c.fillStyle = '#ecfcff77';
+    c.transform(1, 0, -.73, 1, 0, 0); c.fillStyle = '#ecfcff19';
     for (const x of [88, 147, 300]) c.fillRect(x, 0, x === 147 ? 16 : 44, h);
-  }) });
+  }));
   function panel(w, h, d, r, material, x, y, z, edge = 0) {
-    const mesh = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, r),
+    const mesh = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, r>.11 ? 3 : 1, r),
       material.isMaterial ? material : toon(material));
     mesh.position.set(x, y, z);
     if (edge) outlineBox(mesh, w, h, d, edge);
     g.add(mesh);
     return mesh;
   }
-  panel(2.16, .82, 4.24, .25, color, 0, .79, 0, .048);
-  panel(2.13, .29, 4.26, .12, ink, 0, .43, 0, .032);
-  panel(1.86, .96, 2.62, .18, ink, 0, 1.51, -.29, .026);
-  panel(1.94, .17, 2.69, .085, racing ? ink : 0xfff5de, 0, 2, -.29, .033);
-  panel(1.97, .095, .36, .044, color, 0, 1.97, -1.64, .025);
+  // Sloped rear hatch and windscreen. The rear roof line is kept at the
+  // original height so ears, spoiler and racing stripes share all variants.
+  panel(2.16, .82, 4.24, .25, color, 0, .79, 0);
+  panel(2.13, .29, 4.26, .12, ink, 0, .43, 0);
+  const cabin = panel(1.89, .91, 2.68, .115, ink, 0, 1.51, -.29);
+  const pos = cabin.geometry.attributes.position;
+  for (let i=0;i<pos.count;i++) {
+    const t = pos.getY(i)/.91 + .5;
+    const z = pos.getZ(i);
+    pos.setXYZ(i,pos.getX(i)*(1.08-.12*t),pos.getY(i),z*(1.2-.325*t)-.09*t);
+  }
+  cabin.geometry.computeVertexNormals();
+  panel(1.94, .17, 2.54, .085, racing ? ink : 0xfff5de, 0, 2, -.36);
+  panel(1.97, .095, .36, .044, color, 0, 1.97, -1.64);
+  if (!racing) {
+    sunRoof ??= coachwork(canvasTex(64,64,(c,w,h)=>{ c.fillStyle='#1d304d'; c.fillRect(0,0,w,h); }));
+    panel(1.43,.026,1.06,.012,ink,0,2.084,.14);
+    panel(1.37,.026,.99,.012,sunRoof,0,2.088,.14);
+  }
   for (const s of [-1, 1]) {
-    const side = new THREE.Mesh(new THREE.PlaneGeometry(2.31, .67), sideGlass);
-    side.rotation.y = s * Math.PI / 2;
-    side.position.set(s * .94, 1.55, -.29);
-    g.add(side);
-    panel(.07, .74, .09, .028, ink, s * .943, 1.54, -.48);
-    panel(.22, .18, .34, .08, color, s * 1.103, 1.27, .83, .027);
-    panel(.055, .066, .24, .02, ink, s * 1.08, 1, -.22);
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.59, .69), windowPane());
-    glass.position.set(0, 1.55, -.29 + s * 1.314);
-    if (s < 0) glass.rotation.y = Math.PI;
-    g.add(glass);
-    // Round lamps and dark bezels
-    for (const [radius, z, mat] of [[.225, 2.116, paint(ink)], [.17, 2.15, HEAD]]) {
-      const lamp = new THREE.Mesh(new THREE.CircleGeometry(radius, 24), mat);
-      lamp.position.set(s * .72, .86, z); g.add(lamp);
+    const side = new THREE.PlaneGeometry(1,.68), p = side.attributes.position;
+    for (let i=0;i<p.count;i++) {
+      const t = p.getY(i)/.68+.5;
+      p.setX(i,p.getX(i)*(2.8-.645*t)+s*.066*t);
     }
-    panel(.55, .3, .12, .06, paint(ink), s * .7, .87, -2.104);
+    side.computeVertexNormals();
+    const win = new THREE.Mesh(side,sideGlass);
+    win.position.set(s*.967,1.55,-.31);
+    // Set the lateral slope in world space, keeping vertical window posts.
+    win.rotation.set(-.124,s*Math.PI/2,0,'YXZ');
+    g.add(win);
+    panel(.054,.73,.106,.014,ink,s*.961,1.54,-.46).rotation.z = s*.124;
+    panel(.22,.179,.34,.08,color,s*1.103,1.301,.83);
+    panel(.165,.121,.05,.024,paint(0x6b809b),s*1.103,1.299,.681);
+    for (const z of [-1.105,.085]) panel(.045,.058,.237,.024,ink,s*1.08,1,z);
+    // A curved dark wheel-arch surround following the shoulder of the tyre.
+    for (const z of [1.4,-1.35]) {
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(.467,.043,6,28,Math.PI),toon(ink));
+      arch.rotation.y = s*Math.PI/2;
+      arch.position.set(s*1.076,.44,z); g.add(arch);
+    }
+    const pane = new THREE.PlaneGeometry(1,.742);
+    const corners = pane.attributes.position;
+    for (let i=0;i<corners.count;i++) corners.setX(i,corners.getX(i)*(corners.getY(i)>0?1.605:1.787));
+    const glass = new THREE.Mesh(pane,s>0 ? sideGlass : windowPane());
+    glass.position.set(0,1.55,s>0 ? 1.056 : -1.733);
+    glass.rotation.set(s>0 ? -.524 : -.364,s>0 ? 0 : Math.PI,0,'YXZ');
+    g.add(glass);
+    for (const [radius,z,mat] of [[.223,2.116,paint(ink)],[.18,2.141,paint(0xbfd1e6)],[.157,2.15,HEAD]]) {
+      const lamp = new THREE.Mesh(new THREE.CircleGeometry(radius,28),mat);
+      lamp.position.set(s*.72,.86,z); g.add(lamp);
+    }
+    // Twin LED rails and a separate amber turn signal beneath the lens.
+    panel(.588,.36,.119,.056,ink,s*.7,.844,-2.094);
+    panel(.539,.226,.087,.043,paint(0x6d1023),s*.7,.894,-2.126);
+    for (const y of [.84,.95]) panel(.455,.034,.035,.017,TAIL,s*.7,y,-2.174);
+    for (const x of [.51,.89]) panel(.043,.115,.032,.016,TAIL,s*x,.893,-2.174);
+    panel(.237,.093,.059,.027,paint(ink),s*.81,.68,-2.158);
+    // Twin exhaust outlets and lower diffuser.
+    for (const [r,z,col] of [[.078,-2.133,0xbac5d3],[.057,-2.136,0x080d19]]) {
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(r,r,.124,18),paint(col));
+      pipe.rotation.x=-Math.PI/2; pipe.position.set(s*.764,.371,z); g.add(pipe);
+    }
+    panel(.056,.128,.078,.013,ink,s*.31,.317,-2.111);
+    panel(.056,.128,.078,.013,ink,s*.15,.317,-2.111);
     if (racing) {
       panel(.18, .014, 2.5, .006, paint(0xffda32), s * .2, 2.092, -.29);
       panel(.18, .018, .89, .008, paint(0xffda32), s * .2, 1.205, 1.48);
@@ -159,8 +192,16 @@ function hatchback(color, racing = false) {
     panel(.038, .044, 3.68, .015, paint(ink), s * 1.08, 1.037, .01);
     panel(.042, .04, 1.52, .015, chrome, s * 1.069, .478, 0);
   }
-  panel(.62, .06, .04, .02, paint(0xfa3743), 0, 1.9, -1.64);
-  panel(.76, .048, .045, .02, paint(ink), -.08, 1.29, -1.63).rotation.z = .1;
+  panel(.62,.044,.044,.02,paint(0xda1c32),0,1.945,-1.822);
+  panel(.815,.032,.042,.013,paint(ink),-.085,1.298,-1.855).rotation.z = .096;
+  panel(.092,.063,.056,.023,paint(ink),.32,1.335,-1.855);
+  panel(.873,.045,.047,.02,ink,0,.805,-2.134);
+  panel(.668,.026,.031,.012,chrome,0,.826,-2.151);
+  for (const [radius,z,col] of [[.103,-2.142,ink],[.078,-2.147,0xc6d5e8],[.051,-2.153,ink]]) {
+    const badge = new THREE.Mesh(new THREE.CircleGeometry(radius,24),paint(col));
+    badge.rotation.y = Math.PI; badge.position.set(0,.98,z); g.add(badge);
+  }
+  for (const s of [-1,1]) panel(.21,.035,.024,.01,chrome,s*.161,1,-2.143).rotation.z=s*.166;
   plate ??= new THREE.MeshBasicMaterial({ map: textTex('FINES', '#fffef2', '#17223e', 256, 96, 72) });
   for (const side of [-1, 1]) {
     panel(.73, .31, .095, .04, ink, 0, .625, side * 2.14);
@@ -327,7 +368,12 @@ function makeMikan() {
 export function makeSkin(id, color) {
   const g = skin(id, color);
   g.userData.live = new Set([HEAD, TAIL]);
-  return bakeGroup(g);
+  bakeGroup(g);
+  g.traverse(m => {
+    if (m.isMesh && m.material === bakedToon()) m.material = coachwork();
+  });
+  addLampGlow(g, HEAD, TAIL);
+  return g;
 }
 function skin(id, color) {
   switch (id) {

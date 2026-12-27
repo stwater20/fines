@@ -654,7 +654,7 @@ export function buildWorld(scene, { walking = false } = {}) {
   const lampAt = (l, m) => m.makeRotationY(l.ry).setPosition(l.x, 0.2, l.z);
   for (const { mesh, items } of instancedTiles(scene, post.build(), new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toon(0xffffff).gradientMap }), lampItems, lampAt, { shadow: true })) bindInst(mesh, items);
   for (const { mesh, items } of instancedTiles(scene, head.build(), lampHeadMat, lampItems, lampAt, { receive: false })) bindInst(mesh, items);
-  world.lamps = lamps.map(([x, z, dx, dz]) => [x + dx * 2.35, z + dz * 2.35]);
+  world.lamps = lamps.map(([x, z, dx, dz], i) => [x + dx * 2.35, z + dz * 2.35, 7.06, lampItems[i].prop]);
 
   ridges(B.solidNS);
   farms();

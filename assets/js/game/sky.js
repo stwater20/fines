@@ -17,39 +17,41 @@ export function makeSky() {
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
       uniform vec3 top, mid, hor, lit, dim, glow, sun; uniform float cover, uTime, uNight, uWet; uniform sampler2D uNoise; varying vec3 vP;
-      float n(vec2 p) { return texture2D(uNoise, p).r * 0.62 + texture2D(uNoise, p * 2.7 + 0.31).g * 0.38; }
+      float n(vec2 p) {
+        vec2 q = mat2(1.9, 1.6, -1.6, 1.9) * p;
+        return texture2D(uNoise, p).r * 0.56 + texture2D(uNoise, q).g * 0.26
+             + texture2D(uNoise, p * 6.7).g * 0.13 + texture2D(uNoise, q * 8.0).r * 0.05;
+      }
       float h21(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
       void main() {
         vec3 d = normalize(vP); float h = max(d.y, 0.0), s = max(dot(d, sun), 0.0);
-        vec3 c = mix(hor, mid, smoothstep(0.0, 0.2, h)); c = mix(c, top, smoothstep(0.16, 0.72, h));
+        vec3 c = mix(hor, mid, smoothstep(0.0, 0.28, h)); c = mix(c, top, smoothstep(0.14, 0.74, h));
         c += glow * (pow(s, 6.0) * 0.16 + pow(s, 48.0) * 0.3) * (1.0 - uWet * 0.85) * (1.0 - uNight * 0.55);
         // stars
         if (uNight > 0.3 && d.y > 0.02) {
           vec2 g = vec2(atan(d.z, d.x) * 46.0, asin(d.y) * 46.0), id = floor(g), f = fract(g) - 0.5;
           float r = h21(id), tw = 0.65 + 0.35 * sin(uTime * (1.0 + r * 3.0) + r * 40.0);
-          c += vec3(0.9, 0.95, 1.0) * step(0.965, r) * smoothstep(0.16, 0.02, length(f + (vec2(h21(id + 3.1), h21(id + 7.7)) - 0.5) * 0.6)) * tw * smoothstep(0.3, 0.9, uNight) * smoothstep(0.02, 0.25, d.y) * (1.0 - uWet);
+          c += vec3(0.9, 0.95, 1.0) * step(0.9, r) * (1.0 - smoothstep(0.01, 0.079, length(f + (vec2(h21(id + 3.1), h21(id + 7.7)) - 0.5) * 0.6))) * tw * smoothstep(0.3, 0.9, uNight) * smoothstep(0.02, 0.25, d.y) * (1.0 - uWet);
         }
         // sun by day, moon with maria by night
-        float disc = smoothstep(0.99860, 0.99885, s);
+        float disc = smoothstep(0.9992, 0.99937, s);
         vec3 moon = vec3(1.0, 0.98, 0.9) * (1.18 - 0.28 * smoothstep(0.5, 0.62, texture2D(uNoise, d.xy * 3.2).r));
         c = mix(c, mix(glow * 2.6, moon, smoothstep(0.55, 0.9, uNight)), disc * (1.0 - uWet));
-        // high clouds on a plane, plus a bank of cumulus towards the horizon
+        // Backlit billows, with a high, thin layer of wind-swept cloud.
         if (d.y > 0.0) {
-          vec2 p = d.xz / (d.y + 0.16) * 0.115 + vec2(uTime * 0.0011, uTime * 0.0006), L = normalize(sun.xz) * 0.022;
-          float cut = mix(0.60, 0.40, cover), a = n(p), b = n(p + L);
-          float m = smoothstep(cut, cut + 0.035, a) * smoothstep(0.05, 0.2, d.y);
-          vec3 cl = mix(dim, lit, smoothstep(-0.035, 0.035, a - b + 0.012)); cl = mix(cl, lit, smoothstep(cut + 0.05, cut, a) * 0.5);
-          c = mix(c, cl, m * 0.94);
-          float az = atan(d.z, d.x), u = az / 6.28318 * 5.0;
-          float lift = texture2D(uNoise, vec2(u * 0.4 + uTime * 0.0004, 0.13)).r, e = d.y * 3.4;
-          float bank = n(vec2(u + uTime * 0.0007, d.y * 1.5)) + (lift - 0.5) * 0.75 - e * 0.9 + mix(-0.08, 0.2, cover);
-          float lb = n(vec2(u + uTime * 0.0007 + 0.012, d.y * 1.5 + 0.03)) + (lift - 0.5) * 0.75 - (d.y + 0.02) * 3.06 + mix(-0.08, 0.2, cover);
-          float w = smoothstep(0.5, 0.525, bank);
-          vec3 cb = mix(dim, lit, smoothstep(0.0, 0.05, bank - lb - 0.03)); cb = mix(cb, hor, 0.45 * smoothstep(0.16, 0.0, d.y));
-          c = mix(c, cb, w * 0.92);
+          vec2 p = d.xz / (d.y + 0.085) * 0.23 + uTime * vec2(0.00092, 0.00045);
+          vec2 L = normalize(sun.xz) * 0.025;
+          float cut = mix(0.64, 0.29, cover), a = n(p), b = n(p + L);
+          float edge = clamp((a - b) * 4.2 + 0.58, 0.0, 1.0);
+          float cloud = smoothstep(cut - 0.025, cut + 0.1, a);
+          float haze = smoothstep(0.48, 0.72, n(p * vec2(0.36, 1.27) - uTime * 0.001));
+          vec3 cb = mix(dim, lit, edge * 0.84 + 0.16 * (1.0 - cloud));
+          cb += glow * pow(s, 10.0) * (0.3 + edge * 0.38) * (1.0 - uWet);
+          c = mix(c, lit, haze * 0.38);
+          c = mix(c, cb, cloud * smoothstep(0.02, 0.24, h) * (0.98 - uNight * 0.33));
         }
         if (vP.y < 0.0) c = hor;
-        c += (h21(gl_FragCoord.xy) - 0.5) / 180.0;   // hides banding
+        c += (h21(gl_FragCoord.xy) - 0.5) / 640.0;   // hides banding
         gl_FragColor = vec4(c, 1.0);
       }`,
   });
@@ -65,7 +67,7 @@ export function ridges(geo, { gap = 0.3, k: K = 1 } = {}) {
   const R = rng(4111);
   const layers = [[545, 60, 62, [0x2f7d62, 0x3c8f6c, 0x4aa077]], [650, 110, 90, [0x3f8f87, 0x4b9f96, 0x58aea3]], [780, 175, 120, [0x5b9fc0, 0x67abca, 0x74b8d4]]];
   layers.forEach(([rad, base, amp, cols], li) => {
-    const N = 120, ph = R() * 9, H = [], J = [];
+    const N = 252, ph = R() * 9, H = [], J = [];
     for (let k = 0; k <= N; k++) {
       const a = (k % N) / N * Math.PI * 2;
       const v = 0.5 + 0.28 * Math.sin(a * 3 + ph) + 0.2 * Math.sin(a * 7 + ph * 2.1) + 0.16 * Math.sin(a * 13 + ph * 3.7) + (((k % N) * 7919 + li * 31) % 13) / 13 * 0.24;
@@ -73,7 +75,7 @@ export function ridges(geo, { gap = 0.3, k: K = 1 } = {}) {
       H.push(open ? Math.max(2, (base * 0.55 + amp * v) * open) : 0); // 0 = left out: the tunnel road runs through here
       J.push(((k % N) * 131 + li * 17) % 11 / 11 - 0.5);
     }
-    const P = (k, r, y) => { const a = k / N * Math.PI * 2; return [Math.cos(a) * r * K, y * K, Math.sin(a) * r * K]; };
+    const P = (k, r, y) => { const a = k / N * Math.PI * 2; return [Math.cos(a) * r * K, y * K * (K > 1 ? 0.7 : 1), Math.sin(a) * r * K]; };
     for (let k = 0; k < N; k++) { // two rows of facets: foothill and crest, zig-zagged so that light catches the spurs
       if (!H[k] || !H[k + 1]) continue;
       const m0 = 0.5 + J[k] * 0.3, m1 = 0.5 + J[k + 1] * 0.3, d0 = rad - 46 - J[k] * 46, d1 = rad - 46 - J[k + 1] * 46;

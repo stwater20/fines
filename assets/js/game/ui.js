@@ -116,7 +116,9 @@ const STAR = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="
 const TOUCH_LABEL = { R: '檢舉', B: '安全帶', F: '互動', H: '喇叭', Tab: '選單', Q: '左燈', E: '右燈', L: '頭燈' };
 function touchify(html) {
   if (!html || !isTouch()) return html;
-  return html.replace(/按\s*(?:<kbd>)?(Tab|[A-Z])(?:<\/kbd>)?\s*/g, (m, k) => (TOUCH_LABEL[k] ? `點「${TOUCH_LABEL[k]}」` : m));
+  return html.replace('按 <kbd>L</kbd> 開頭燈', '點「頭燈」')
+    .replace('按 <kbd>R</kbd> 用行車紀錄器檢舉', '點「檢舉」')
+    .replace(/按\s*(?:<kbd>)?(Tab|[A-Z])(?:<\/kbd>)?\s*/g, (m, k) => (TOUCH_LABEL[k] ? `點「${TOUCH_LABEL[k]}」` : m));
 }
 const EMOJI_RE = /^\s*((?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:️|‍\p{Extended_Pictographic})*)\s*/u;
 
