@@ -1134,7 +1134,7 @@ export class UI {
         <h3>${quiz.ask}</h3>
         <div>${quiz.choices.map((label,i) => `<button type="button" data-choice="${i}">${label}</button>`).join('')}</div>
         <p role="status"></p>
-        <a href="../guides/hsuehshan-tunnel/" target="_blank" rel="noopener">看雪隧速限與車距圖解 ↗</a>
+        <a href="../guides/hsuehshan-tunnel/" target="_blank" rel="noopener">看雪隧速限與車距圖解</a>
       </section>`;
   }
 
