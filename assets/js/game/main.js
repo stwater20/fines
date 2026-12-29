@@ -119,7 +119,7 @@ world.knock.onKnock = (prop, speed, K, o) => {
 };
 world.time = 0;
 
-const fx = new Fx(scene);
+const fx = new Fx(scene, { tunnel: !site });
 fx.lamps(world.lamps);
 
 /* ---------------- input ---------------- */
@@ -423,7 +423,8 @@ function updatePlayer(dt) {
   p.steer += (steerT - p.steer) * Math.min(1, dt * 7);
   const spd = Math.abs(p.vf);
   const assisted = assist && mountainRoad(p.x, p.z);
-  const grip = 1 - 0.34 * cur.wet; // wet road: longer braking distance, the tail steps out sooner
+  const wet = roadWetness(p);
+  const grip = 1 - 0.34 * wet; // wet road: longer braking distance, the tail steps out sooner
   const heavy = assisted ? 1 : riding ? .85 : save().skin === 'garbage' ? 0.7 : save().skin === 'pickup' ? 0.85 : 1;
   if (up) {
     const delta = (p.vf < -0.5 ? 26 : 11 * heavy * Math.max(0.12, 1 - p.vf / (54 * heavy))) * dt;
@@ -452,7 +453,7 @@ function updatePlayer(dt) {
     p.h += Math.max(-1.7 * dt, Math.min(1.7 * dt, Math.atan2(Math.sin(d), Math.cos(d))));
   }
   const sliding = !riding && p.handbrake;
-  p.vl += -yaw * p.vf * (sliding ? 0.35 : 0.05 + 0.1 * cur.wet) * dt;
+  p.vl += -yaw * p.vf * (sliding ? 0.35 : 0.05 + 0.1 * wet) * dt;
   p.vl *= Math.exp(-(sliding ? 1.4 : 8 * grip * grip) * dt);
   const fx = Math.sin(p.h), fz = Math.cos(p.h), rx = -Math.cos(p.h), rz = Math.sin(p.h);
   p.vx = fx * p.vf + rx * p.vl; p.vz = fz * p.vf + rz * p.vl;
@@ -508,18 +509,24 @@ function updatePlayer(dt) {
   if (!riding) car.userData.wheels[1].rotation.y = p.steer * .4;
 }
 
+// Let water carried by the tyres dissipate over the first few metres.
+function roadWetness(p) {
+  if (!cur.wet || !mountainRoad(p.x, p.z)?.inside) return cur.wet;
+  return cur.wet * Math.max(0, 1 - Math.min(p.x - PORTAL, EXIT - p.x) / 12);
+}
+
 /** rubber, tyre smoke and spray for this frame */
 let spray = 0;
 function tyreMarks(dt) {
-  const p = player, v = Math.abs(p.vf), dry = 1 - cur.wet, car4 = role === 'car';
+  const p = player, v = Math.abs(p.vf), wet = roadWetness(p), dry = 1 - wet, car4 = role === 'car';
   const slip = Math.abs(p.vl) > 2.1 || (p.handbrake && v > 5) || (p.braking && v > 13);
   const s = Math.sin(p.h), c = Math.cos(p.h), back = car4 ? 1.32 : 0.6, off = car4 ? 0.93 : 0;
-  spray += dt * (cur.wet > 0.4 ? v * 1.5 : slip ? 26 : 0);
+  spray += dt * (wet > 0.4 ? v * 1.5 : slip ? 26 : 0);
   for (const [k, side] of car4 ? [[0, 1], [1, -1]] : [[0, 0]]) {
     const x = p.x - s * back + c * side * off, z = p.z - c * back - s * side * off;
     fx.skid(k, x, z, slip && v > 2, (0.55 + Math.min(0.45, Math.abs(p.vl) * 0.08)) * (0.35 + 0.65 * dry), car4 ? 0.12 : 0.05);
     if (spray > 1 && v > 2) {
-      if (cur.wet > 0.4) fx.puff(x, 0.2, z, p.vx * 0.35 + c * side * 1.2, p.vz * 0.35 - s * side * 1.2, { size: 0.5 + v * 0.02, life: 0.45, alpha: 0.22 + Math.min(0.2, v * 0.008), water: 1, up: 1.7 });
+      if (wet > 0.4) fx.puff(x, 0.2, z, p.vx * 0.35 + c * side * 1.2, p.vz * 0.35 - s * side * 1.2, { size: 0.5 + v * 0.02, life: 0.45, alpha: 0.22 + Math.min(0.2, v * 0.008), water: 1, up: 1.7 });
       else fx.puff(x, 0.25, z, p.vx * 0.2, p.vz * 0.2, { size: 0.9, life: 0.9, alpha: 0.34 });
     }
   }
@@ -1099,7 +1106,9 @@ function driveTunnel(info) {
   if (progress.leaving) return progress.dir > 0 ? '前方抵達頭城' : '前方接環線 · 減速慢行';
   if (!p.lights) return '進隧道前按 <kbd>L</kbd> 開頭燈';
   if (progress.entering) return !p.belt ? '雪隧試駕 · 小型車距至少 50 m' : '頭燈已開啟 · 入隧道後禁止變換車道';
-  return progress.warning || '小型車距 50 m 以上 · 禁止變換車道';
+  if (progress.warning) return progress.warning;
+  if (gap < Infinity && lead.brake) return '前車減速 · 留意車距';
+  return progress.meters > 180 ? '紅色消防栓箱相隔 50 m' : '小型車距 50 m 以上 · 禁止變換車道';
 }
 
 async function reachToucheng() {
@@ -1113,6 +1122,7 @@ async function reachToucheng() {
     state.paused = true;
   }
   const choice = await ui.arrival(lastCrossing, riding);
+  checkAchievements();
   if (choice === 'city') {
     location.assign('?role=scooter');
     return;
@@ -1243,7 +1253,8 @@ function frame(now) {
 const viewDir = new THREE.Vector3();
 /** queue this frame's instances: traffic, people, contact shadows and light pools */
 function drawStreet(dt, blink) {
-  const p = player, night = cur.night, on = Math.max(night, cur.wet * 0.8);
+  const p = player, night = cur.night;
+  const on = mountainRoad(p.x, p.z)?.inside ? 0.62 : Math.max(night, cur.wet * 0.8);
   camera.getWorldDirection(viewDir);
   const L = Math.hypot(viewDir.x, viewDir.z);
   const view = L > 0.05 ? { x: camera.position.x, z: camera.position.z, fx: viewDir.x / L, fz: viewDir.z / L } : { x: p.x, z: p.z, fx: 0, fz: 0 };

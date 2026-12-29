@@ -2,7 +2,7 @@
 import { VIOLATIONS, BY_SLUG } from '../violations-data.js';
 import { SECTOOLS, SECTOOLS_CATS, SECTOOLS_ALL } from '../sectools-data.js';
 import * as W from './world.js'; // 命名空間匯入：world.js 少了某個匯出也不會讓整個遊戲載入失敗
-import { PORTAL, EXIT, BORE, JUNCTION, PLAZA } from './hsuehshan.js';
+import { PORTAL, EXIT, BORE, JUNCTION, PLAZA, SECTOR, TUNNEL_QUIZ, TUNNEL_GAP } from './hsuehshan.js';
 import { GOAL } from './challenge.js';
 import { STOPS } from './tour.js';
 import { ACHIEVEMENTS, SKINS, defaultStats, isUnlocked } from './progress.js';
@@ -1031,7 +1031,7 @@ export class UI {
     if (this._run === key) return;
     this._run = key;
     const q = this.el.quest;
-    q.classList.remove('tour');
+    q.classList.remove('tour', 'gap-alert');
     q.classList.toggle('challenge', run.active);
     $('.q-h strong', q).textContent = run.active ? '守法挑戰' : '自由探索';
     $('.qc-a small', q).textContent = run.active ? '挑戰' : '圖鑑';
@@ -1100,12 +1100,13 @@ export class UI {
     const distance = meters + ' m';
     const label = entering ? '距入口' : leaving ? (dir > 0 ? '距頭城' : '距環線') : '距出口';
     const guide = entering ? (assist ? '輔助 80' : '70–90') : leaving ? '減速慢行' :
-      Number.isFinite(gap) && gap >= 0 ? gap + ' m' : '≥ 50 m';
+      Number.isFinite(gap) && gap >= 0 ? gap + ' m' : '未偵測';
     const key = ['tube', dir, label, distance, guide].join(':');
     if (this._run === key) return;
     this._run = key;
     const q = this.el.quest;
     q.classList.add('challenge','tour');
+    q.classList.toggle('gap-alert', !entering && !leaving && gap < TUNNEL_GAP);
     $('.q-h strong', q).textContent = dir > 0 ? '雪山隧道 · 往頭城' : '雪山隧道 · 回程';
     $('.qc-a small', q).textContent = leaving ? label : '雪隧' + label;
     $('.qc-b small', q).textContent = entering ? '時速' : leaving ? '提示' : '前車距離';
@@ -1118,18 +1119,61 @@ export class UI {
     this.el.codexBar.style.transform = 'scaleX(' + fraction + ')';
   }
 
+  // Only the first reminder in each 100 m is shown. A missing vehicle
+  // reading is not a measured distance, so leave that field explicitly empty.
+  tunnelReport(result, quiz) {
+    const sectors = result.sectors.map((reason, i) =>
+      `<li class="${reason ? 'review' : ''}"><small>${i * SECTOR}–${(i + 1) * SECTOR} m</small><b>${reason === null ? '未記錄' : reason || '通過'}</b></li>`).join('');
+    const gap = Number.isFinite(result.closest) ? Math.floor(result.closest) + ' m' : '未偵測';
+    return `<div class="trip-summary">
+      <span>洞內時速 <b>${Math.floor(result.low)}–${Math.ceil(result.high)}</b> km/h</span>
+      <span>最短車距 <b>${gap}</b></span>
+      </div>
+      <ol class="trip-sectors" aria-label="每段的第一個提醒">${sectors}</ol>
+      <section class="trip-quiz">
+        <h3>${quiz.ask}</h3>
+        <div>${quiz.choices.map((label,i) => `<button type="button" data-choice="${i}">${label}</button>`).join('')}</div>
+        <p role="status"></p>
+        <a href="../guides/hsuehshan-tunnel/" target="_blank" rel="noopener">看雪隧速限與車距圖解 ↗</a>
+      </section>`;
+  }
+
   async arrival(result, riding) {
     const dialog = document.createElement('dialog');
     dialog.className = 'finish-panel';
+    const stats = this.save.stats;
+    const quiz = TUNNEL_QUIZ[stats.tunnelAnswers % TUNNEL_QUIZ.length];
+    const report = result && !riding;
+    if (report) dialog.classList.add('trip-panel');
     dialog.setAttribute('aria-labelledby', 'arrival-heading');
     const line = riding ? '普通重型機車禁止行駛高速公路。請留意禁行標誌。'
       : !result ? '沿國道 5 號返回晴空市，再試一次完整穿越。'
-      : result.mistake ? '這次的提醒是「' + result.mistake + '」。再試一次吧！'
-      : '沿途保持車道與安全距離，完成雪隧好駕駛挑戰！';
+      : result.mistake ? '看看哪一段需要再練習。' : '三段都通過，完成雪隧好駕駛挑戰！';
     dialog.innerHTML = `<div class="finish-mark">國道 5 號</div>
-      <h2 id="arrival-heading">抵達頭城</h2><p>${line}</p>
+      <h2 id="arrival-heading" tabindex="-1" autofocus>抵達頭城</h2><p>${line}</p>
+      ${report ? this.tunnelReport(result, quiz) : ''}
       <form method="dialog"><button class="gbtn primary" value="${riding ? 'city' : 'back'}">${riding ? '回晴空市' : '開回晴空市'}</button>
       ${riding ? '' : '<button class="gbtn" value="again">再跑一次</button>'}</form>`;
+    if (report) {
+      const section = $('.trip-quiz', dialog);
+      section.addEventListener('click', event => {
+        const button = event.target.closest('[data-choice]');
+        if (!button || button.disabled) return;
+        const correct = Number(button.dataset.choice) === quiz.answer;
+        for (const choice of section.querySelectorAll('button')) {
+          choice.disabled = true;
+          choice.classList.toggle('right', Number(choice.dataset.choice) === quiz.answer);
+        }
+        if (correct) {
+          stats.tunnelAnswers++;
+          storeSave(this.save);
+        }
+        const prefix = correct ? '答對了！' : '答案是「' + quiz.choices[quiz.answer] + '」。';
+        const progress = correct && stats.tunnelAnswers <= TUNNEL_QUIZ.length
+          ? `（雪隧達人 ${stats.tunnelAnswers}/${TUNNEL_QUIZ.length}）` : '';
+        $('p', section).textContent = prefix + quiz.why + progress;
+      });
+    }
     this.root.append(dialog);
     dialog.showModal();
     await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));

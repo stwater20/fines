@@ -2,6 +2,7 @@
 // street-lamp pools, skid marks, tyre smoke / spray, rain and the ripples it makes on the road.
 import * as THREE from 'three';
 import { ENV } from './env.js';
+import { PORTAL, EXIT, BORE, HALF_BORE } from './hsuehshan.js';
 
 const GROUND = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
 const PLANE = () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); // uv.y grows towards −z
@@ -40,7 +41,7 @@ class Quads {
 const VERT = 'attribute float aK; varying float vK; varying vec2 vU; void main(){ vK = aK; vU = uv; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0); }';
 
 export class Fx {
-  constructor(scene) {
+  constructor(scene, { tunnel = false } = {}) {
     this.scene = scene;
     this.shadows = new Quads(scene, 260, new THREE.ShaderMaterial({
       ...GROUND, vertexShader: VERT,
@@ -79,7 +80,7 @@ export class Fx {
         }`,
     }), 3);
     this.lampK = { value: 0 };
-    this.skids(scene); this.puffs(scene); this.rainfall(scene);
+    this.skids(scene); this.puffs(scene); this.rainfall(scene, tunnel);
   }
 
   blob(x, z, h, hw, hl, k, y = 0.095) { this.shadows.put(x, y, z, h, hw * 2.3, hl * 2.24, k); }
@@ -225,30 +226,35 @@ export class Fx {
   }
 
   /* ------------------------------------------------------------ rain */
-  rainfall(scene) {
+  rainfall(scene, tunnel) {
     const quad = (n, base) => {
       const g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('uv', base.attributes.uv);
       const s = new Float32Array(n * 4); for (let k = 0; k < s.length; k++) s[k] = Math.random();
       g.setAttribute('aR', new THREE.InstancedBufferAttribute(s, 4)); g.instanceCount = n; return g;
     };
     this.eye = { value: new THREE.Vector3() };
-    const u = { uTime: ENV.time, uWet: ENV.wet, uNight: ENV.night, eye: this.eye };
+    // Cull by world position so the shower beyond the portal remains visible.
+    const u = { uTime: ENV.time, uWet: ENV.wet, uNight: ENV.night, eye: this.eye,
+      shelter: { value: new THREE.Vector3(PORTAL, EXIT, BORE + HALF_BORE) } };
+    const roof = tunnel ? `uniform vec3 shelter;
+      bool sheltered(vec2 p) { return p.x >= shelter.x && p.x <= shelter.y && abs(p.y) <= shelter.z; }` : `bool sheltered(vec2 p) { return false; }`;
     this.drops = new THREE.Mesh(quad(1100, new THREE.PlaneGeometry(1, 1)), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: u,
-      vertexShader: `attribute vec4 aR; uniform float uTime; uniform vec3 eye; varying float vA;
+      vertexShader: `${roof} attribute vec4 aR; uniform float uTime; uniform vec3 eye; varying float vA;
         void main(){ vec3 box = vec3(38.0, 20.0, 38.0), v = vec3(1.6, -23.0 - aR.w * 6.0, 0.7);
           vec3 p = mod(aR.xyz * box + v * uTime - eye, box) - box * 0.5 + eye;
           vec3 dir = normalize(v), side = normalize(cross(dir, eye - p + vec3(0.001)));
           p += dir * position.y * 0.85 + side * position.x * 0.017 * (1.0 + 0.05 * distance(eye, p));
-          vA = smoothstep(19.0, 8.0, distance(eye, p)) * smoothstep(1.2, 3.0, distance(eye, p)) * step(0.0, p.y);
+          vA = sheltered(p.xz) && p.y < 10.0 ? 0.0 : smoothstep(19.0, 8.0, distance(eye, p)) * smoothstep(1.2, 3.0, distance(eye, p)) * step(0.0, p.y);
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
       fragmentShader: 'uniform float uWet, uNight; varying float vA; void main(){ gl_FragColor = vec4(mix(vec3(0.82, 0.9, 1.0), vec3(0.5, 0.58, 0.78), uNight), vA * 0.42 * uWet); }',
     }));
     this.rings = new THREE.Mesh(quad(240, PLANE()), new THREE.ShaderMaterial({
       ...GROUND, uniforms: u,
-      vertexShader: `attribute vec4 aR; uniform float uTime; uniform vec3 eye; varying vec2 vU; varying float vT;
+      vertexShader: `${roof} attribute vec4 aR; uniform float uTime; uniform vec3 eye; varying vec2 vU; varying float vT;
         void main(){ float c = uTime * (1.3 + aR.w) + aR.z * 7.0, n = floor(c); vT = fract(c);
           vec2 j = fract(aR.xy + vec2(n * 0.618, n * 0.755)), p = mod(j * 44.0 - eye.xz, 44.0) - 22.0 + eye.xz;
+          if (sheltered(p)) vT = 1.0;
           vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * viewMatrix * vec4(p.x + position.x * 0.62, 0.1, p.y + position.z * 0.62, 1.0); }`,
       fragmentShader: 'uniform float uWet; varying vec2 vU; varying float vT; void main(){ float r = length(vU), a = smoothstep(0.16, 0.0, abs(r - vT * 0.84)) * (1.0 - vT); gl_FragColor = vec4(0.85, 0.92, 1.0, a * 0.42 * uWet); }',
     }));

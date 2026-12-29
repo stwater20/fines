@@ -1,0 +1,93 @@
+/* Top-down diagram. The space between the two bumpers represents 0–100 m. */
+.site .gap-lab {
+  --yellow: #ffe240; --edge-pad: clamp(17px, 3vw, 36px);
+  background: #14171f; color: #fff; display: grid; grid-template-columns: 40% 1fr;
+  border-radius: 14px; overflow: hidden; scroll-margin-top: 96px;
+  box-shadow: 0 6px 0 #0b0d13; font: 500 16px/1.55 var(--sans);
+}
+.gap-lab .gap-controls { padding: var(--edge-pad); }
+.site .gap-lab h2 {
+  display: flex; align-items:center; gap: 12px; margin: 0 0 18px; letter-spacing: .04em;
+  color: white; font: 900 clamp(23px, 2.15vw, 32px)/1.3 var(--sans);
+}
+.gap-lab h2::before { content: ""; width: 5px; height: 1em; background: var(--yellow); transform: skew(-12deg); }
+.gap-lab [role=group] { display: flex; gap: 6px; margin: 9px 0; }
+.gap-lab button {
+  flex: 1; border: 1px solid #677180; border-radius: 5px; font: 700 15px/1.4 var(--sans);
+  min-height: 44px; background: #262c37; padding: 4px 1px; color: white; cursor: pointer;
+}
+.gap-lab button[aria-pressed=true] { color: #141923; background: var(--yellow); border-color: var(--yellow); }
+.gap-lab button:hover { border-color: white; }
+.site .gap-lab :is(input,button):focus-visible { outline: 3px solid white; outline-offset: 2px; }
+.gap-inputs [hidden] { display: none; }
+.gap-speed:not([hidden]) { display: grid; grid-template-columns: 1fr auto; margin-top: 16px; align-items: center; }
+.gap-speed b { color: var(--yellow); font: 900 20px/1.25 var(--sans); }
+.gap-speed input { grid-column: 1/-1; margin: 0; width: 100%; height: 36px; accent-color: var(--yellow); cursor: pointer; }
+.site .gap-controls p { color: #d0d5de; margin: 10px 0 0; font-size: 14px; line-height: 1.7; }
+.gap-lab .gap-view {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  padding: 22px 0; overflow: hidden; background: radial-gradient(#ffffff0c 1.2px,transparent 1.5px) 0 0/8px 8px, #222733;
+}
+.gap-result { display: flex; gap: 12px; align-items: baseline; font-size: 20px; font-weight: 800; }
+.gap-result strong { font: italic 900 clamp(52px,5vw,78px)/1 Arial,sans-serif; color: var(--yellow); letter-spacing: -.05em; }
+.site .gap-view p { color: white; font-weight: 700; padding: 0 12px; margin: 0 auto; text-wrap: balance; }
+.gap-view small { color: #c4cddc; font-size: 13px; margin-top: 5px; }
+.gap-road {
+  --car: clamp(42px, 5.6vw, 78px); position: relative; height: 112px; width: 100%; margin: 19px 0;
+  background: linear-gradient(180deg,#262e3f,#484f5d 24%,#464e5c 80%,#2e3442);
+  border-block: 4px solid #9fa8af; box-shadow: 0 5px #0f1218, 0 -4px #0f1218;
+}
+.gap-road::before, .gap-road::after { content: ""; position: absolute; width: 100%; height: 3px; left: 0; }
+.gap-road::before { top: 9px; background: #ffda4b; box-shadow: 0 80px 0 #f0eee4; }
+.gap-road::after { bottom: 24px; background: repeating-linear-gradient(90deg,#f2f4ef 0 35px,transparent 35px 68px); }
+[data-scene]:not([data-scene=freeway]) .gap-road::after { background: #f7f7ee; box-shadow: 0 5px #f7f7ee; }
+[data-scene]:not([data-scene=freeway]) .gap-road::before { background: #f7f7ee; }
+.gap-track { position: absolute; inset: 42% calc(var(--car)*1.25 + 8px) auto calc(var(--car)*1.25 + 8px); }
+.gap-track span { position: absolute; left: calc((100% - var(--gap))/2); top: -1px; width: var(--gap); height: 3px; background: var(--yellow); }
+.gap-track span::before, .gap-track span::after {
+  content: ""; position: absolute; left: 1px; top: -5px; width: 10px; height: 10px;
+  border: solid var(--yellow); border-width: 0 0 3px 3px; transform: rotate(45deg);
+}
+.gap-track span::after { left: auto; right: 1px; transform: rotate(-135deg); }
+.gap-car {
+  position: absolute; right: calc((100% + var(--gap))/2); width: var(--car); aspect-ratio: 2.11; transform: translateY(-50%);
+  background: linear-gradient(#ffab7e,#ff543b 17%,#e73220 75%,#9a1918); border: 2px solid #191d28;
+  border-radius: 14% 25% 25% 14% / 28% 38% 38% 28%; box-shadow: 0 5px #171e2a8c, 1px 0 8px #fff4;
+}
+.gap-car.ahead { left: calc((100% + var(--gap))/2); right: auto; background: linear-gradient(#e9ffff,#8cd7fa 19%,#318ec9 81%,#1f5b86); }
+.gap-car::before {
+  content: ""; position: absolute; inset: 5% 20% 5% 9%; border-radius: 24% 35% 35% 24%;
+  background: linear-gradient(125deg,#162334 34%,#72b1d3 36%,#37536b 48%,#142038 52%); border: 1px solid #2a3141;
+}
+.gap-car::after {
+  content: ""; position: absolute; inset: 4% 38% 4% 22%; border-radius: 22%;
+  background: #fff5d9; box-shadow: inset 0 -3px 0 #171d3426;
+}
+.gap-car.ahead::after { background: #79cafa; }
+[data-size=large] .gap-car:not(.ahead) { width: calc(var(--car)*1.24); border-radius: 8%; }
+[data-size=large] .gap-car:not(.ahead)::before { inset: 4% 6%; border-radius: 12%; }
+[data-size=large] .gap-car:not(.ahead)::after { inset: 1% 19% 1% 0; border-radius: 5%; background: repeating-linear-gradient(90deg,#f5efe0 0 5px,#cfd4d4 5px 6px); }
+@media (prefers-reduced-motion:no-preference) {
+  .gap-car { transition: left .38s ease, right .38s ease; }
+  .gap-track span { transition: width .38s ease, left .38s ease; }
+}
+.site .gap-links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 22px; font: 700 16px/1.6 var(--sans); }
+.site .gap-links a { text-decoration: underline; text-underline-offset: .22em; }
+.site .gap-links a:hover { text-decoration-thickness: 3px; }
+.site .gap-examples { border-collapse: collapse; width: 100%; text-align: center; background: white; font-variant-numeric: tabular-nums; }
+.site .gap-examples caption { text-align: left; font-size: 15px; padding: 0 0 14px; }
+.site .gap-examples :is(td,th) { padding: 10px 4px; border-bottom: 1px solid #d7dce2; }
+.site .gap-examples thead { background: #183250; color: white; }
+.site .gap-examples tbody tr:nth-child(even) { background: #f2f6fa; }
+@media(max-width:900px) {
+  .site .gap-lab { grid-template-columns: 1fr; }
+  .gap-lab .gap-controls { padding: 18px; }
+  .gap-lab .gap-view { padding: 15px 0; }
+  .gap-road { margin: 14px 0; }
+}
+@media(max-width:400px) {
+  .site .gap-lab button { font-size: 14px; }
+  .site .gap-lab .gap-controls { padding: 14px; }
+  .site .gap-view p { font-size: 14px; }
+  .gap-road { --car: 37px; }
+}

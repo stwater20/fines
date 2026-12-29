@@ -93,7 +93,7 @@
 
 - [**晴空集星**](https://fines.sectools.tw/play/?mode=stars)適合初次上路的玩家。繫好安全帶，沿中正路經過星燈夜市和中正商圈，打左方向燈，左轉復興路前往號誌塔。雷達會提示方向，市區油門輔助會把加速上限控制在時速 30 公里，接近轉彎時降到 18 公里。紅燈和行人仍要自己停讓。依序開過三顆星可解鎖貓耳車「橘子汽水號」。接到罰單後，當趟已收集的星星會保留。
 - **自由探索**是預設模式。逛夜市、上國道，收集違規罰單卡。網站的[違規圖鑑](https://fines.sectools.tw/violations/)支援關鍵字與法條搜尋，點「遊戲收藏」會顯示同一瀏覽器裡已收集的罰單。
-- [雪山隧道試駕](https://fines.sectools.tw/play/?mode=tunnel)會從國道 5 號入口前出發。按 `B` 繫安全帶，按住 `W` 或手機油門，遊戲會輔助限速至時速 80 公里，出洞後減速。全程保持車道、車距與合規車速，就能獲得「雪隧好駕駛」成就。抵達頭城後可以開回晴空市，也能在自由探索中從忠孝東路自行開上國道 5 號。
+- [雪山隧道試駕](https://fines.sectools.tw/play/?mode=tunnel)會從國道 5 號入口前出發。按 `B` 繫安全帶，按住 `W` 或手機油門，遊戲會輔助限速至時速 80 公里，出洞後減速。全程保持車道、車距與合規車速，就能獲得「雪隧好駕駛」成就。抵達頭城後會顯示每 100 公尺的駕駛紀錄、車速與最短車距。答對三題能取得「雪隧達人」成就。可以開回晴空市，也能在自由探索中從忠孝東路自行開上國道 5 號。
 - 遊戲將雙向隧道縮短至 300 公尺，沿途紅色消防栓箱相隔 50 公尺，供練習估算車距。實際道路請依現場標誌、號誌與管制措施行駛，詳見[高公局雪山隧道常見問題](https://www.freeway.gov.tw/Publish.aspx?cnid=3814&p=126)。
 - **守法挑戰**要在遊戲內累積 500 公尺的合格里程。繫上安全帶，在速限內沿車道前進，注意儀表顯示的下一個路口燈號和倒數。停車等候不會扣分，違規被舉發時里程歸零。完成後解鎖「晴空特仕版」並回到自由探索。
 - 駕駛中按 `Tab` 或點手機的選單即可切換模式。挑戰進度只計當次遊玩，車庫、成就和罰單收藏會保存在瀏覽器。
@@ -134,6 +134,7 @@
 | [交通學院](https://fines.sectools.tw/learn/) | 一張罰單的旅程、罰鍰 vs 罰金、迷思破解翻牌卡、「罰多少？」快問快答 |
 | [交通數據](https://fines.sectools.tw/stats/) | 歷年交通事故、死亡、行人與酒駕、取締件數的互動圖表與分析，每張圖都附數據表與出處 |
 | [排行榜](https://fines.sectools.tw/ranking/) | 白天、夜晚、雨天各自最常見的肇事原因、全年罰單排行，以及這台裝置上的遊戲紀錄排行 |
+| [安全車距試算](https://fines.sectools.tw/guides/safe-following-distance/) | 依車種、時速試算一般國道車距，並對照[雪山隧道速限與特殊車距規定](https://fines.sectools.tw/guides/hsuehshan-tunnel/) |
 | [交通專題](https://fines.sectools.tw/guides/) | 2026 年 12 月 31 日交通新制、民眾檢舉、台灣三寶、機車停等區與兩段式左轉、行人優先 |
 
 [未禮讓行人罰多少？](https://fines.sectools.tw/violations/pedestrian-yield/)的金額、車種、再犯條件及政府附表頁碼由 `tools/build.py` 的 `build_violation` 產生。更動裁罰基準時請同步檢查 `tools/violations_data.py`、遊戲模擬金額及測試，並在實際查核後調整 `tools/notices.py` 的 `REVIEWED` 日期。
@@ -175,6 +176,7 @@ fines/
 │   ├── taipei_map.py           #   把 OpenStreetMap 轉成信義區地圖資料
 │   ├── rank_data.py            #   排行榜的名稱、分類與說明
 │   ├── learn_page.py           #   交通學院內容
+│   ├── distance.py             #   雪隧、車距試算與對照表，互動邏輯在 assets/js/distance.js
 │   └── guides_data.py          #   專題內容
 ├── assets/
 │   ├── css/site.css            # 網站樣式與設計變數（:root）

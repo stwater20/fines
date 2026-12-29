@@ -1435,6 +1435,7 @@ body.is-touch #ui #st-lamp { display: none; }
 /* 五個分頁：窄螢幕與橫向手機只留短名 */
 @media (max-width: 760px), (max-height: 480px) { #ui .seg .lg { display: none; } }
 
+
 /* ---------------------------------------------------------------- 駕駛座視角 */
 #ui .view-btn { display: none; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 22px; color: var(--hud-fg); font: 700 14px/1 var(--sans); cursor: pointer; pointer-events: auto; }
 #ui .view-btn .ico { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -1529,3 +1530,37 @@ body.cockpit.is-touch #ui .cluster { display: none; }
   #ui.xinyi .nv-light { grid-column: 1 / -1; justify-self: start; padding: 4px 7px; }
   #ui.xinyi .nv-goal { font-size: 12px; }
 }
+
+/* The report is only shown after stopping in Toucheng. */
+#ui .gap-alert :is(.tour-route b,.qc-b b) { color: #ff9388; }
+#ui .trip-panel {
+  --trip-pad: clamp(14px,3vw,24px);
+  width: min(510px,94vw); max-height: 92dvh; overflow: auto; overscroll-behavior: contain; touch-action: pan-y;
+  padding: 0 var(--trip-pad) 20px; color: #182231; background: #fffdf4;
+}
+#ui .trip-panel .finish-mark {
+  display: block; margin: 0 calc(-1 * var(--trip-pad)) 12px; transform: none; padding-block: 7px;
+  background: repeating-linear-gradient(-55deg, #242632 0 10px, #1c1d26 10px 20px);
+  font-size: 17px; letter-spacing: .14em;
+}
+#ui .trip-panel h2 { margin: 0; font: 900 25px/1.4 var(--sans); }
+#ui .trip-panel p { margin: 4px auto; font: 500 15px/1.55 var(--sans); }
+#ui .trip-summary { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1em; margin: 12px 0; font-size: 14px; }
+#ui .trip-summary b { font: 900 1.3em/1.5 var(--sans); color: #105b51; font-variant-numeric: tabular-nums; }
+#ui .trip-sectors { display: grid; grid-template-columns: repeat(3,1fr); gap: 5px; list-style: none; padding: 0; margin: 0; }
+#ui .trip-sectors li { color: #125247; padding: 7px 2px 9px; background: #e4f3eb; border-top: 4px solid #1c876d; }
+#ui .trip-sectors .review { color: #92350c; background: #ffebd0; border-color: #d96a17; }
+#ui .trip-sectors small { font: 700 12px/1.5 var(--sans); }
+#ui .trip-sectors b { display: block; font: 800 14px/1.45 var(--sans); text-wrap: balance; }
+#ui .trip-quiz { margin-top: 16px; padding-top: 14px; border-top: 2px dashed #bdc2bf; }
+#ui .trip-quiz h3 { font: 800 16px/1.5 var(--sans); margin: 0 0 8px; text-wrap: balance; }
+#ui .trip-quiz > div { display: flex; gap: 8px; }
+#ui .trip-quiz button {
+  flex: 1; padding: 8px 0; font: 800 16px/1.45 var(--sans); min-height: 44px; cursor: pointer;
+  border-radius: 7px; background: white; border: 2px solid #172432; color: inherit;
+}
+#ui .trip-quiz button:enabled:is(:hover,:focus-visible) { background: var(--acid); }
+#ui .trip-quiz button:disabled { cursor: default; border-color: #ccd0d7; color: #53637a; }
+#ui .trip-quiz button.right { background: #116254; color: white; border-color: #116254; }
+#ui .trip-quiz a { display: inline-block; font: 700 14px/2 var(--sans); color: #154fb1; text-decoration: underline; }
+#ui .trip-panel form { margin-top: 10px; flex-wrap: wrap; }

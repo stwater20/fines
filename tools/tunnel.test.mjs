@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BORE, HALF_BORE, SPOT, RETURN, PORTAL, EXIT, PLAZA, JUNCTION, CRUISE,
-  mountainRoad, leadPose, TunnelTrip
+  mountainRoad, leadPose, TunnelTrip, paceSpeed, TUNNEL_GAP, TUNNEL_QUIZ
 } from '../assets/js/game/hsuehshan.js';
 import { ACHIEVEMENTS, defaultStats } from '../assets/js/game/progress.js';
 
@@ -55,6 +55,7 @@ test('belt, distraction, lane change, following distance, speed and direction af
     tick(trip, PORTAL + 1);
     const warning = tick(trip, PORTAL + 50, SPOT.z, changes, gap).warning;
     assert.match(warning, pattern);
+    tick(trip, PORTAL + 101);
     tick(trip, EXIT - 1);
     assert.equal(tick(trip, EXIT + 1).result.mistake, warning);
   }
@@ -89,4 +90,52 @@ test('lead car holds its lane in the tube and joins the ring heading north', () 
   }
   assert.equal(prev.h, -Math.PI);
   assert.ok(prev.x < JUNCTION && prev.z < -30);
+});
+
+test('three report sectors keep independent first warnings and measured extrema', () => {
+  const trip = new TunnelTrip();
+  tick(trip, PORTAL, SPOT.z, { kmh: 74 }, Infinity);
+  tick(trip, PORTAL + 99.99, SPOT.z, { kmh: 75 }, 74);
+  tick(trip, PORTAL + 100, SPOT.z, { kmh: 80 }, 49);
+  tick(trip, PORTAL + 175, SPOT.z, { lights: false }, 45);
+  tick(trip, PORTAL + 200, SPOT.z, { lights: false }, 55);
+  tick(trip, EXIT, SPOT.z, { kmh: 86 }, 67);
+  const report = tick(trip, EXIT + 1).result;
+  assert.deepEqual(report.sectors, ['', '請拉開車距', '請開頭燈']);
+  assert.deepEqual([report.low, report.high, report.closest], [74, 86, 45]);
+  for (const x of [PORTAL, PORTAL + 150, EXIT]) tick(trip, x, SPOT.z, {}, Infinity);
+  const fresh = tick(trip, EXIT + 1).result;
+  assert.deepEqual(fresh.sectors, ['', '', '']);
+  assert.equal(fresh.closest, Infinity);
+  tick(trip, PORTAL);
+  tick(trip, EXIT);
+  assert.equal(tick(trip, EXIT + 1).result, null);
+});
+
+test('the moving lead brakes, restores speed and leaves a safe margin for the assisted run', () => {
+  for (const dt of [.05, 1/60, 1/120]) {
+    let x = SPOT.x, v = 0, lead = x + 53, low = Infinity, high = 0;
+    while (x < EXIT) {
+      const speed = paceSpeed(lead - PORTAL);
+      low = Math.min(low, speed); high = Math.max(high, speed);
+      v = Math.min(CRUISE, (v + 11 * (1 - v/54) * dt) * (1 - .16*dt));
+      x += v * dt;
+      lead += speed * dt;
+      if (x >= PORTAL) assert.ok(lead - x - 6 >= TUNNEL_GAP);
+    }
+    assert.equal(low * 3.6, 72);
+    assert.equal(high, CRUISE);
+  }
+});
+
+test('each Toucheng question has one answer and the badge requires all three', () => {
+  const stats = defaultStats();
+  const badge = ACHIEVEMENTS.find(a => a.id === 'tunnel-quiz');
+  assert.deepEqual(TUNNEL_QUIZ.map(q => q.choices[q.answer]), ['50 m', '20 m', '不能']);
+  for (const q of TUNNEL_QUIZ) {
+    assert.equal(badge.check({stats}), false);
+    assert.equal(q.choices.length, new Set(q.choices).size);
+    stats.tunnelAnswers++;
+  }
+  assert.equal(badge.check({stats}), true);
 });

@@ -4,7 +4,55 @@ import * as THREE from 'three';
 import { Geo, box, beam, cyl, plum, text, arrow, rr, TW, rng } from './kit.js';
 import { PORTAL, EXIT, BORE, HALF_BORE, JUNCTION, PLAZA } from './hsuehshan.js';
 
+// The rows of lamps reflect at a different point for each camera angle.
+// Two flat strips share a shader. No scene copy or per-lamp light sources.
+function tunnelFloor() {
+  const floor = new Geo();
+  for (const z of [BORE, -BORE]) {
+    const a = z - HALF_BORE, b = z + HALF_BORE;
+    floor.quad([PORTAL,.05,a], [PORTAL,.05,b], [EXIT,.05,b], [EXIT,.05,a]);
+  }
+  return floor.mesh(new THREE.ShaderMaterial({
+    uniforms: { bounds: { value: new THREE.Vector3(PORTAL, EXIT, BORE) } },
+    vertexShader: `varying vec3 pos;
+      void main(){ pos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `uniform vec3 bounds;
+      varying vec3 pos;
+      void main(){
+        float side = sign(pos.z) * bounds.z;
+        float edge = abs(pos.z - side);
+        float entry = 1.0 - smoothstep(0.0, 28.0, min(pos.x-bounds.x,bounds.y-pos.x));
+        float tracks = smoothstep(.12,.46,abs(abs(edge-2.5)-.83));
+        vec3 base = mix(vec3(.027,.036,.056),vec3(.06,.071,.092), entry);
+        base *= .86 + .14*tracks;
+        base += vec3(.017,.03,.028) * smoothstep(3.4,5.2,edge);
+        vec2 lamp = pos.xz + (pos.xz-cameraPosition.xz)*(6.55 / max(.6,cameraPosition.y-.05));
+        float rail = abs(abs(lamp.y-side)-4.34);
+        float falloff = 1.0/(1.0+.018*dot(lamp-pos.xz,lamp-pos.xz));
+        float glow = 1.0/(1.0+rail*rail*1.6);
+        float lampRow = .78 - .22*cos((lamp.x-bounds.x)*1.256637);
+        base += vec3(.16,.098,.047) * lampRow * glow * falloff;
+        gl_FragColor = vec4(base,1.0);
+      }`
+  }));
+}
+
+// Axial jet fans, baked into the same mesh as the concrete vault.
+function fan(geo, x, z) {
+  const ring = (dx, r, i) => [x+dx, 7.12+Math.cos(i*Math.PI/8)*r, z+Math.sin(i*Math.PI/8)*r];
+  for (let i=0;i<16;i++) {
+    geo.quad(ring(-2,.58,i),ring(2,.58,i),ring(2,.58,i+1),ring(-2,.58,i+1),undefined,i<5||i>11 ? 0x415368 : 0x82939f);
+    for (const end of [-2,2]) {
+      geo.quad(ring(end,.58,i),ring(end,.48,i),ring(end,.48,i+1),ring(end,.58,i+1),undefined,0xc3cac8);
+      geo.tri(ring(end,0,0),ring(end,.48,i),ring(end,.48,i+1),0x0d1927);
+      if (i%2===0) beam(geo,ring(end*1.01,.1,i+2),ring(end*1.01,.47,i),.074,0x405461);
+    }
+  }
+  for (const dx of [-1.4,1.4]) box(geo,x+dx,8,z,.15,1.65,.15,0x657178);
+}
+
 export function buildTunnel(scene, B, S, colliders) {
+  scene.add(tunnelFloor());
   const lining = new Geo(), R = rng(60316);
   const arch = (x, center, r, i) => [x, 2.6 + Math.sin(i * Math.PI / 20) * r, center + Math.cos(i * Math.PI / 20) * r];
   const panel = (id, zh, en, route = false) => S.region('hs-' + id, 416, 112, (g, w, h) => {
@@ -69,7 +117,20 @@ export function buildTunnel(scene, B, S, colliders) {
         for(let y=.25;y<2.9;y+=.64) box(lining,x-d*.11,y,z+side*7.25,.11,.32,.67,0xffc220);
         S.rect(x-.38*d, 6.7, z+side*2.5, 1.32, 1.32, front, dir===d ? open : closed);
       }
+      // Cast-concrete lintel and teal trim above each tube.
       box(lining,x+.65*d,12.93,z,1.9,.35,16.1,0x495857);
+      box(lining,x-.15*d,12.7,z,.3,.13,16,0x007b70);
+      for (const s of [-1,1]) {
+        box(lining,x-.09*d,11.34,z+6.29*s,.16,2.88,.055,0xa8b9b9);
+        box(lining,x-.17*d,11.33,z+6.87*s,.34,.6,.28,0x526369);
+        box(lining,x-.36*d,11.24,z+6.87*s,.06,.34,.21,[2.6,1.8,.8]);
+      }
+      const wing = z + dir*8;
+      for (let n=0;n<6;n++) {
+        const h = 12.6-n*1.68;
+        box(B.solidNS,x+d*.81,h/2,wing+dir*(n*2+1),1.6,h,2.02,n%2 ? 0x728381 : 0x81908a);
+        box(B.solidNS,x+d*.56,h,wing+dir*(n*2+1),2.1,.52,2.09,0x3d7953);
+      }
       S.rect(x-.26*d,11.18,z,10.2,2.73,front,dir===d ? entrance : (d===1 ? inbound : outbound),.32);
     }
     // Two parallel luminaire rails, service ducts and an arched concrete vault.
@@ -97,9 +158,19 @@ export function buildTunnel(scene, B, S, colliders) {
         box(lining,x,6.6,z+side*4.34,bright ? 3.7 : 2.35,.15,.33,[3.6,2.38,1.25]);
       }
     }
-    // Alternating bright and dark road surface under each pair of lights.
-    for(let x=PORTAL;x<EXIT;x+=5) {
-      for(let i=0;i<5;i++) strip(x+i,x+i+1,z-HALF_BORE,2*HALF_BORE,[0x343c4d,0x3c4251,0x414653,0x3c4251,0x343c4d][i],.05);
+    for (const d of [37, 148, 255]) {
+      for (const side of [-1,1]) fan(lining, start+d*dir, z+side*1.16);
+    }
+    for (let x=PORTAL+2.5;x<EXIT;x+=5) box(lining,x,.108,z,.2,.04,.16,[1.6,1.7,1.65]);
+    // Two groups of three pavement chevrons, 50 game metres apart.
+    for (const d of [25,75,125,175,225,275]) {
+      const x = start + d*dir;
+      for (const lane of [z-2.5,z+2.5]) {
+        for (const s of [-1,1]) {
+          const edge = lane+1.15*s;
+          lining.quad([x,.087,lane],[x-1.8*dir,.087,edge],[x-2.4*dir,.087,edge],[x-.6*dir,.087,lane],undefined,0xd0d5c8);
+        }
+      }
     }
     for (let d=25; d<EXIT-PORTAL; d+=50) {
       const x = start + dir*d;
@@ -107,8 +178,12 @@ export function buildTunnel(scene, B, S, colliders) {
       box(lining,x,2.37,z+dir*5.7,.92,.13,.09,[3,.21,.08]);
       box(lining,x,1.55,z+dir*5.725,.56,.16,.05,0xfff2e2);
       box(lining,x,1.55,z+dir*5.725,.16,.56,.055,0xfff2e2);
+      box(lining,x-.39*dir,1.15,z+dir*5.71,.08,.36,.07,0x232e37);
+      box(lining,x,2.15,z+dir*5.73,1.1,.07,.08,0x7b2224);
       // Vertical safety beacons on the cross-passage side.
       box(lining,x,1.5,z-dir*6.05,1.65,2.5,.32,0x14665c);
+      box(lining,x,1.52,z-dir*5.84,1.32,2.32,.13,0x354b55);
+      box(lining,x,1.46,z-dir*5.75,.92,.08,.11,0xb7ebd5);
       box(lining,x,2.88,z-dir*5.93,1.65,.27,.58,[.12,2.1,1.2]);
     }
     for (const d of [70,205]) {
@@ -162,6 +237,13 @@ export function buildTunnel(scene, B, S, colliders) {
   S.rect(JUNCTION-16,5.7,3,6.1,1.64,-Math.PI/2,entrance);
   box(B.solid,JUNCTION-16,3.1,7,.18,6.2,.18,0x687982);
   box(B.solid,JUNCTION-16,6.1,4,.15,.15,6.2,0x687982);
+  // Baked bounce from the amber strips softens the faceted ceiling.
+  for (let i=0;i<lining.p.length;i+=3) {
+    const x=lining.p[i], y=lining.p[i+1], edge=Math.abs(Math.abs(lining.p[i+2])-BORE);
+    if (x<=PORTAL || x>=EXIT || y<2.7 || edge>HALF_BORE+.01) continue;
+    const glow=.095/(1+((edge-4.34)**2+(y-6.6)**2)*.7);
+    lining.c[i]+=glow; lining.c[i+1]+=glow*.65; lining.c[i+2]+=glow*.28;
+  }
   const material = new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
   scene.add(lining.mesh(material,{receive:false}));
 }

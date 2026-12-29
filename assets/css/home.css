@@ -202,3 +202,8 @@ html:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 376px) {
   .home .role-links a { font-size: 14px; flex-direction: column; gap: 3px; padding-block: 6px; }
 }
+.home .hero-links { flex-wrap: wrap; gap: 0 clamp(12px, 2vw, 26px); }
+@media (max-width: 390px) {
+  .home .hero-links a { gap: 4px; font-size: 14px; }
+  .home .hero-links svg { display: none; }
+}

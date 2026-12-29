@@ -1,7 +1,7 @@
 // NPC traffic (cars, scooter swarms, garbage truck, 三寶) and pedestrians.
 // Vehicles follow lanes, obey the signals, turn at junctions (yielding to oncoming traffic and people) and are
 // drawn by the instanced fleets in fleet.js: `car` objects are plain data, draw() turns them into instances.
-import { PORTAL, EXIT, PLAZA, JUNCTION, BORE, HALF_BORE, leadPose } from './hsuehshan.js';
+import { PORTAL, EXIT, PLAZA, JUNCTION, BORE, HALF_BORE, leadPose, paceSpeed } from './hsuehshan.js';
 import { makeGarbage, makeLabel, setIndicators } from './vehicles.js';
 import { LINES, HALF, RING_IN, G, getIx, lightFor, lightLeft, STOP, BOX1 } from './layout.js';
 import { laneList, laneVec, nextJunction, exitsAt, turnPath, uTurnPath, along } from './routes.js';
@@ -159,15 +159,19 @@ export class Traffic {
     if (!near) return;
     const start = dir > 0 ? PORTAL : EXIT;
     if (!lead.mesh.visible && !lead.departed && (p.x - start) * dir < 0 && p.vf > 0) {
-      lead.along = p.x + 74 * dir;
+      // Leave room for an already moving car approaching from the city.
+      lead.along = p.x + (p.vf > 5 ? 80 : 53) * dir;
       lead.lane = dir * (BORE + (Math.abs(p.z) > BORE ? 2.45 : -2.45));
       lead.dir = dir;
-      lead.v = 21;
+      lead.v = paceSpeed(0);
       lead.mesh.visible = true;
       this.cars.push(lead);
     }
     if (!lead.mesh.visible) return;
-    lead.along += dt * 21 * dir;
+    const speed = paceSpeed((lead.along - start) * dir);
+    lead.brake = speed < lead.v;
+    lead.v = speed;
+    lead.along += dt * lead.v * dir;
     Object.assign(lead, leadPose(lead.along, lead.lane, dir));
     if (lead.z < -120 || lead.x > PLAZA + 105) this.resetLead(true);
   }
@@ -479,9 +483,10 @@ export class Traffic {
       if (!vis) continue;
       const h = c.h + (c.yawOff || 0), two = c.kind === 'scooter', unlit = c.sanbao?.type === 'dark';
       if (!c.mesh?.position) {
+        const tube = c.tunnel && c.x >= PORTAL && c.x <= EXIT;
         const L = blink && (c.ind & 1) ? 2.6 : 0.42, R = blink && (c.ind & 2) ? 2.6 : 0.42;
         const lean = c.path && two ? (c.pathTurn === 'left' ? -0.18 : 0.18) : 0;
-        F[c.model].put(c.x, 0, c.z, h, { c1: c.c1, c2: c.c2, c3: c.c3, lamp: [unlit ? 0.3 : head, c.brake ? 3.2 : unlit ? 0.25 : tail, L, R], pitch: c.brake && c.v > 2 ? 0.02 : 0, roll: lean });
+        F[c.model].put(c.x, 0, c.z, h, { c1: c.c1, c2: c.c2, c3: c.c3, lamp: [unlit ? 0.3 : tube ? 2.5 : head, c.brake ? 3.2 : unlit ? 0.25 : tube ? 1.4 : tail, L, R], pitch: c.brake && c.v > 2 ? 0.02 : 0, roll: lean });
       }
       if (fx) {
         fx.blob(c.x, c.z, h, c.width + 0.25, c.half + 0.25, two ? 0.3 : 0.42);
