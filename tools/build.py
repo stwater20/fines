@@ -22,7 +22,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from notices import NOTICES, REVIEWED, TABLE
+from notices import NOTICES, ONLINE_RELEASE, REVIEWED, TABLE
 from violations_data import VIOLATIONS, PLAYABLE, CATEGORIES, LAW_PCODE, SEARCH_ALIASES, REAL_LIFE, rarity  # noqa: E402
 import distance
 from guides_data import GUIDES as OTHER_GUIDES
@@ -322,15 +322,15 @@ def gap_links(prefix, current=""):
 
 def build_home():
     prefix = ""
-    desc = "罰單物語是台灣 3D 交通教育遊戲。開車穿越雪山隧道、試算國道車距、騎機車或當行人觀察違停。可查闖紅燈、超速、未禮讓行人等違規的法條與罰鍰。"
+    desc = "罰單物語是台灣 3D 交通教育遊戲，可單機或多人即時連線。開車穿越雪山隧道、試算國道車距、騎機車或當行人觀察違停。可查闖紅燈、超速、未禮讓行人等違規的法條與罰鍰。"
     title = f"{SITE_NAME}｜3D 開放世界交通違規遊戲 × 台灣罰單圖鑑"
     ld = [{
         "@context": "https://schema.org", "@type": "WebSite", "name": SITE_NAME, "alternateName": SITE_EN,
         "url": BASE_URL + "/", "inLanguage": "zh-TW", "description": desc,
-        "publisher": PUBLISHER, "author": AUTHOR, "datePublished": PUBLISHED, "dateModified": max(REVIEWED, distance.CHECKED),
+        "publisher": PUBLISHER, "author": AUTHOR, "datePublished": PUBLISHED, "dateModified": max(REVIEWED, distance.CHECKED, ONLINE_RELEASE),
     }, dict(PUBLISHER, **{"@context": "https://schema.org"}), {
         "@context": "https://schema.org", "@type": "VideoGame", "name": SITE_NAME, "url": BASE_URL + "/play/",
-        "genre": ["Driving", "Open world", "Educational"], "gamePlatform": "Web browser",
+        "genre": ["Driving", "Open world", "Educational"], "gamePlatform": "Web browser", "playMode": ["SinglePlayer", "MultiPlayer"],
         "applicationCategory": "Game", "operatingSystem": "Any", "inLanguage": "zh-TW",
         "description": desc, "image": BASE_URL + "/assets/img/og.png",
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "TWD"},
@@ -382,6 +382,9 @@ def build_home():
     <nav class="drive-modes" aria-label="選擇駕駛模式，直接開始遊戲">
       <a href="play/?mode=free" class="mode free-drive">
         {use("i-city")}<strong>自由探索</strong><span>開車走遍晴空市</span>{use("i-play")}
+      </a>
+      <a href="play/?mode=online" class="mode convoy-link">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 5a3.5 3.5 0 0 1 0 7m2 2a5 5 0 0 1 4 5v1"/></svg><strong>多人連線</strong><span>公開地圖・即時罰單榜</span>{use("i-play")}
       </a>
       <a href="taipei/" class="mode">
         <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 1v4M9.5 5h5l-.6 3h-3.8zM9 8h6l-.8 4H9.8zM8.6 12h6.8l-.9 4H9.5zM8.5 16h7L17 22H7z"/></svg><strong>真實台北</strong><span>坐上駕駛座逛信義區</span>{use("i-play")}
@@ -438,7 +441,7 @@ def build_home():
       <img src="{asset('assets/img/hero-game-960.jpg')}" width="960" height="600" alt="晴空市中正路的遊戲畫面">
       <p>先繫上安全帶！第一次來，可以選「晴空集星」，照雷達上的星星走，依序開過夜市、商圈和號誌塔。市區有油門輔助，記得自己打方向燈、煞車停等紅燈。天黑、下雨或進隧道前，先開頭燈。<br>想自己逛就選「自由探索」，也能挑戰連續守法駕駛 500 公尺。遇到警車攔停，依提示停車收單，再到<a href="violations/">違規圖鑑</a>查原因。</p>
     </div>
-    <p class="role-how"><a href="ride/">星港夜騎</a>　跟著導航騎過 4.8 公里的晴空高架。按 A、D 變換車道，W 油門，S 煞車，C 切換巡航跟車。<br><a href="taipei/">真實台北</a>　依開放街圖重建的信義區。從市府路出發，跟著導航開到台北 101、國父紀念館等地標，按 G 換目的地，按 C 切換駕駛座與車外視角。<br><a href="play/?mode=tunnel">雪山隧道</a>　繫好安全帶，按住油門往頭城。隧道內保持車道，小型車與前車至少相距 50 公尺。遊戲路程已縮短。<br><a href="play/?role=scooter">機車上路</a>　按 B 或點「安全帽」戴好再出發。看到兩段左轉標誌，先直行到待轉區。<a href="violations/#scooter">看機車罰單</a><br><a href="play/?role=walk">行人檢舉</a>　W／S 前後走，A／D 轉向。靠近紅標車，面向目標按 R 或點「檢舉」。只記錄遊戲成績。</p>
+    <p class="role-how"><a href="play/?mode=online">多人連線</a>　在晴空市或<a href="play/?mode=online&amp;map=taipei">真實台北</a>與其他玩家一起上路。全站最多 16 人，優先顯示同地圖最近的 8 位。額滿時可繼續玩單機。點「罰單排行」看同地圖金額榜、切換身分或返回單機。<br><a href="ride/">星港夜騎</a>　跟著導航騎過 4.8 公里的晴空高架。按 A、D 變換車道，W 油門，S 煞車，C 切換巡航跟車。<br><a href="taipei/">真實台北</a>　依開放街圖重建的信義區。從市府路出發，跟著導航開到台北 101、國父紀念館等地標，按 G 換目的地，按 C 切換駕駛座與車外視角。<br><a href="play/?mode=tunnel">雪山隧道</a>　繫好安全帶，按住油門往頭城。隧道內保持車道，小型車與前車至少相距 50 公尺。遊戲路程已縮短。<br><a href="play/?role=scooter">機車上路</a>　按 B 或點「安全帽」戴好再出發。看到兩段左轉標誌，先直行到待轉區。<a href="violations/#scooter">看機車罰單</a><br><a href="play/?role=walk">行人檢舉</a>　W／S 前後走，A／D 轉向。靠近紅標車，面向目標按 R 或點「檢舉」。只記錄遊戲成績。</p>
     <div class="modes" hidden>
       <button type="button" aria-controls="keyboard">鍵盤操作</button>
       <button type="button" aria-controls="touch">手機操作</button>
@@ -778,11 +781,11 @@ def build_ride():
 def build_play():
     prefix = "../"
     title = f"開始遊戲｜{SITE_NAME} 3D 開放世界交通違規遊戲"
-    desc = "沿國道 5 號穿越雪山隧道，從每 100 公尺的駕駛紀錄練習保持車距與車道。也能開車逛晴空市、收集星星、挑戰連續守法駕駛 500 公尺，或騎機車、當行人檢舉違停。"
+    desc = "可單機遊玩，也能多人即時連線，在晴空市或真實台北一起出發、查看即時罰單排行。沿國道 5 號穿越雪山隧道，從每 100 公尺的駕駛紀錄練習保持車距與車道。也能開車逛晴空市、收集星星、挑戰連續守法駕駛 500 公尺，或騎機車、當行人檢舉違停。"
     ld = [{
         "@context": "https://schema.org", "@type": "VideoGame", "name": SITE_NAME, "alternateName": SITE_EN,
         "url": BASE_URL + "/play/", "description": desc, "inLanguage": "zh-TW", "image": BASE_URL + "/assets/img/og.png",
-        "genre": ["Driving", "Open world", "Educational"], "gamePlatform": "Web browser", "playMode": "SinglePlayer",
+        "genre": ["Driving", "Open world", "Educational"], "gamePlatform": "Web browser", "playMode": ["SinglePlayer", "MultiPlayer"],
         "applicationCategory": "Game", "operatingSystem": "Any", "isAccessibleForFree": True,
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "TWD"},
         "publisher": PUBLISHER, "author": AUTHOR, "sameAs": [GITHUB_URL],
@@ -808,10 +811,16 @@ def build_play():
 </section>
 <script type="module">
 const loading = document.getElementById("loading");
+let online;
 try {{
+  if (new URLSearchParams(location.search).get("mode") === "online") {{
+    const {{ joinMap }} = await import("../assets/js/game/online.js");
+    online = joinMap("../{asset('assets/data/xinyi.json')}");
+  }}
   await import("../assets/js/game/main.js");
   loading.remove();
 }} catch (error) {{
+  online?.leave();
   console.error(error);
   loading.querySelector("p").textContent = "遊戲載入失敗，請檢查網路連線和瀏覽器的 WebGL 支援。";
   const retry = document.createElement("a");
@@ -823,7 +832,7 @@ try {{
 </body>
 </html>
 """
-    write("play/index.html", head(title=title, desc=desc, path="/play/", prefix=prefix, jsonld=ld, extra_head=game_head()) + body)
+    write("play/index.html", head(title=title, desc=desc, path="/play/", prefix=prefix, jsonld=ld, extra_head=game_head() + f'<link rel="stylesheet" href="../{asset("assets/css/online.css")}">\n') + body)
 
 
 def build_taipei():
@@ -1012,7 +1021,7 @@ def build_404():
 
 def build_notices():
     for slug, (name, kicker, intro, sections) in NOTICES.items():
-        updated = max(REVIEWED, distance.CHECKED) if slug == 'game-rules' else REVIEWED
+        updated = max(REVIEWED, ONLINE_RELEASE) if slug in ('game-rules', 'privacy') else REVIEWED
         path = f"/{slug}/"
         related = "".join(f'<a href="../{key}/">{info[0]}</a>' for key, info in NOTICES.items() if key != slug)
         copy = "".join(f'<section><h2>{e(heading)}</h2><p>{text}</p></section>' for heading, text in sections)
@@ -1042,8 +1051,10 @@ def build_sitemap():
     # Only emit dates for URLs with a recorded substantive update.
     changed = {"/", "/play/", "/guides/", "/game-rules/", "/violations/following-distance/"}
     changed.update(f"/guides/{g['slug']}/" for g in distance.GUIDES)
-    stamp = f"<lastmod>{distance.CHECKED}</lastmod>"
-    items = "\n".join(f"  <url><loc>{BASE_URL}{u}</loc>{stamp if u in changed else ''}</url>" for u in urls)
+    stamps = {u: f"<lastmod>{distance.CHECKED}</lastmod>" for u in changed}
+    for u in ("/", "/play/", "/privacy/", "/game-rules/"):
+        stamps[u] = f"<lastmod>{ONLINE_RELEASE}</lastmod>"
+    items = "\n".join(f"  <url><loc>{BASE_URL}{u}</loc>{stamps.get(u, '')}</url>" for u in urls)
     write("sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{items}\n</urlset>\n')
     write("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {BASE_URL}/sitemap.xml\n")
     write(".nojekyll", "")
@@ -1524,7 +1535,7 @@ def build_ranking():
     <p class="eyebrow">DAY · NIGHT · RAIN</p>
     <h1>{phr("白天、夜晚、雨天，台灣人最常栽在哪？")}</h1>
     <p class="lead">把 {R.YEAR} 年 {R.CASES:,} 件傷亡事故依時段和天氣重新排名，再和你在遊戲裡收到的罰單比一比。</p>
-    <nav class="chips" aria-label="章節"><a href="#real">真實事件</a><a href="#tickets">全年罰單</a><a href="#game">你的遊戲紀錄</a><a href="#method">資料說明</a></nav>
+    <nav class="chips" aria-label="章節"><a href="#real">真實事件</a><a href="#tickets">全年罰單</a><a href="#game">你的遊戲紀錄</a><a href="#method">資料說明</a><a href="../play/?mode=online#rank">連線看即時罰單榜 ↗</a></nav>
   </header>
   <ul class="s-tiles" aria-label="重點數字">{tiles}</ul>
   <section class="s-sec" id="real">
@@ -1539,7 +1550,7 @@ def build_ranking():
   </section>
   <section class="s-sec" id="game">
     <h2>{ORN}{phr("遊戲事件：你自己的排行")}</h2>
-    <p class="s-lead" id="mine-sum">紀錄只存在這台裝置的瀏覽器裡，不會上傳，也不和其他玩家比較。</p>
+    <p class="s-lead" id="mine-sum">這裡使用本機存檔，與多人連線期間的金額榜分開計算。</p>
     <div class="rk-grid">{game}</div>
     <p class="center more"><a class="btn-primary sm" href="../play/">{use("i-play")}<span>去晴空市開車</span></a></p>
   </section>

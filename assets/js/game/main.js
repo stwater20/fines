@@ -39,6 +39,7 @@ import { CONDITIONS, SANBAO, addRecord, conditionOf } from './conditions.js';
 
 /* ---------------- which map: 晴空市, or the real 信義區 (its page names the map file) ---------------- */
 const site = document.body.dataset.map ? await (await import('./xinyi.js')).openXinyi(document.body.dataset.map) : null;
+const online = document.body.dataset.online ? (await import('./online.js')).online : null;
 const worldMod = site ? { roadNameAt: site.roadNameAt } : cityMod;
 const roadInfo = site ? site.roadInfo : cityRoad, zoneAt = site ? site.zoneAt : cityZone, mountainRoad = site ? () => null : cityTunnel;
 
@@ -130,7 +131,7 @@ const input = {
 };
 const KEYMAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'space' };
 addEventListener('keydown', (e) => {
-  if (state.finish) return;
+  if (state.finish || (online && document.querySelector('.crew-dialog[open]'))) return;
   if (KEYMAP[e.code]) { input.keys[KEYMAP[e.code]] = true; e.preventDefault(); }
   else if (!e.repeat) input.tap(e.code);
   if (e.code === 'Tab') e.preventDefault();
@@ -166,6 +167,7 @@ const player = {
 };
 if (assist) Object.assign(player, SPOT);
 if (site) Object.assign(player, site.start);
+if (online) await online.spawn(player);
 let car = null;
 // 玩家車的煞車燈與倒車燈：煞車時尾燈大亮，倒車時亮白燈
 const TAIL_ON = new THREE.Color(4.2, 0.32, 0.28);
@@ -223,7 +225,7 @@ function selectMode(mode) {
   ui.setChallenge(challenge);
 }
 ui.onChangeMode = mode => {
-  if (site) { location.assign('../play/?mode=' + mode); return; }
+  if (site || online) { location.assign('../play/?mode=' + mode); return; }
   selectMode(mode);
   const url = new URL(location.href);
   if (mode === 'free') url.searchParams.delete('mode');
@@ -945,7 +947,10 @@ function handleTaps() {
     if (code === 'KeyM') { sound.setMuted(!sound.muted); ui.info(sound.muted ? '音效已關閉' : '音效已開啟'); }
     if (code === 'KeyL') { player.lights = !player.lights; sound.tick(); ui.info(player.lights ? '頭燈已開啟' : '頭燈已關閉'); }
     if (code === 'KeyN') changeTod();
-    if (code === 'KeyH') { if (!riding && save().skin === 'garbage') state.hornElise = 6; else sound.horn(); }
+    if (code === 'KeyH') {
+      if (online?.status === 'live') online.send('horn');
+      if (!riding && save().skin === 'garbage') state.hornElise = 6; else sound.horn();
+    }
     if (code === 'KeyR') {
       const r = traffic.report(player);
       if (r === 'none') ui.info('📹 附近沒有可以檢舉的三寶');
@@ -1142,6 +1147,8 @@ async function reachToucheng() {
   state.finish = state.paused = false;
 }
 
+const convoy = online ? (await import('./convoy.js')).connectWorld(scene, ui, player, sound, input) : null;
+
 /* ---------------- loop ---------------- */
 let last = performance.now(), blinkT = 0, blinkOn = false, mmT = 0, frames = 0;
 function frame(now) {
@@ -1151,7 +1158,10 @@ function frame(now) {
   if (choice !== 'auto') applyTier(tierOf(choice)); else if (!state.paused && !document.hidden) applyTier(governor.frame(now - last));
   last = now; ENV.time.value += dt; frames++;
   handleTaps();
-  if (!state.paused) world.time += dt; else sound.cabin(0, 0);
+  const driving = !state.paused && !convoy?.open;
+  if (online?.status === 'live') world.time = Math.max(0, (now - online.started) / 1000);
+  else if (driving) world.time += dt;
+  if (!driving) sound.cabin(0, 0);
   world.update(world.time, dt);
   world.knock.update(dt, player);
   applyTod(dt);
@@ -1160,10 +1170,10 @@ function frame(now) {
     camera.layers.set(0);
     orbit = 0;
   }
-  if (walking && !state.paused) {
+  if (walking && driving) {
     updateWalker(dt);
     traffic.update(dt, world.time, [player, ...parked], player);
-  } else if (!state.paused) {
+  } else if (driving) {
     updatePlayer(dt);
     traffic.condition = conditionOf(cur.night, cur.wet);
     traffic.update(dt, world.time, [player, police.active ? police : { x: 1e5, z: 1e5 }], player);
@@ -1234,6 +1244,7 @@ function frame(now) {
   blinkT += dt;
   const blink = (blinkT % 0.8) < 0.4;
   setIndicators(car, player.sigL, player.sigR, blink);
+  convoy?.update(now, dt, car, blink, state.paused && !state.garageCam && frames % 4 ? null : fx);
   if (car.userData.underglow) car.userData.underglow.material.color.setHSL((performance.now() / 5000) % 1, 1, 0.75);
   if (walking) walkingHint();
   else ui.setStatus({ belt: riding ? player.helmet : player.belt, phone: player.phone, sigL: player.sigL, sigR: player.sigR, blink, drunk: player.drunk, lights: player.lights, dark: cur.night > 0.35 || cur.wet > 0.5 });
@@ -1241,7 +1252,7 @@ function frame(now) {
   mmT -= dt;
   if (mmT <= 0) {
     mmT = 0.1;
-    ui.drawMinimap(player, police.active ? police : null, traffic.cars, walking ? null : world.drinkSpot, { tour, cases: patrol?.cases, amb: chaos.amb.active ? chaos.amb.mesh.position : null, temple: world.temple, cafe: world.cafe, reporters: chaos.reporters, route: site?.nav.route, districts: worldMod.DISTRICTS });
+    ui.drawMinimap(player, police.active ? police : null, traffic.cars, walking ? null : world.drinkSpot, { crew: convoy?.vehicles, tour, cases: patrol?.cases, amb: chaos.amb.active ? chaos.amb.mesh.position : null, temple: world.temple, cafe: world.cafe, reporters: chaos.reporters, route: site?.nav.route, districts: worldMod.DISTRICTS });
     cockpit?.mapChanged();
   }
   if (state.paused && !state.garageCam && frames % 4) return; // a dialog covers the street: redraw it now and then

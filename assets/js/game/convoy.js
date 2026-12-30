@@ -1,0 +1,196 @@
+import { HEAD, TAIL, makeSkin, makeRider, makeWalker, makeLabel, setIndicators } from './vehicles.js';
+import { ROLES, SKINS, MAX_ONLINE, mapName, playerName, tint, pose, moveToward } from './online-protocol.js';
+import { online } from './online.js';
+
+function model(peer, a, scene) {
+  const walk = peer.role === 'walk', rider = peer.role === 'scooter';
+  const body = walk ? makeWalker() : rider ? makeRider() : makeSkin(SKINS[a[4]], a[5]);
+  const head = HEAD.clone(), tail = TAIL.clone();
+  body.rotation.order = 'YXZ';
+  body.traverse(m => {
+    if (m.material === HEAD) m.material = head;
+    if (m.material === TAIL) m.material = tail;
+  });
+  const badge = makeLabel(playerName(peer.id), tint(peer.id), '#101018', .72);
+  scene.add(body, badge);
+  return {
+    peer, body, badge, head, tail, skin: a[4], color: a[5], tint: tint(peer.id),
+    x: a[0], z: a[1], h: a[2], step: 0,
+    remove() {
+      scene.remove(body, badge);
+      badge.material.map.dispose();
+      badge.material.dispose();
+      head.dispose();
+      tail.dispose();
+      // Geometry created for a remote model may be merged. Shared materials
+      // and texture atlases also used by the local game must stay alive.
+      body.traverse(o => { if (o.isMesh && o.geometry.isBufferGeometry && o.geometry.type === 'BufferGeometry') o.geometry.dispose(); });
+    }
+  };
+}
+
+function render(v, dt, blink, player, fx) {
+  const a = v.peer.state, flags = a[3], body = v.body, parts = body.userData;
+  const dist = moveToward(v, a, dt);
+  const range = Math.hypot(v.x - player.x, v.z - player.z);
+  body.visible = range < 240;
+  v.badge.visible = range < 85;
+  if (!body.visible) return;
+  body.position.set(v.x, a[6], v.z);
+  body.rotation.set(0, v.h, a[7], 'YXZ');
+  const walk = v.peer.role === 'walk', rider = v.peer.role === 'scooter';
+  v.badge.position.set(v.x, (v.skin === 6 && !walk && !rider ? 3.9 : 2.6) + range * .025, v.z);
+  const scale = Math.max(.72, Math.min(2.1, range * .042));
+  v.badge.scale.multiplyScalar(scale / v.badge.scale.y);
+  fx?.blob(v.x, v.z, v.h, walk ? .5 : rider ? .66 : 1.3, walk ? .6 : rider ? 1.15 : 2.4, .6, a[6] + .095);
+  if (walk) {
+    v.step += dist * 4;
+    const swing = dist > .001 ? Math.sin(v.step) * .5 : 0;
+    parts.legs[0].rotation.x = swing;
+    parts.legs[1].rotation.x = parts.arm.rotation.x = -swing;
+    return;
+  }
+  if (rider) parts.setHelmet(!!(flags & 16));
+  setIndicators(body, flags & 2, flags & 4, blink);
+  if (flags & 1) v.head.color.copy(HEAD.color); else v.head.color.setRGB(.62, .68, .76);
+  if (flags & 8) v.tail.color.setRGB(4.2, .32, .28); else v.tail.color.copy(TAIL.color);
+  for (const wheel of parts.wheels) wheel.rotation.x += dist / (parts.wheelRadius || .44);
+}
+
+const cash = amount => 'NT$ ' + amount.toLocaleString('zh-TW');
+const place = rank => rank ? '第 ' + rank + ' 名' : '未上榜';
+
+function panel(ui, input) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'crew-chip';
+  button.setAttribute('aria-haspopup','dialog');
+  button.innerHTML = '<span></span><b>罰單排行 ›</b><small hidden></small>';
+  ui.root.querySelector('.hud-tl').append(button);
+  const dialog = document.createElement('dialog');
+  dialog.className = 'crew-dialog';
+  dialog.setAttribute('aria-labelledby','crew-title');
+  const taipei = online.map === 'taipei';
+  const solo = taipei ? '../taipei/' : './';
+  const path = './?mode=online' + (taipei ? '&map=taipei' : '');
+  const modes = Object.entries(ROLES).filter(([r]) => r !== 'walk' || !taipei)
+    .map(([r,label]) => r === online.role ? '<strong>'+label+'</strong>' : '<a href="'+path+'&role='+r+'">'+label+'</a>').join('');
+  dialog.innerHTML = `
+    <button class="crew-close" aria-label="關閉排行">×</button>
+    <small class="where"></small>
+    <h2 id="crew-title">即時<span>罰單排行</span></h2>
+    <p class="my-rank" role="status"></p>
+    <div class="board-head"><span>名次</span><span>玩家</span><span>張數</span><span>模擬罰鍰</span></div>
+    <ol></ol><p class="no-fines"></p>
+    <button class="crew-retry" hidden>重新連線</button>
+    <p class="rules">本次上線累計金額由高到低，金額相同再比張數，兩者相同並列。顯示同地圖前 10 位，離線即下榜。零罰單也能盡情探索。</p>
+    <nav aria-label="變更地圖或身分">${modes}<a href="./?mode=online&map=${taipei ? 'city' : 'taipei'}&role=${online.role === 'walk' ? 'car' : online.role}">去${taipei ? '晴空市' : '真實台北'} ↗</a></nav>
+    <p class="rules">換地圖或身分會重新計算。同步附近玩家和號誌，電腦車流與開單由各自裝置模擬。</p>
+    <footer><a href="${solo}?role=${online.role}">切換單機版</a><a href="../privacy/" target="_blank" rel="noopener">隱私權政策 ↗</a></footer>`;
+  document.body.append(dialog);
+  if (taipei) {
+    dialog.insertAdjacentHTML('beforeend', '<p class="attribution">街道與建物 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 貢獻者</a>（ODbL）</p>');
+  }
+  const q = s => dialog.querySelector(s);
+  button.onclick = () => {
+    for (const k in input.keys) input.keys[k] = false;
+    dialog.showModal();
+  };
+  q('.crew-close').onclick = () => dialog.close();
+  dialog.onclose = () => button.blur();
+  q('.crew-retry').onclick = () => { online.attempt = 0; online.connect(); };
+  if (location.hash === '#rank') button.click();
+
+  return {
+    get open() { return dialog.open; },
+    update() {
+      const b = online.board;
+      const full = online.status === 'full';
+      const status = full ? '全站已滿' : online.status === 'offline' ? '已離線' : '連線中';
+      const total = b ? online.count + ' 人在線' : status;
+      button.querySelector('span').textContent = total;
+      button.querySelector('b').textContent = full ? '單機中 ›' : '罰單排行 ›';
+      button.classList.toggle('lost', !b);
+      const lead = button.querySelector('small');
+      lead.hidden = !b?.top.length;
+      if (!lead.hidden) lead.textContent = '1　' + playerName(b.top[0].id) + '　' + cash(b.top[0].total);
+      q('.where').textContent = mapName(online.map) + '　' + total + (b ? '　全站 ' + b.siteCount + '/' + MAX_ONLINE : '');
+      q('.crew-retry').hidden = !full && online.status !== 'offline';
+      q('.my-rank').textContent = b
+        ? playerName(online.id) + '（你）　' + place(b.rank) + '　' + b.tickets + ' 張　' + cash(b.total)
+        : full ? '全站 ' + MAX_ONLINE + ' 人已滿，已切換為單機。可以繼續玩，稍後再試。'
+        : '連線恢復前仍可單機遊玩，期間的罰單不列入排行。';
+      q('.no-fines').hidden = !!b?.top.length;
+      q('.no-fines').textContent = b ? '目前大家都是零罰單' : full ? '單機罰單不列入排行' : '等待同步排行';
+      const list = q('ol');
+      list.replaceChildren();
+      for (const row of b?.top || []) {
+        const li = document.createElement('li');
+        li.classList.toggle('is-me', row.id === online.id);
+        li.style.setProperty('--badge', tint(row.id));
+        for (const text of [row.rank, playerName(row.id), row.tickets, cash(row.total)]) {
+          const cell = document.createElement('span');
+          cell.textContent = text;
+          li.append(cell);
+        }
+        list.append(li);
+      }
+    }
+  };
+}
+
+export function connectWorld(scene, ui, player, sound, input) {
+  const vehicles = new Map(), board = panel(ui, input);
+  let lastSend = -Infinity, lastState = '', lastHorn = -Infinity, previousCount = 0;
+  online.horn = id => {
+    const v = vehicles.get(id), now = performance.now();
+    if (v && Math.hypot(v.x - player.x, v.z - player.z) < 55 && now - lastHorn > 800) {
+      lastHorn = now;
+      sound.horn();
+    }
+  };
+  online.refresh = () => {
+    for (const [id,v] of vehicles) if (online.peers.get(id) !== v.peer) {
+      v.remove();
+      vehicles.delete(id);
+    }
+  };
+  online.changed = () => {
+    if (!previousCount || previousCount === 1 && online.count > 1) lastState = '';
+    previousCount = online.count;
+    board.update();
+  };
+  online.changed();
+  ui.onTicket = (slug, amount) => online.ticket(slug, amount);
+  ui.info(online.status === 'full' ? '全站已滿，已切換單機。點「單機中」可重新連線。'
+    : '公開連線・點「罰單排行」看本次名次，或切換地圖與身分。');
+  return {
+    vehicles,
+    get open() { return board.open; },
+    update(now, dt, mesh, blink, fx) {
+      if (online.status !== 'live') return;
+      // Adapt the update rate to the number driving. Idle drivers don't
+      // produce a stream of identical poses.
+      const interval = online.count < 2 ? 2500 : Math.max(120, Math.min(500, online.count * 4));
+      if (now - lastSend >= interval || !lastState) {
+        lastSend = now;
+        const position = pose(player, ui.save.skin, ui.save.color, mesh);
+        const key = position.join(',');
+        if ((key !== lastState || now - (this.refresh || 0) > 15000) && online.send(position)) {
+          lastState = key;
+          this.refresh = now;
+        }
+      }
+      for (const [id,peer] of online.peers) {
+        const a = peer.state;
+        let v = vehicles.get(id);
+        if (!v || (peer.role === 'car' && (v.skin !== a[4] || v.color !== a[5]))) {
+          v?.remove();
+          v = model(peer, a, scene);
+          vehicles.set(id, v);
+        }
+        render(v, dt, blink, player, fx);
+      }
+    }
+  };
+}

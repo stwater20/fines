@@ -29,7 +29,9 @@
 | 內容 | 在「晴空市」開車：闖紅燈、超速、不禮讓行人……警車馬上鳴笛追上來，當場開出一張扭蛋風格的罰單卡 | <!-- n:site -->34<!-- /n --> 種常見違規的法條與罰鍰、一張罰單從舉發到申訴的完整流程、歷年交通事故與取締數據圖表 |
 | 目的 | 讓人笑著記住「這樣會被罰」 | 讓人真的看懂台灣交通法規 |
 
-全部是靜態檔案，不需要後端、不需要帳號，打開網址就能玩。
+單機版是靜態網站，打開網址就能玩。[多人連線](https://fines.sectools.tw/play/?mode=online) 使用 Cloudflare Workers 與 Durable Objects。兩種玩法都不需要帳號。
+
+多人連線讓晴空市、真實台北各自共用一張公開地圖。兩張地圖共用 16 個連線名額。每個分頁占一個名額，額滿時繼續單機，點「單機中」手動重試。畫面顯示同地圖最近 8 位玩家。玩家位置、車輛外觀、燈號、喇叭與號誌時間會同步。電腦車流、警察、天氣與開單各自模擬，玩家間不判定碰撞。點罰單排行可看全地圖本次在線金額榜，換地圖、身分或離線後重新計算。
 
 <table>
 <tr>
@@ -159,6 +161,12 @@ python3 -m http.server 8000     # 打開 http://localhost:8000/
 - 排行榜每年更新一次：從[政府資料開放平臺](https://data.gov.tw/dataset/177136)下載新年度的事故資料，執行 `python3 tools/accident_rank.py 下載的檔案.zip`，再把 `tools/rank_data.py` 的 `YEAR` 和說明改成新年度。原始檔約 43 MB，不要提交。
 - 信義區地圖由 `tools/taipei_map.py` 從 OpenStreetMap 轉成 `assets/data/xinyi.json`。更新時執行 `python3 tools/taipei_map.py --fetch osm.json`（需要 shapely），再重跑 `build.py`。
 - 推到 `main` 後由 GitHub Pages 自動部署到 <https://fines.sectools.tw>。
+
+### 多人服務
+
+啟動上面的靜態網站後，另開終端機執行 `npx wrangler dev --local --config multiplayer/wrangler.toml --ip 127.0.0.1 --port 8794`，再開 http://127.0.0.1:8000/play/?mode=online 。本機頁面只連本機的 Worker。用 Node 26 執行 `node multiplayer/smoke.mjs`，可驗證全站 16 人上限、跨圖補位、最近 8 人、即時排行與跨地圖隔離。
+
+正式站的 Worker 獨立部署，使用 `npx wrangler deploy --config multiplayer/wrangler.toml`。在發布前、地圖無人時可用 `node multiplayer/smoke.mjs --live` 做連線測試。兩張地圖共用一個支援休眠的 Durable Object，統一管理名額，按地圖分別傳送位置與計算排行，最近狀態附在連線上，無須資料庫寫入。多人服務受 Workers 免費額度限制，連線失敗時原本的單機入口仍可使用。
 
 ## 專案結構
 

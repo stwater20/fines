@@ -716,6 +716,7 @@ export class UI {
         this.save.collected[v.slug] = (this.save.collected[v.slug] || 0) + 1;
         this.save.total += tk.charge;
         this.save.tickets += 1;
+        this.onTicket?.(v.slug, tk.charge);
         addRecord(this.save, tk.when || 'day', 'got', v.slug);
         storeSave(this.save);
         this.refreshTotals();
@@ -928,13 +929,22 @@ export class UI {
     const labels = { codex: `<span class="lg">罰單</span>圖鑑 <b>${got}/${VIOLATIONS.length}</b>`, ach: `任務<span class="lg">與成就</span> <b>${achGot}/${ACHIEVEMENTS.length}</b>`, rank: '排行榜', garage: '車庫', more: '<span class="lg">設定與</span>更多' };
     m.querySelector('#menu-title').textContent = { codex: '罰單圖鑑', ach: '任務與成就', rank: '排行榜', garage: '車庫', more: '設定與更多' }[this.menuTab];
     m.querySelectorAll('.seg [data-tab]').forEach(b => { b.innerHTML = labels[b.dataset.tab]; b.setAttribute('aria-selected', String(b.dataset.tab === this.menuTab)); });
+    const online = !!document.body.dataset.online;
+    const publicMap = '../play/?mode=online' + (this.site ? '&map=taipei' : '');
+    const multiplayer = publicMap + '&role=' + this.role;
     let body = '';
     if (this.menuTab === 'codex') {
       const roles = [['car', '開車'], ['scooter', '機車上路'], ['walk', '行人檢舉']];
       const links = roles.filter(([role]) => !this.site || role !== 'walk').map(([role, name]) => role === this.role
         ? `<strong aria-current="page">${name}</strong>`
-        : `<a href="${role === 'car' ? './' : '?role=' + role}">${name}</a>`).join('');
-      body = `<nav class="switch-role" aria-label="切換身分">${links}${this.site ? '<a href="../play/">晴空市</a>' : '<a href="../taipei/">真實台北</a>'}<a href="${this.site ? '../play/' : ''}?mode=tunnel">雪山隧道</a><a href="../ride/">星港夜騎</a><small>切換後重新出發，保留收藏</small></nav>
+        : `<a href="${online ? publicMap + '&role=' + role : role === 'car' ? './' : '?role=' + role}">${name}</a>`).join('');
+      const destination = online
+        ? '<a href="../play/?mode=online&map=' + (this.site ? 'city' : 'taipei') + '">' + (this.site ? '晴空市' : '真實台北') + '</a>'
+        : this.site ? '<a href="../play/">晴空市</a>' : '<a href="../taipei/">真實台北</a>';
+      const switchPlay = online
+        ? '<a href="' + (this.site ? '../taipei/' : './') + '?role=' + this.role + '">單機版</a>'
+        : '<a href="' + multiplayer + '">多人連線</a>';
+      body = `<nav class="switch-role" aria-label="切換身分">${links}${destination}${switchPlay}<a href="../play/?mode=tunnel">雪山隧道</a><a href="../ride/">星港夜騎</a><small>${online ? '切換後即時排名重算，保留收藏' : '切換後重新出發，保留收藏'}</small></nav>
         <p class="menu-sum">收集進度 <b>${got}</b> / ${VIOLATIONS.length}　·　累計 NT$ ${fmt(s.total)}　·　${s.tickets} 張</p><div class="cgrid">${VIOLATIONS.map((v, k) => {
         const c = s.collected[v.slug];
         const no = `No.${String(k + 1).padStart(2, '0')} · ${v.categoryName}`;
@@ -950,7 +960,10 @@ export class UI {
         return `<div class="ac ${done ? 'done' : ''}"><span class="ai" aria-hidden="true">${done ? a.icon : '🔒'}</span><div><b>${a.name}</b><small>${a.desc}</small>${reward ? `<em>獎勵：${reward.name}</em>` : ''}</div></div>`;
       }).join('')}</div>`;
     } else if (this.menuTab === 'rank') {
-      body = this._rankBody();
+      const liveRank = online
+        ? '<button class="gbtn primary sm" data-live-rank>即時罰單排行</button>'
+        : '<a class="gbtn primary sm" href="' + multiplayer + '#rank">連線看即時罰單榜</a>';
+      body = liveRank + this._rankBody();
     } else if (this.menuTab === 'more') {
       // 晴空市的鄰居：SecTools.tw 的其他作品（另開分頁；選單開著時遊戲是暫停的）
       const quality = s.quality || 'auto';
@@ -967,6 +980,10 @@ export class UI {
     }
     const bodyEl = m.querySelector('#menu-body');
     bodyEl.innerHTML = body;
+    bodyEl.querySelector('[data-live-rank]')?.addEventListener('click', () => {
+      this.toggleMenu(null, false);
+      this.root.querySelector('.crew-chip')?.click();
+    });
     if (prevTab !== this.menuTab) bodyEl.scrollTop = 0;
     m.classList.toggle('garage', this.menuTab === 'garage');
     m.classList.add('show');
@@ -1414,6 +1431,19 @@ export class UI {
       g.strokeStyle = '#492518'; g.lineWidth = 3 * u; g.stroke();
       g.fillStyle = '#ffdc37'; g.fill();
       g.restore();
+    }
+    // Pin distant crew to the radar rim. Their colours match the name tags.
+    if (extra.crew) for (const v of extra.crew.values()) {
+      const [x,y] = P(v.x,v.z);
+      const dx = x - S / 2, dy = y - S / 2;
+      const radius = Math.hypot(dx, dy);
+      const scale = Math.min(1, (S / 2 - 9 * u) / Math.max(radius, 1));
+      g.save();
+      g.translate(S / 2 + dx * scale, S / 2 + dy * scale);
+      g.rotate(scale < 1 ? Math.atan2(dy, dx) : Math.PI / 2 - v.h);
+      g.lineWidth = 1.6 * u; g.strokeStyle = '#14151c'; g.fillStyle = v.tint;
+      g.beginPath(); g.moveTo(7 * u, 0); g.lineTo(-4 * u, 5 * u); g.lineTo(-4 * u, -5 * u);
+      g.closePath(); g.fill(); g.stroke(); g.restore();
     }
     // player arrow
     g.save(); g.translate(S / 2, S / 2); g.rotate(-p.h + Math.PI);

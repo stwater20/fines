@@ -1,0 +1,61 @@
+/* Public driving HUD and the current map's live ticket standings. */
+#ui button.crew-chip {
+  display:grid; grid-template-columns:auto auto; align-items:center; gap:4px 12px;
+  margin-top:7px; min-height:40px; cursor:pointer; pointer-events:auto; font:800 14px var(--sans);
+  background:var(--hud-glass); color:#fff; border:1px solid #ffffff55; border-radius:15px;
+  padding:8px 13px; box-shadow:var(--hud-shadow);
+}
+#ui .crew-chip span::before {
+  content:''; display:inline-block; width:8px; height:8px; margin-right:7px; border-radius:50%; background:#56efb8;
+}
+#ui .crew-chip.lost span::before { background:#ff9769; }
+#ui button.crew-chip b { color:var(--acid); }
+#ui button.crew-chip small { grid-column:1/-1; font-size:12px; border-top:1px solid #ffffff36; padding-top:5px; }
+#ui button.crew-chip:hover { border-color:var(--acid); }
+#ui .crew-chip + .nav-card { margin-top:6px; }
+@media (max-width:639px) {
+  body[data-online] #ui .topstack { top:calc(var(--sat) + var(--m) + 98px); }
+  body[data-online] #ui.xinyi .topstack { top:calc(var(--sat) + var(--m) + 162px); }
+}
+.crew-dialog {
+  width:min(458px,94vw); max-height:90dvh; position:fixed; margin:auto; padding:24px; touch-action:pan-y;
+  border:1px solid #ffffff54; border-radius:21px; color:white; background:#14151c;
+  box-shadow:0 14px 60px #0009; font:700 15px/1.55 var(--sans); font-variant-numeric:tabular-nums;
+}
+.crew-dialog::backdrop { background:#080911a8; }
+.crew-dialog :is(a,button) { color:inherit; font:inherit; cursor:pointer; }
+.crew-dialog .crew-close { border:1px solid #ffffff40; border-radius:50%; position:absolute; top:15px; right:15px; width:38px; height:38px; background:#ffffff10; font:26px Arial; }
+.crew-dialog :focus-visible { outline:2px solid var(--acid); outline-offset:3px; }
+.crew-dialog .where { color:#bfc2d1; font-size:14px; }
+.crew-dialog h2 { margin:6px 0 16px; font:900 31px/1.3 var(--sans); transform:skew(-7deg); }
+.crew-dialog h2 span { color:var(--acid); }
+.crew-dialog h2::after { content:''; display:inline-block; width:38px; height:18px; margin-left:15px; transform:skew(-15deg); background:repeating-linear-gradient(90deg,#ffdf32 0 7px, transparent 7px 12px); }
+.crew-dialog .my-rank { font-size:14px; color:var(--acid); border-radius:10px; padding:12px; margin:0 0 12px; background:#ffe13712; }
+.crew-dialog ol { padding:0; margin:0; }
+.crew-dialog li, .crew-dialog .board-head { display:grid; grid-template-columns:40px 1fr 42px minmax(104px,auto); text-align:right; align-items:center; padding:9px 6px; border-bottom:1px solid #ffffff27; }
+.crew-dialog .board-head { color:#b5b9ca; font-size:13px; }
+.crew-dialog :is(li,.board-head) span:first-child { text-align:center; }
+.crew-dialog :is(li,.board-head) span:nth-child(2) { text-align:left; padding-left:8px; }
+.crew-dialog li span:nth-child(2)::before { content:''; display:inline-block; width:8px; height:8px; margin-right:7px; border-radius:50%; background:var(--badge); }
+.crew-dialog li.is-me { color:var(--acid); background:#ffe13709; }
+.crew-dialog .no-fines { color:#f1f3f7; padding:18px 0; text-align:center; }
+.crew-dialog .rules { font:500 13px/1.6 var(--sans); color:#bbbfd1; margin:13px 0; }
+.crew-dialog nav { display:flex; gap:6px; flex-wrap:wrap; }
+.crew-dialog nav > *, .crew-dialog .crew-retry { padding:9px; border-radius:8px; text-decoration:none; background:#2c2d36; flex:auto; text-align:center; font-size:14px; border:0; }
+.crew-dialog nav strong, .crew-dialog nav a:hover, .crew-dialog .crew-retry { color:#111; background:var(--acid); }
+.crew-dialog footer { display:flex; justify-content:space-between; }
+.crew-dialog footer a { text-underline-offset:4px; font-size:14px; }
+.crew-dialog .attribution { color:#c7cbd9; font-size:12px; margin:12px 0 0; }
+@media (max-width:900px), (max-height:560px) {
+  #ui button.crew-chip { font-size:12px; gap:6px; min-height:34px; padding:5px 9px; margin-top:5px; }
+  #ui button.crew-chip small { display:none; }
+}
+@media (max-width:420px) {
+  .crew-dialog { padding:18px 13px; font-size:13px; }
+  .crew-dialog li, .crew-dialog .board-head { grid-template-columns:28px 1fr 30px minmax(92px,auto); }
+  .crew-dialog .my-rank { padding:10px 7px; font-size:12px; }
+  .crew-dialog nav > * { font-size:13px; padding:9px 5px; }
+}
+@media (max-height:530px) and (orientation:landscape) {
+  #ui .hud-tl:has(.crew-chip) .quest:not(.challenge) { display:none; }
+}
