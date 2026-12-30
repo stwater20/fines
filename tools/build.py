@@ -34,6 +34,7 @@ BY_SLUG = {v['slug']: v for v in VIOLATIONS}
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 BASE_URL = "https://fines.sectools.tw"
 SITE_NAME = "罰單物語"
+SAFETY_SLOGAN = "罰單留在遊戲裡，現實上路請守法。"
 SITE_EN = "FINES"
 YEAR = REVIEWED[:4]                          # 不用今天的年份，否則跨年時輸出會無故改變
 THEME_COLOR = "#0c0e10"
@@ -394,6 +395,7 @@ def build_home():
   <div class="hero-inner">
     <div class="overline"><span>FINES</span>台灣 3D 開放世界駕駛遊戲</div>
     <h1 id="game-name"><img src="assets/img/wordmark.svg" width="488" height="144" alt="{SITE_NAME}"></h1>
+    <p class="safety-line">{SAFETY_SLOGAN}</p>
     <div class="identities" role="group" aria-label="選擇身分">
       <button type="button" data-role="car" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l2.7-6h12.6l2.7 6v8H3zM3 10h18M6 14h2m8 0h2M5 18v3m14-3v3"/></svg>駕駛</button>
       <button type="button" data-role="police" aria-pressed="false">{use("i-shield")}警察</button>
@@ -433,7 +435,7 @@ def build_home():
       <a href="#in-game" class="scene-link">{use("i-cam")}遊戲實景</a>
       <a href="#gap-lab">車距試算 ↓</a>
     </div>
-    <a class="game-note" href="game-rules/">遊戲僅供學習，實際處罰以政府法規為準。<b>看說明 →</b></a>
+    <a class="game-note" href="game-rules/">本遊戲不鼓勵違規或犯罪。<span>實際處罰以政府法規為準。<b>看說明 →</b></span></a>
   </div>
 </section>
 
@@ -822,7 +824,7 @@ def build_play():
   <div id="loading" role="status">
     <img src="../assets/img/wordmark.svg" width="488" height="144" alt="罰單物語">
     <p>正在載入晴空市…</p>
-    <small>交通教育模擬，實際處罰依政府法規為準。</small>
+    <small><strong class="safety-line">{SAFETY_SLOGAN}</strong>交通教育模擬，實際處罰依政府法規為準。</small>
     <a href="../">回首頁</a>
   </div>
 </div>
@@ -879,6 +881,7 @@ def build_taipei():
   <div id="loading">
     <img src="../assets/img/wordmark.svg" width="488" height="144" alt="罰單物語">
     <h1>真實台北・信義區</h1>
+    <strong class="safety-line">{SAFETY_SLOGAN}</strong>
     <p role="status">從市府路出發，台北 101 就在前方。</p>
     <div class="go"><button type="button" data-role="car">開車出發</button><button type="button" data-role="police" class="second">警察巡邏</button><button type="button" data-role="scooter" class="second">騎機車出發</button></div>
     <small class="src">街道與建物資料 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 貢獻者</a>（ODbL）。號誌秒數、車流與部分標線為模擬，請勿當作實際導航。</small>

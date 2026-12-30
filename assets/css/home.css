@@ -48,6 +48,10 @@
 .home .overline span::after { content: ""; display: inline-block; margin-left: .8em; height: 2px; width: 2em; background: currentColor; vertical-align: middle; }
 .home .hero h1 { margin: .8vw -3% .7vw -4%; }
 .home .hero h1 img { display: block; width: 100%; height: auto; }
+.home .safety-line {
+  margin: 0; color: var(--acid); font: 700 clamp(14px, 1.1vw, 18px)/1.5 var(--sans);
+  letter-spacing: .06em; text-wrap: balance;
+}
 .home .hero .lead { margin: 0; color: #f0f0f4; font-size: clamp(15px,1.28vw,21px); font-weight: 500; letter-spacing: .055em; }
 .home .drive-modes {
   display: grid; grid-template-columns: 1fr 1fr; gap: clamp(10px,.78vw,16px) 14px;
@@ -224,6 +228,7 @@ html:has(dialog[open]) { overflow: hidden; }
 .home .role-links a:is(:hover,:focus-visible)::before { border-color: var(--acid); }
 .home .role-links svg { width: 1.5em; height: 1.5em; }
 .home .game-note { display: block; padding-top: 6px; font-size: clamp(13px,1vw,17px); color: #d4d4df; }
+.home .game-note span { display: inline-block; }
 .home .game-note b { color: var(--acid); white-space: nowrap; }
 .home .game-note:hover b { text-decoration: underline; }
 .home .role-how { text-align: left; font-size: 15px; margin-block: 18px; }

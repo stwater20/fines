@@ -1301,6 +1301,7 @@ body.is-touch #ui .hud-br { bottom: calc(12px + var(--sab) + 116px + 10px + 54px
   color: white; background: radial-gradient(#ffffff18 1px, transparent 1.4px) 0 0 / 7px 7px var(--coal);
 }
 #loading img { width: min(420px, 85vw); height: auto; }
+#loading .safety-line { display: block; color: var(--acid); font-size: clamp(14px, 3.8vw, 17px); line-height: 1.8; text-wrap: balance; }
 #loading a { color: var(--ink); background: var(--acid); border-radius: 12px; margin: 4px; padding: 10px 20px; }
 
 #ui .run-signal { color: var(--hud-fg); font-weight: 700; }
@@ -1509,6 +1510,16 @@ body.cockpit.is-touch #ui .cluster { display: none; }
 @media (orientation: portrait) { body.cockpit.is-touch #ui.xinyi .hud-bl { top: calc(184px + var(--sat)); } } /* the navigation card is taller than the quest chip */
 #loading:has(.go) { background: linear-gradient(rgba(5, 10, 24, .18), rgba(5, 10, 24, .7) 58%, rgba(5, 10, 24, .32)), url(../img/taipei.webp?v=3) 36% 50% / cover, var(--coal); }
 #loading .home { margin-top: 12px; padding: 12px 18px; border-radius: 0; background: none; color: #fff; text-decoration: underline; text-underline-offset: 4px; font-weight: 500; }
+@media (max-height: 510px) {
+  #loading { padding-block: 8px; overflow-y: auto; justify-content: safe center; }
+  #loading > * { flex-shrink: 0; }
+  #loading img { width: min(70vw, 64svh); }
+  #loading h1 { margin: 4px 0 0; font-size: 22px; }
+  #loading p { margin: 4px 0; }
+  #loading .go button { min-height: 44px; padding-inline: 14px; }
+  #loading .src { margin-top: 2px; }
+  #loading .home { margin: 0; padding-block: 8px; }
+}
 /* 導航與提示共用頂端，整組提示都要避開左、右兩張卡片。 */
 @media (min-width: 640px) and (max-width: 1023px) {
   #ui.xinyi .topstack {
