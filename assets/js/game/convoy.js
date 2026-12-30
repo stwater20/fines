@@ -6,10 +6,18 @@ import { animateWalker, makeWalker } from './people.js';
 import { samplePeer } from './impact.js';
 import { scorched } from './blast.js';
 
+import { trim, releaseTrim } from './trim.js';
+
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function model(peer, a, scene) {
-  const walk = peer.role === 'walk', rider = peer.role === 'scooter';
-  const body = walk ? makeWalker() : rider ? makeRider() : makeSkin(a[5] === PATROL_PAINT ? 'police' : SKINS[a[4]], a[5]);
+  const walk = peer.role === 'walk' || !!peer.park, rider = peer.role === 'scooter';
+  const build = b => rider ? makeRider() : makeSkin(b[5] === PATROL_PAINT ? 'police' : SKINS[b[4]], b[5]);
+  const body = walk ? makeWalker(peer.officer) : build(a);
+  const parked = peer.park && build(peer.park);
+  if (parked) {
+    const [x,z,h]=peer.park;
+    parked.position.set(x,0,z); parked.rotation.y=h; scene.add(parked);
+  }
   const head = HEAD.clone(), tail = TAIL.clone();
   body.rotation.order = 'YXZ';
   body.traverse(m => {
@@ -20,11 +28,13 @@ function model(peer, a, scene) {
   scene.add(body, badge);
   return {
     r: rider ? .62 : 1.12, half: rider ? .88 : SKINS[a[4]] === 'garbage' ? 3.1 : 2.15,
-    peer, body, badge, head, tail, skin: a[4], color: a[5], tint: tint(peer.id),
+    peer, body, badge, head, tail, parked, walk, parkKey:peer.park?.join(), skin: a[4], color: a[5], tint: tint(peer.id),
     x: a[0], z: a[1], h: a[2], step: 0,
     remove() {
       const badge = this.badge;
       scene.remove(body, badge);
+      releaseTrim(body);
+      if (parked) { releaseTrim(parked); parked.removeFromParent(); }
       badge.material.map.dispose();
       badge.material.dispose();
       head.dispose();
@@ -40,14 +50,21 @@ function render(v, dt, blink, player, fx, now, burst) {
   const a = v.peer.state, flags = a[3], body = v.body, parts = body.userData;
   samplePeer(v, a, now);
   const dist = moveToward(v, a, dt);
-  const wrecked = v.peer.role === 'car' && !!(flags & 16);
+  if(v.parked) {
+    v.parked.visible=Math.hypot(v.parked.position.x-player.x,v.parked.position.z-player.z)<200;
+    trim(v.parked,v.peer,SKINS[v.skin]);
+    if(v.peer.officer) patrolLights(v.parked,now/1000,calm.matches);
+  }
+  if (!v.walk) trim(body,v.peer,SKINS[v.skin]);
+  if(v.peer.host!=null){body.visible=v.badge.visible=false;v.mark=null;return;}
+  const wrecked = !v.walk && v.peer.role === 'car' && !!(flags & 16);
   if (wrecked !== !!v.wrecked) {
     v.wrecked = wrecked;
     scorched(body, wrecked);
     if (wrecked && Math.hypot(v.x-player.x,v.z-player.z) < 75) burst(v);
   }
   const range = Math.hypot(v.x - player.x, v.z - player.z);
-  const mark = !wrecked && v.peer.marks?.find(m => m.until > now);
+  const mark = !v.walk && !wrecked && v.peer.marks?.find(m => m.until > now);
   if (mark?.key !== v.mark?.key) {
     const previous = v.badge, name = playerName(v.peer.id);
     v.mark = mark || null;
@@ -63,13 +80,13 @@ function render(v, dt, blink, player, fx, now, burst) {
   if (!body.visible) return;
   body.position.set(v.x, a[6], v.z);
   body.rotation.set(v.wrecked ? .07 : 0, v.h, a[7], 'YXZ');
-  const walk = v.peer.role === 'walk', rider = v.peer.role === 'scooter';
+  const walk = v.walk, rider = v.peer.role === 'scooter';
   v.badge.position.set(v.x, (v.skin === 6 && !walk && !rider ? 3.9 : 2.6) + range * .025, v.z);
   const scale = Math.max(.72, Math.min(2.1, range * .042));
   v.badge.scale.multiplyScalar(scale / v.badge.scale.y);
   fx?.blob(v.x, v.z, v.h, walk ? .5 : rider ? .66 : 1.3, walk ? .6 : rider ? 1.15 : 2.4, .6, a[6] + .095);
   if (v.wrecked) return;
-  if (parts.beacon) patrolLights(body, now / 1000, calm.matches);
+  if (parts.beacon) patrolLights(body, now / (v.peer.sirenUntil>now ? 520 : 1000), calm.matches);
   if (walk) {
     animateWalker(body, Math.min(dist, dt * 5), dt, dist < .01, calm.matches);
     return;
@@ -205,7 +222,7 @@ export function connectWorld(scene, ui, player, sound, input, burst) {
         lastSend = now;
         const position = pose(player, ui.save.skin, ui.save.color, mesh);
         const key = position.join(',');
-        if ((key !== lastState || now - (this.refresh || 0) > 15000) && online.send(position)) {
+        if (online.host==null && (key !== lastState || now - (this.refresh || 0) > 15000) && online.send(position)) {
           lastState = key;
           this.refresh = now;
         }
@@ -213,7 +230,7 @@ export function connectWorld(scene, ui, player, sound, input, burst) {
       for (const [id,peer] of online.peers) {
         const a = peer.state;
         let v = vehicles.get(id);
-        if (!v || (peer.role === 'car' && (v.skin !== a[4] || v.color !== a[5]))) {
+        if (!v || v.parkKey!==peer.park?.join() || (peer.role === 'car' && (v.skin !== a[4] || v.color !== a[5]))) {
           v?.remove();
           v = model(peer, a, scene);
           vehicles.set(id, v);

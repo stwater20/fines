@@ -2,6 +2,8 @@ import { ROLES, NEARBY, MAX_ONLINE, validPose } from '../assets/js/game/online-p
 import { nearest, ranking, recordTicket } from './scores.js';
 import { canAct, claim, closeCase, marks, openCase } from './enforcement.js';
 
+import { signIn, profile, streetMessage, depart, moveStreet } from './street.js';
+
 export default {
   fetch(request, env) {
     const url = new URL(request.url), origin = request.headers.get('Origin');
@@ -92,6 +94,13 @@ export class PublicMap {
     this.nextScan = now + (active.length > NEARBY + 1 ? 700 : 10000);
     for (const p of active) {
       const next = new Set(nearest(p, active.filter(v => v.taipei === p.taipei)));
+      if (p.host!=null) {
+        const driver=active.find(v=>v.taipei===p.taipei && v.id===p.host);
+        if (driver && !next.has(driver)) {
+          if (next.size===NEARBY) next.delete([...next].at(-1));
+          next.add(driver);
+        }
+      }
       const added = [], removed = [];
       for (const old of p.visible) if (!next.has(old)) {
         old.viewers.delete(p);
@@ -100,6 +109,7 @@ export class PublicMap {
       for (const v of next) if (!p.visible.has(v)) {
         v.viewers.add(p);
         const item = { id:v.id, role:v.role, state:v.state };
+        if (p.street) Object.assign(item,profile(v));
         if (canAct(p) && v.cases?.length) item.marks = marks(v,now);
         added.push(item);
       }
@@ -144,7 +154,8 @@ export class PublicMap {
       p.role = msg.role;
       p.enforce = msg.enforce === true;
       p.officer = p.role === 'car' && msg.officer === true;
-      send(ws, { type:'ready', id:p.id, elapsed:now - p.start, tickets:p.tickets, seq:p.seq ?? p.tickets, enforce:p.enforce });
+      signIn(p,msg);
+      send(ws, { type:'ready', street:p.street, id:p.id, elapsed:now - p.start, tickets:p.tickets, seq:p.seq ?? p.tickets, enforce:p.enforce });
       this.board();
     } else if (msg === 'ping') {
       send(ws, { type:'pong' });
@@ -157,6 +168,8 @@ export class PublicMap {
         if (!this.nextScan) this.scan(now);
         for (const v of p.viewers) send(v.ws, { type:'horn', id:p.id });
       }
+    } else if (msg?.type==='street' && p.street) {
+      streetMessage(this,p,msg,now);
     } else if (msg?.type === 'case' && p.enforce) {
       if (openCase(p,msg,now)) this.broadcastMarks(p,now);
     } else if (msg?.type === 'act' && p.enforce) {
@@ -172,13 +185,16 @@ export class PublicMap {
       if (!p.taken?.includes(msg.key) && recordTicket(p, msg, now)) this.board();
       else send(ws, { type:'sync', tickets:p.tickets, seq:p.seq ?? p.tickets });
     } else if (validPose(msg)) {
+      if (p.host!=null) return;
       const first = !p.state;
+      if (!first && Math.hypot(p.state[0]-msg[0],p.state[1]-msg[1])>.085) p.movedAt=now;
       if (!first && (p.state[4] !== msg[4] || p.state[5] !== msg[5])) {
         if (p.skinAt && now - p.skinAt < 750) return;
         p.skinAt = now;
       }
       p.state = msg;
       p.poseAt = now;
+      moveStreet(this,p,now);
       if (first || now >= this.nextScan) this.scan(now);
       for (const v of p.viewers) send(v.ws, { type:'pose', id:p.id, state:msg });
     } else return this.drop(ws, 4003);
@@ -189,6 +205,7 @@ export class PublicMap {
   drop(ws, code = 1000) {
     const p = this.players.get(ws);
     if (!p) return;
+    depart(this,p);
     this.players.delete(ws);
     for (const old of p.visible) old.viewers.delete(p);
     if (p.role) {

@@ -36,7 +36,7 @@ async function connect(map = 'city', sid = 'drive-' + crypto.randomUUID().replac
     ws.onerror = e => { clearTimeout(timer); reject(Error(e.message || 'WebSocket failed')); };
   });
   const send = obj => ws.send(JSON.stringify(obj));
-  send({ type:'hello', role, officer, enforce:true });
+  send({ type:'hello', role, officer, enforce:true, street:true });
   const {id,type} = await wait('admission');
   if (type === 'full') return null;
   return { ws, wait, id, sid, nearby, messages, send };
@@ -101,6 +101,14 @@ try {
   assert.equal((await first.wait('enforced',m=>m.key===secondKey)).by,'walk');
   assert.equal((await first.wait('board',m=>m.tickets===2)).total,2400);
   console.log('PASS officer ticket, pedestrian report, one fine per case, live amount');
+  await new Promise(resolve=>setTimeout(resolve,700));
+  walker.send({type:'street',op:'ask',id:first.id});
+  await first.wait('street',m=>m.op==='ask' && m.id===walker.id);
+  first.send({type:'street',op:'reply',id:walker.id,yes:true});
+  await walker.wait('street',m=>m.op==='ride' && m.host===first.id);
+  walker.send({type:'street',op:'leave',id:first.id});
+  await first.wait('street',m=>m.op==='end');
+  console.log('PASS nearby passenger request, consent, exit at rest');
   const crowd = await Promise.all(Array.from({length:6}, () => connect('taipei')));
   assert.equal(crowd.filter(Boolean).length,5);
   assert.equal(await connect('city'),null);

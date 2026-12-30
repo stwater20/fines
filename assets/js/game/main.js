@@ -16,12 +16,16 @@ import { ENV } from './env.js';
 import { Fx } from './fx.js';
 import { brakeOrReverse } from './brake.js';
 import { streetReflection } from './road-light.js';
-import { TIERS, AutoQuality, tierOf } from './quality.js';
+import { TIERS, AutoQuality, TouchBudget, touchSize, tierOf } from './quality.js';
 import { Traffic } from './traffic.js';
 import { makeShowroom, SHOWROOM } from './showroom.js';
 import { Rules } from './rules.js';
 import { Chaos } from './chaos.js';
-import { UI, storeSave } from './ui.js';
+import { streetSession } from './street-session.js';
+import { captureTicket, captureFrame } from './casebook.js';
+import { releaseTrim, trim } from './trim.js';
+import { WINDOW_RANGE } from './street-protocol.js';
+import { UI, storeSave, loadSave } from './ui.js';
 import { Sound } from './audio.js';
 import { Cockpit } from './cockpit.js';
 import { ACHIEVEMENTS, SKINS, isUnlocked } from './progress.js';
@@ -79,8 +83,8 @@ sunL.shadow.bias = -0.0008;
 sunL.shadow.normalBias = 0.04;
 scene.add(sunL, sunL.target);
 
-let tier = -1, photos;
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
+let tier = -1, photos, street, lightMode=false;
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: coarse ? 0 : 4 }));
 composer.addPass(new RenderPass(scene, camera));
 const cockpit = walking ? null : new Cockpit(role, document.createElement('canvas')); // the driver's-seat view
 if (cockpit) { cockpit.from = camera; composer.addPass(cockpit); }
@@ -93,11 +97,16 @@ composer.addPass(output);
 const pulseCenter = new THREE.Vector3();
 
 /* picture quality: a fixed tier or the automatic governor (quality.js) */
-const governor = new AutoQuality(coarse ? 2 : TIERS.length - 1);
+const governor = coarse ? new TouchBudget() : new AutoQuality();
+const startupQuality=coarse ? loadSave().quality : null;
 function applyTier(n) {
-  if (n === tier) return;
+  const light=coarse && n<=1;
+  if (n === tier && lightMode===light) return;
   tier = n;
-  const T = TIERS[n];
+  lightMode=light;
+  const T = light ? {...TIERS[n],samples:0,bloom:0} : TIERS[n];
+  renderer.shadowMap.enabled=!light;
+  sunL.castShadow=!light;
   for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== T.samples) { t.samples = T.samples; t.dispose(); }
   if (sunL.shadow.mapSize.x !== T.shadow) { sunL.shadow.mapSize.set(T.shadow, T.shadow); sunL.shadow.map?.dispose(); sunL.shadow.map = null; }
   bloom.enabled = T.bloom > 0;
@@ -105,12 +114,12 @@ function applyTier(n) {
 }
 function resize() {
   if (photos?.open) return; // fixed export dimensions until the viewfinder closes
-  const dpr = Math.min(devicePixelRatio, TIERS[tier].dpr);
+  const dpr = Math.min(devicePixelRatio,lightMode?touchSize(innerWidth,innerHeight,tier===0?.82:1.08):TIERS[tier].dpr);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight);
   composer.setPixelRatio(dpr); composer.setSize(innerWidth, innerHeight);
 }
-applyTier(governor.tier);
+applyTier(startupQuality&&startupQuality!=='auto'?tierOf(startupQuality):governor.tier);
 addEventListener('resize', resize);
 
 /* ---------------- world ---------------- */
@@ -150,7 +159,7 @@ const input = {
 };
 const KEYMAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'space' };
 addEventListener('keydown', (e) => {
-  if (photos?.open || state.finish || (online && document.querySelector('.crew-dialog[open]'))) return;
+  if (photos?.open || street?.sheet.open || state.finish || (online && document.querySelector('.crew-dialog[open]'))) return;
   if (KEYMAP[e.code]) { input.keys[KEYMAP[e.code]] = true; e.preventDefault(); }
   else if (!e.repeat) input.tap(e.code);
   if (e.code === 'Tab') e.preventDefault();
@@ -202,7 +211,7 @@ function setSkin(id, color) {
   const skin = SKINS.find(k => k.id === id);
   if (officer) id = 'police';
   else if (!skin || !isUnlocked(save(), skin)) id = 'sakura';
-  if (car) { car.remove(headlight, headlight.target); scene.remove(car); }
+  if (car) { releaseTrim(car); car.remove(headlight, headlight.target); scene.remove(car); }
   car = riding ? makeRider() : walking ? makeWalker() : makeSkin(id, color);
   car.rotation.order = 'YXZ'; // yaw, then pitch (brake dive) and roll in the car's own frame
   const tails = [];
@@ -219,18 +228,20 @@ function setSkin(id, color) {
       m.position.set(side * box.max.x * 0.42, (box.min.y + box.max.y) / 2, box.min.z - 0.01); m.visible = false; car.add(m); return m;
     });
   }
+  if(!walking) trim(car,save(),id);
   car.traverse(part => part.layers.enable(SHOWROOM));
   if (cockpit) { cockpit.fit(id, color); state.inside = null; }
   if (!walking) car.add(headlight, headlight.target);
   scene.add(car);
   // footprint: a row of circles (see bodies); cars used to be one 2 m circle that scraped things it never touched
-  Object.assign(player, role === 'car' ? { half: id === 'garbage' ? 3.1 : 2.15, width: 1.08, r: 1.12 } : { half: riding ? 0.88 : 0.38, width: riding ? 0.36 : 0.38, r: riding ? 0.62 : 0.38 });
+  const vehicle = street?.park || player;
+  Object.assign(vehicle, role === 'car' ? { half: id === 'garbage' ? 3.1 : 2.15, width: 1.08, r: 1.12 } : { half: riding ? 0.88 : 0.38, width: riding ? 0.36 : 0.38, r: riding ? 0.62 : 0.38 });
   player.size = role === 'car' ? 2 : car.userData.radius || 1;
   if (role === 'car' && !officer) {
     save().skin = id; save().color = color;
     storeSave(save());
   }
-  car.position.set(player.x, 0, player.z); car.rotation.y = player.h;
+  car.position.set(vehicle.x, 0, vehicle.z); car.rotation.y = vehicle.h;
 }
 setSkin(save().skin, save().color);
 
@@ -314,6 +325,7 @@ function onViolation(slug, data = {}) {
   const ticket = { v, charge: chargeFor(v, data), place: zoneAt(player.x, player.z).name, time: nowStr(), tags, when: conditionOf(cur.night, cur.wet) };
   state.pending.push(ticket);
   online?.offer(ticket);
+  captureTicket(ticket,player,data);
   if (police.state === 'idle') state.dispatchAt = world.time + 3.5;
 }
 
@@ -395,12 +407,14 @@ function walkingTarget() { return patrol.focus(player, WALK_ANGLE, inPhoto); }
 // The same target drives the on-screen hint, the phone pose and the R key.
 // Prefer a reachable marked player, then leave the original NPC actions intact.
 function peerTarget() {
-  if (!online?.enforce || (!walking && !officer)) return null;
+  if (street?.seat || !online?.enforce || (!walking && !officer)) return null;
   const from = [player.x, player.z, player.h], now = performance.now();
   let best = null, nearest = Infinity;
   for (const v of convoy.vehicles.values()) {
     if (!v.mark || v.mark.until <= now || v.wrecked || v.peer.role === 'walk') continue;
     const d = Math.hypot(v.x-player.x, v.z-player.z);
+    if (!street?.park && street?.patrol?.key===v.mark.key) continue;
+    if (street?.park && (d>WINDOW_RANGE || Math.hypot(v.vx||0,v.vz||0)>.8)) continue;
     if (d >= nearest || !withinReach(walking, from, v.peer.state)) continue;
     if (walking && !inPhoto(v)) continue;
     if (clearView(player.x,player.z,v.x,v.z,1.5) !== 1) continue;
@@ -452,13 +466,16 @@ function updateWalker(dt) {
   p.z += Math.cos(p.h) * step;
   collide(p, world.colliders.boxes, world.colliders.circles);
   collide(p, parkingBoxes, traffic.cars.flatMap(Traffic.bodies));
-  const edge = worldMod.CITY + 3.5;
+  if(street.park) collide(p,[],Traffic.bodies(street.park));
+  if (site) site.clamp(p);
+  const edge = site ? 4990 : worldMod.CITY + 3.5;
   p.x = THREE.MathUtils.clamp(p.x, -edge, edge);
   p.z = THREE.MathUtils.clamp(p.z, -edge, edge);
   const distance = Math.hypot(p.x - px, p.z - pz) * Math.sign(step);
-  animateWalker(car, distance, dt, !!peerTarget() || !!walkingTarget()?.ready, reducedMotion.matches);
-  car.position.set(p.x, roadInfo(p.x, p.z).type === 'sidewalk' ? .2 : 0, p.z);
-  car.rotation.y = p.h;
+  const walker=street.rig();
+  animateWalker(walker, distance, dt, !!peerTarget() || (walking && !!walkingTarget()?.ready), reducedMotion.matches);
+  walker.position.set(p.x, roadInfo(p.x, p.z).type === 'sidewalk' ? .2 : 0, p.z);
+  walker.rotation.y = p.h;
 }
 
 function walkingHint() {
@@ -495,6 +512,7 @@ function wear(speed) {
     return;
   }
   input.release();
+  street.dash=false;car.visible=true;
   player.wrecked = true;
   player.vf = player.vl = player.vx = player.vz = player.speed = player.kmh = 0;
   player.braking = false;
@@ -551,6 +569,7 @@ function updatePlayer(dt) {
   // 煞車：先停住，按住約 0.4 秒後才開始倒車，「煞車」和「倒車」分得清楚
   if (down) brakeOrReverse(p, dt, grip);
   else p.revHold = 0;
+  if(!site && street.fuel<=0) p.vf=Math.min(p.vf,8);
   p.vf = Math.max(riding ? -1.3 : -9, p.vf);
   p.vf -= p.vf * 0.16 * dt;
   if (assisted) {
@@ -578,7 +597,7 @@ function updatePlayer(dt) {
   const ox = p.x, oz = p.z;
   p.x += p.vx * dt; p.z += p.vz * dt;
   const nearby = convoy ? [...convoy.vehicles.values()].filter(v =>
-    v.peer.role !== 'walk' && !v.wrecked && !v.jumped) : [];
+    v.peer.role !== 'walk' && !v.walk && v.peer.host==null && !v.wrecked && !v.jumped) : [];
   const cars = [...traffic.cars, ...nearby, ...(police.active ? [police] : []), ...(roadblock?.site ? [roadblock.parked] : [])].filter(c => Math.abs(c.x - p.x) < 12 && Math.abs(c.z - p.z) < 12).flatMap(Traffic.bodies);
   let hit = null;
   pendingImpact = 0;
@@ -613,6 +632,7 @@ function updatePlayer(dt) {
   if (site) { if (site.clamp(p)) { p.vf *= 0.4; if (world.time > (state.edgeAt || 0)) { state.edgeAt = world.time + 6; ui.info('🗺️ 地圖到這裡為止，請迴轉往回開'); } } }
   else { p.x = Math.max(-lim, Math.min(lim, p.x)); p.z = Math.max(-lim, Math.min(lim, p.z)); }
   const moved = Math.hypot(p.x - ox, p.z - oz);
+  street.consume(moved);
   p.speed = dt > 0 ? Math.min(moved / dt, Math.hypot(p.vx, p.vz)) : 0;
   p.kmh = p.speed * 3.6;
   if (p.drunk > 0) { p.drunk -= dt; if (p.drunk <= 0) { p.duiReported = false; ui.info('酒意退了。下次記得：喝酒不開車。'); } }
@@ -758,6 +778,12 @@ function updatePolice(dt) {
       ui.hidePrompt();
     }
     issueTickets(true, false, list);
+    return true;
+  }
+  if (street.inStop && !checkpoint.busy && !state.mailQueued) {
+    police.active=police.mesh.visible=false;police.state='idle';
+    state.dispatchAt=world.time+1;
+    ui.prompt('警察玩家要求攔查', player.kmh<2?'已停妥，等候員警開單':'請在安全處靠邊停車', Math.max(0,(street.call.until-performance.now())/20000));
     return true;
   }
   if (police.state === 'idle') {
@@ -944,6 +970,8 @@ function clearView(ax, az, bx, bz, y) {
 /* the seats you can watch from; C goes round in this order */
 const VIEWS = walking ? [0] : [0, SEAT, 1, 2], VIEW_NAMES = ['後方遠', '後方近', '俯視', riding ? '騎士視角' : '駕駛座'];
 function setView(mode, say = true) {
+  if(street?.busy||street?.park)return;
+  if(street?.dash){street.dash=false;car.visible=true;}
   state.camMode = VIEWS.includes(mode) ? mode : 0;
   if (!site) { save().view = state.camMode === SEAT ? 'seat' : 'chase'; storeSave(save()); } // 信義區 always starts in the seat
   if (say) ui.info(`🎥 ${VIEW_NAMES[state.camMode]}${state.camMode === SEAT ? (coarse ? '，在畫面上滑動可以左右看' : '，按住滑鼠拖曳可以左右看') : ''}`);
@@ -991,24 +1019,26 @@ const camPos = new THREE.Vector3(player.x - 9.5, 3.8, player.z);
 const camLook = new THREE.Vector3(player.x + 6, 1.4, player.z);
 function updateCamera(dt) {
   const p = player, fx = Math.sin(p.h), fz = Math.cos(p.h);
-  if (cockpit) sitInside(state.camMode === SEAT && !state.garageCam);
+  if (cockpit) sitInside(state.camMode === SEAT && !state.garageCam && !street.foot && !street.seat);
+  if(!state.garageCam && street.driveView(camera))return;
   if (state.garageCam) {
     if (!showroom) {
       showroom = makeShowroom();
       scene.add(showroom);
     }
     camera.layers.set(SHOWROOM);
-    showroom.position.set(p.x, 0, p.z);
-    showroom.rotation.y = p.h;
+    const vehicle=street.park || p;
+    showroom.position.set(vehicle.x, 0, vehicle.z);
+    showroom.rotation.y = vehicle.h;
     orbit = reducedMotion.matches ? 0 : orbit + dt * .42;
-    const a = p.h - .73 - orbit;
+    const a = vehicle.h - .73 - orbit;
     const r = (p.size / 2) * 7.1 * Math.max(1, .80 / camera.aspect);
-    camera.position.set(p.x + Math.sin(a) * r, 1 + r * .32, p.z + Math.cos(a) * r);
-    camera.lookAt(p.x, 1.1, p.z);
+    camera.position.set(vehicle.x + Math.sin(a) * r, 1 + r * .32, vehicle.z + Math.cos(a) * r);
+    camera.lookAt(vehicle.x, 1.1, vehicle.z);
     return;
   }
   if (state.inside) return seatCamera(dt);
-  const modes = walking ? [[4.02, 2.72, 3.6]]
+  const modes = street.foot ? [[4.02, 2.72, 3.6]]
     : riding ? [[6, 3.25, 4.5], [3.5, 2.55, 5], [.01, 36, 0]]
     : [[9.5, 3.8, 6], [6.5, 2.6, 6], [0.01, 42, 0]];
   // Ease the chase camera under the arch before entering either tube.
@@ -1043,7 +1073,7 @@ function updateCamera(dt) {
     const free = clearView(p.x, p.z, camPos.x, camPos.z, camPos.y);
     if (free < 1) { camPos.x = p.x + (camPos.x - p.x) * free; camPos.z = p.z + (camPos.z - p.z) * free; camPos.y = Math.max(camPos.y, up + (1 - free) * 1.6); }
   }
-  const offset = walking ? (narrow ? .84 : .55) : 0;
+  const offset = street.foot ? (narrow ? .84 : .55) : 0;
   camLook.lerp(new THREE.Vector3(p.x + fx * ahead + fz * offset, 1.4, p.z + fz * ahead - fx * offset), 1 - Math.exp(-dt * 10));
   camera.position.copy(camPos);
   if (reducedMotion.matches) state.shake = 0;
@@ -1085,6 +1115,15 @@ function handleTaps() {
   while (input.taps.length) {
     const code = input.taps.shift();
     if ((damage.wrecked && code !== 'KeyV') || state.finish || (state.paused && !state.menu)) continue;
+    if (street?.room) { if(code==='Escape')street.exit();else if(code==='KeyF')street.sheet.counter();continue; }
+    if (!state.paused && !convoy?.open) {
+      if (code==='KeyZ'){street.sheet.home();return;}
+      if (code==='KeyX'){street.seat?street.leave():street.toggleFoot();continue;}
+      if (code==='KeyY' && online){street.sheet.chat();return;}
+      if (street.seat)continue;
+      if (code==='KeyJ' && officer && online){street.pull();continue;}
+      if (code==='KeyF' && street.stop){street.visit(street.stop);continue;}
+    }
     if (code === 'Tab') { ui.toggleMenu(null); continue; }
     if (code === 'Escape' && ui.isMenuOpen()) { ui.toggleMenu(null, false); continue; }
     if (state.paused) continue;
@@ -1094,9 +1133,13 @@ function handleTaps() {
       if (performance.now() < online.nextAction) { ui.info('請稍候再處理下一件。'); continue; }
       const target = peerTarget();
       if (target) {
-        if (!convoy.act(target,car)) ui.info('連線忙碌，請稍後重試。');
+        if (!convoy.act(target,street.rig())) ui.info('連線忙碌，請稍後重試。');
         continue;
       }
+    }
+    if (street.park && !['KeyN','KeyM','KeyF'].includes(code)) {
+      if (code==='KeyR' && officer) ui.info('請靠近已停妥的紅標車友，距離需在 5 公尺內。');
+      continue;
     }
     if (walking && code !== 'KeyM' && code !== 'KeyN') {
       if (code === 'KeyR') reportParking();
@@ -1362,8 +1405,9 @@ if (online) {
 // Reuse the live scene and postprocessing. During a photo there is no local
 // simulation, and the socket can still receive updates from the public map.
 function openCamera() {
-  if (state.finish || police.state === 'ticket' || convoy?.open || photos?.open) return;
+  if (street.seat || street.room || state.finish || police.state === 'ticket' || convoy?.open || photos?.open) return;
   if (state.menu) ui.toggleMenu(null, false);
+  if(street.dash){street.dash=false;car.visible=true;}
   input.release();
   photos ??= makePhotoMode({
     paint: renderPhoto, lightDevice: () => tier < 2, click: () => sound.shutter(),
@@ -1408,16 +1452,31 @@ function renderPhoto(w, h, pose) {
   return canvas;
 }
 
+street=streetSession({
+  player,online,convoy,world,scene,car:()=>car,save,ui,officer,walking,riding,site,input,damage,sound,state,traffic,zoneAt,
+  calm:reducedMotion,commit:()=>storeSave(save()),peer:peerTarget,lights:patrolLights,photo:openCamera,
+  repairGauge:()=>ui.setHealth(100),tunnel:()=>!!mountainRoad(player.x,player.z),
+  exterior:()=>{if(cockpit)sitInside(false);car.visible=true;},
+  repaint:color=>{setSkin('sakura',color);},
+  blocked:()=>checkpoint.busy || police.active && police.state!=='leave' || !!mountainRoad(player.x,player.z) || roadInfo(player.x,player.z).type==='ring',
+  resolve:q=>collide(q,world.colliders.boxes,world.colliders.circles),
+  parkShadow:q=>fx.blob(q.x,q.z,q.h,q.width+.2,q.half+.2,.67,.09)
+});
+
 /* ---------------- loop ---------------- */
 let last = performance.now(), blinkT = 0, blinkOn = false, mmT = 0, frames = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+  if (street.sheet.open) { last=now; return; }
   const choice = save().quality || 'auto';
   if (choice !== 'auto') applyTier(tierOf(choice)); else if (!state.paused && !document.hidden) applyTier(governor.frame(now - last));
   last = now;
   handleTaps();
   if (photos?.open) { photos.render(); return; }
+  if (street.room) {
+    street.room.frame(renderer,dt,input.keys);street.sheet.roomTick();return;
+  }
   ENV.time.value += dt; frames++;
   const driving = !state.paused && !convoy?.open;
   if (online?.status === 'live') world.time = Math.max(0, (now - online.started) / 1000);
@@ -1427,21 +1486,24 @@ function frame(now) {
   world.knock.update(driving ? dt : 0, player);
   if (driving) blasts.update(dt);
   applyTod(dt);
-  headlight.intensity = damage.wrecked || !player.lights ? 0 : mountainRoad(player.x, player.z) ? 38 : Math.max(cur.night * 46, cur.wet * 14);
+  headlight.intensity = street.foot || street.seat || damage.wrecked || !player.lights ? 0 : mountainRoad(player.x, player.z) ? 38 : Math.max(cur.night * 46, cur.wet * 14);
   if (!state.garageCam && camera.layers.isEnabled(SHOWROOM)) {
     camera.layers.set(0);
     orbit = 0;
   }
-  if (walking && driving) {
+  if(street.seat && driving) {
+    street.follow();traffic.update(dt,world.time,street.park?[street.park]:[],player);
+  } else if (street.foot && driving) {
     updateWalker(dt);
-    traffic.update(dt, world.time, [player, ...parked], player);
+    traffic.update(dt, world.time, street.park?[street.park]:[player, ...parked], player);
+    sound.engine(0,false);
   } else if (driving) {
     repair(dt);
     if (!damage.wrecked) updatePlayer(dt);
     traffic.condition = conditionOf(cur.night, cur.wet);
     traffic.update(dt, world.time, [player, police.active ? police : { x: 1e5, z: 1e5 }], player);
     // stopping where the police (or an officer at the checkpoint) tell you to is never a parking offence
-    const suppress = damage.wrecked || police.active || state.dispatchAt > 0 || checkpoint.busy;
+    const suppress = street.inStop || damage.wrecked || police.active || state.dispatchAt > 0 || checkpoint.busy;
     rules.env.night = cur.night; rules.env.wet = cur.wet; rules.env.checkpoint = !!checkpoint.site && checkpoint.site.state !== 'done';
     const res = rules.update(dt, player, suppress);
     if (player.cancelSignals) { player.sigL = player.sigR = false; player.cancelSignals = false; }
@@ -1517,22 +1579,29 @@ function frame(now) {
   const blink = (blinkT % 0.8) < 0.4;
   if (officer && !damage.wrecked) patrolLights(car, world.time, reducedMotion.matches);
   if (!damage.wrecked) setIndicators(car, player.sigL, player.sigR, blink);
-  convoy?.update(now, dt, car, blink, state.paused && !state.garageCam && frames % 4 ? null : fx);
+  convoy?.update(now, dt, street.rig(), blink, state.paused && !state.garageCam && frames % 4 ? null : fx);
   if (car.userData.underglow) car.userData.underglow.material.color.setHSL((performance.now() / 5000) % 1, 1, 0.75);
-  if (walking) walkingHint();
+  street.tick(now,dt);
+  if(street.seat)ui.hint('副駕駛 · '+playerName(street.host));
+  else if(street.park) {
+    const v=peerTarget();
+    ui.hint(v?peerHint(v):officer?'步行巡邏 · 靠近停妥的紅標車友':'步行中 · 回到車旁即可上車');
+  }
+  else if (walking) walkingHint();
   else ui.setStatus({ belt: riding ? player.helmet : player.belt, phone: player.phone, sigL: player.sigL, sigR: player.sigR, blink, drunk: player.drunk, lights: player.lights, dark: cur.night > 0.35 || cur.wet > 0.5 });
   ui.setDrunk(Math.max(0, player.drunk));
   mmT -= dt;
   if (mmT <= 0) {
-    mmT = 0.1;
+    mmT = lightMode ? .16 : .1;
     ui.drawMinimap(player, police.active ? police : null, traffic.cars, walking ? null : world.drinkSpot, { crew: convoy?.vehicles, tour, cases: patrol?.cases, amb: chaos.amb.active ? chaos.amb.mesh.position : null, temple: world.temple, cafe: world.cafe, reporters: chaos.reporters, route: site?.nav.route, districts: worldMod.DISTRICTS });
     cockpit?.mapChanged();
   }
   if (state.paused && !state.garageCam && frames % 4) return; // a dialog covers the street: redraw it now and then
   drawStreet(dt, blink);
-  if (state.inside && !state.garageCam) cockpit.rearView(renderer, scene, car, [4, 3, 2, 2][tier]);
+  if (state.inside && !state.garageCam) cockpit.rearView(renderer, scene, car, lightMode ? (tier ? 5 : 7) : [4, 3, 2, 2][tier]);
   reflectStreet(renderer, camera, state.garageCam ? 0 : tier);
   composer.render();
+  captureFrame(canvas);
 }
 const viewDir = new THREE.Vector3();
 /** queue this frame's instances: traffic, people, contact shadows and light pools */
@@ -1553,9 +1622,12 @@ function drawStreet(dt, blink) {
   camera.getWorldDirection(viewDir);
   const L = Math.hypot(viewDir.x, viewDir.z);
   const view = L > 0.05 ? { x: camera.position.x, z: camera.position.z, fx: viewDir.x / L, fz: viewDir.z / L } : { x: p.x, z: p.z, fx: 0, fz: 0 };
-  if (!state.garageCam) {
-    fx.blob(p.x, p.z, p.h, p.width + 0.25, p.half + 0.25, walking ? 0.38 : riding ? 0.53 : 0.76, car.position.y + 0.095);
-    if (!walking && !p.wrecked && on > 0.2 && p.lights) fx.beam(p.x, p.z, p.h, p.half, riding ? 0.7 : 1.15, on * 0.8);
+  if (lightMode && !photos?.open && L>.2) {
+    view.light=true;view.spread=Math.max(.58,camera.aspect*.91);view.far=tier?158:118;
+  }
+  if (!state.garageCam && !street.seat) {
+    fx.blob(p.x, p.z, p.h, p.width + 0.25, p.half + 0.25, street.foot ? 0.38 : riding ? 0.53 : 0.76, car.position.y + 0.095);
+    if (!street.foot && !p.wrecked && on > 0.2 && p.lights) fx.beam(p.x, p.z, p.h, p.half, riding ? 0.7 : 1.15, on * 0.8);
     if (police.active) { fx.blob(police.x, police.z, police.h, 1.25, 2.4, 0.44); if (on > 0.2) fx.beam(police.x, police.z, police.h, 2.16, 1, on); }
   }
   if (state.inside) view.back = 95; // the mirrors look behind

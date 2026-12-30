@@ -11,6 +11,41 @@ export const TIERS = [
 export const CHOICES = [['auto', '自動'], ['high', '高'], ['mid', '中'], ['low', '低']];
 export const tierOf = (id) => Math.max(0, TIERS.findIndex(t => t.id === id));
 
+// The HUD remains at native CSS resolution. Keep touch devices off multisampled
+// HDR buffers by default, and change resolution without recompiling shaders.
+export function touchSize(width,height,scale) {
+  return Math.min(scale,Math.sqrt((scale < 1 ? 340000 : 540000)/(width*height)));
+}
+export class TouchBudget {
+  tier=1;
+  samples=[];
+  cooldown=0;
+  recovery=15;
+  lastRaise=Infinity;
+  frame(ms) {
+    if (ms<=0 || ms>300) return this.tier;
+    this.lastRaise++;
+    if (this.cooldown) {this.cooldown--;return this.tier;}
+    this.samples.push(ms);
+    if (this.samples.length<24) return this.tier;
+    const m=median(this.samples);
+    const late=this.samples.filter(t=>t>26).length;
+    this.samples=[];
+    if (this.tier && (m>26 || late>=6)) {
+      // Avoid reallocating the frame buffers every few seconds on devices
+      // that can only sustain smooth driving at the lower resolution.
+      this.recovery=this.lastRaise<240 ? Math.min(240,this.recovery*2) : 15;
+      this.tier=0;
+      this.cooldown=180;
+      this.smooth=0;
+    } else if (!this.tier) {
+      this.smooth=m<17.9 && late<=1 ? (this.smooth||0)+1 : 0;
+      if (this.smooth>=this.recovery) { this.tier=1; this.lastRaise=0; this.smooth=0; }
+    }
+    return this.tier;
+  }
+}
+
 const WINDOW = 80;              // frames per verdict
 const SLOW = 23, FAST = 18.5;   // median ms: below ~43 fps step down, near 60 fps consider stepping up
 const median = (a) => { const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1]; };

@@ -73,6 +73,7 @@ function plates(g, height) {
     c.textAlign='center'; c.fillText('FIN-2026',w/2,109,343);
     for (const x of [36,w-36]) { c.beginPath(); c.arc(x,19,6,0,7); c.fill(); }
   }) });
+  numberPlate.name='game-plate';
   for (const dir of [-1,1]) {
     const label = new THREE.Mesh(new THREE.PlaneGeometry(.46,.16),numberPlate);
     label.position.set(0,dir<0 ? height : .413,dir*2.163);
@@ -365,6 +366,7 @@ export function makeRider() {
   }
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(.243, .108),
     new THREE.MeshBasicMaterial({ map: textTex('FIN-726', '#eaeaea', '#171d2b', 192, 78, 42) }));
+  plate.material.name='game-plate';
   plate.position.set(0, .505, -.865); plate.rotation.y = Math.PI; g.add(plate);
   g.userData = { wheels, wheelRadius: .27, radius: .83, live: new Set([HEAD, TAIL]),
     indicators: { left: [left], right: [right] }, toggles: [head, hair, helmet, visor],

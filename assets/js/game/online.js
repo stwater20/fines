@@ -33,6 +33,9 @@ class Online {
   constructor(map, role, officer = false) {
     this.officer = officer;
     this.enforce = false;
+    this.meet = crypto.randomUUID().replaceAll('-','').slice(0,24);
+    this.gear = {};
+    this.street = false;
     this.nextAction = 0;
     this.map = map;
     this.role = role;
@@ -59,6 +62,9 @@ class Online {
       return true;
     }
     return false;
+  }
+  event(op,data={}) {
+    return this.street && this.status==='live' && this.send({type:'street',op,...data});
   }
   offer(tk) {
     if (!this.enforce || this.status !== 'live') return;
@@ -87,7 +93,7 @@ class Online {
     try { ws = this.socket = new WebSocket(service + '/v2/' + this.map, this.sid); }
     catch { this.status = 'offline'; this.changed?.(); return; }
     const timer = setTimeout(() => ws.close(), 12000);
-    ws.onopen = () => this.send({ type:'hello', role:this.role, officer:this.officer, enforce:true });
+    ws.onopen = () => this.send({ type:'hello', role:this.role, officer:this.officer, enforce:true, street:true, meet:this.meet, ...this.gear, park:this.park });
     ws.onmessage = e => {
       if (ws !== this.socket || this.quit) return;
       const msg = JSON.parse(e.data);
@@ -104,6 +110,7 @@ class Online {
           this.started = performance.now() - msg.elapsed;
           this.sequence = msg.seq ?? msg.tickets;
           this.enforce = !!msg.enforce;
+          this.street = !!msg.street;
           this.status = 'live';
           this.attempt = 0;
           this.lastPong = Date.now();
@@ -120,6 +127,12 @@ class Online {
           if (peer) peer.marks = timedMarks(msg.marks);
           break;
         }
+        case 'street':
+          if (msg.op==='meta') {
+            const peer=this.peers.get(msg.id);
+            if (peer) Object.assign(peer,msg);
+          } else this.onStreet?.(msg);
+          break;
         case 'enforced': this.enforced?.(msg); break;
         case 'result': this.result?.(msg); break;
         case 'board':
@@ -149,7 +162,8 @@ class Online {
       if (ws !== this.socket) return;
       clearInterval(this.pulse);
       this.peers.clear();
-      this.enforce = false;
+      this.enforce = this.street = false;
+      this.onStreet?.({op:'disconnect'});
       this.refresh?.();
       if (this.quit) return;
       this.board = null;

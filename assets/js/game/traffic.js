@@ -495,7 +495,15 @@ export class Traffic {
   draw(view, { night, rain, blink, t, fx }) {
     const F = this.fleets;
     for (const k in F) F[k].begin();
-    const seen = (o, m) => { const dx = o.x - view.x, dz = o.z - view.z, a = dx * view.fx + dz * view.fz; return a > -(view.back || 45) && dx * dx + dz * dz < m * m; };
+    const seen = (o, m) => {
+      const dx = o.x - view.x, dz = o.z - view.z, a = dx * view.fx + dz * view.fz;
+      if (view.light) {
+        const width = a < 0 && view.back ? Math.max(16, -a * 1.2) : Math.max(16, a * view.spread + 9);
+        if (a < -(view.back || 12) || Math.abs(dx * view.fz - dz * view.fx) > width) return false;
+        m = Math.min(m,view.far);
+      }
+      return a > -(view.back || 45) && dx * dx + dz * dz < m * m;
+    };
     const on = Math.max(night, rain * 0.8), head = 0.8 + on * 1.7, tail = 0.5 + on * 0.75;
     for (const c of this.cars) {
       if (c.label) { c.label.position.set(c.x, (c.model === 'bus' ? 4.6 : 3.3), c.z); c.label.visible = seen(c, 200); }

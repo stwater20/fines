@@ -233,7 +233,7 @@ function clothLight(g) {
   g.traverse(o => { if (o.material === bakedToon()) o.material = fabric; });
 }
 
-export function makePed({ cloth: jacket=gold, variant=0, player=false }={}) {
+export function makePed({ cloth: jacket=gold, variant=0, player=false, officer=false }={}) {
   const skin=[0xffc79f,0xe7a176,0xfbc6a0,0xe4a17e,0xffd2ac][variant];
   const hair=[0x3d2931,0x211f2a,0x67392b,0x553b36,0x2e2533][variant];
   const g = new THREE.Group(), torso = joint(g,0,.77,0);
@@ -256,8 +256,15 @@ export function makePed({ cloth: jacket=gold, variant=0, player=false }={}) {
   }
   seam(upper,petrol,.007,[0,.739,.148],[0,.84,.173],[0,.97,.162],[0,1.11,.172],[0,1.256,.141]);
   soft(upper,cream,0,1.185,.166,.016,.047,.013,.005);
-  head(upper,skin,hair,player ? ocean : [false,petrol,false,coral,false][variant],player || variant%2===0);
-  if (player) backpack(upper);
+  head(upper,skin,hair,officer ? midnight : player ? ocean : [false,petrol,false,coral,false][variant],player || variant%2===0);
+  if (officer) {
+    for (const s of [-1,1]) soft(upper,0xe4f38a,s*.133,1.08,-.139,.05,.29,.022,.008);
+    soft(upper,0xc8e935,0,1.046,-.16,.39,.102,.026,.01);
+    soft(upper,0x26364d,0,1.046,-.178,.24,.072,.018,.005);
+    for (let i=-2; i<=2; i++) soft(upper,cream,i*.04,1.046,-.19,.022,.04,.007,.002);
+    soft(upper,0xfad75b,.104,1.128,.158,.069,.076,.021,.008);
+    soft(upper,midnight,.205,.856,-.03,.104,.2,.127,.02);
+  } else if (player) backpack(upper);
   const arm = joint(upper,-.223,1.19,0);
   link(arm,jacket,[0,0,0],[-.073,-.26,-.034],.104,.084);
   oval(arm,jacket,-.073,-.26,-.034,.085,.086,.086);
@@ -277,7 +284,7 @@ export function makePed({ cloth: jacket=gold, variant=0, player=false }={}) {
   return g;
 }
 
-export const makeWalker = () => makePed({ player:true });
+export const makeWalker = (officer=false) => makePed({ player:true, officer, cloth:officer?0x233f68:gold });
 
 // The foot returning to the front lifts at the knee. The other foot stays
 // planted. Use actual travel rather than time so a blocked walker stands still.

@@ -118,7 +118,11 @@ export class TiledGeo {
 const LOD = [];
 const cellKey = (x, z) => Math.floor(x / 72 + 40) * 100 + Math.floor(z / 72 + 40);
 export function updateLOD(x, z, reach = 1) {
-  for (const o of LOD) { const c = o.mesh.boundingSphere, d = Math.hypot(c.center.x - x, c.center.z - z) - c.radius; o.mesh.visible = d < o.far * reach; }
+  for (const {mesh,far} of LOD) {
+    const c=mesh.boundingSphere, dx=c.center.x-x, dz=c.center.z-z;
+    const range=far*reach+c.radius;
+    mesh.visible=dx*dx+dz*dz < range*range;
+  }
 }
 
 /**

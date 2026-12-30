@@ -1,4 +1,5 @@
 // DOM HUD, ticket gacha reveal, codex, touch controls
+import { fileTicket, erasePhotos } from './casebook.js';
 import { VIOLATIONS, BY_SLUG } from '../violations-data.js';
 import { SECTOOLS, SECTOOLS_CATS, SECTOOLS_ALL } from '../sectools-data.js';
 import * as W from './world.js'; // 命名空間匯入：world.js 少了某個匯出也不會讓整個遊戲載入失敗
@@ -163,6 +164,7 @@ export class UI {
     this.site = site; // the real 信義區 map (xinyi.js) instead of 晴空市
     root.classList.toggle('xinyi', !!site); // .site paints the full background of non-game pages
     root.classList.add('role-' + role);
+    root.classList.toggle('role-police',!!this.officer);
     this.root = root;
     this.input = input;
     this.save = loadSave();
@@ -264,7 +266,7 @@ export class UI {
           <div class="t-acts" role="group" aria-label="喇叭、頭燈、選單與方向燈">
             <button type="button" class="tb act" data-tap="KeyH" aria-label="喇叭">${ICON.horn}<span>喇叭</span></button>
             <button type="button" class="tb act" data-tap="KeyL" aria-label="頭燈">${ICON.lamp}<span>頭燈</span></button>
-            <button type="button" class="tb act" data-tap="KeyF" aria-label="互動">${ICON.cup}<span>互動</span></button>
+            <button type="button" class="tb act" data-tap="KeyF" aria-label="地點互動">${ICON.cup}<span>互動</span></button>
             <button type="button" class="tb act" data-tap="Tab" aria-label="選單">${ICON.menu}<span>選單</span></button>
             <button type="button" class="tb act" data-tap="KeyE" aria-label="右方向燈">${ICON.sigR}<span>右燈</span></button>
           </div>
@@ -735,7 +737,7 @@ export class UI {
         cur.settle(true);
       };
       const onKey = (e) => {
-        if (!cur || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (document.querySelector('.rd-sheet[open]') || !cur || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
         if (/^(Shift|Control|Alt|Meta|OS|Tab|CapsLock|Fn)/.test(e.code)) return;
         if (!cur.settled) { e.preventDefault(); cur.settle(true); return; }
         const enter = e.code === 'Enter' || e.code === 'NumpadEnter';
@@ -761,6 +763,7 @@ export class UI {
         const isNew = !this.save.collected[v.slug];
         this.save.collected[v.slug] = (this.save.collected[v.slug] || 0) + 1;
         this.save.total += tk.charge;
+        fileTicket(this.save,tk);
         this.save.tickets += 1;
         if (!tk.enforced) this.onTicket?.(v.slug, tk.charge, tk.key);
         addRecord(this.save, tk.when || 'day', 'got', v.slug);
@@ -816,7 +819,7 @@ export class UI {
                 <a class="gbtn" href="../violations/${v.slug}/" target="_blank" rel="noopener">查看法條與情境</a>
                 <button type="button" class="gbtn primary btn-go">${last ? '收下罰單' : `下一張（${i + 1}/${tickets.length}）`}</button>
               </div>
-              <p class="tk-pics"><button type="button" class="tk-pic" data-pic="save">${ICON.image}存成圖片</button>${canShare() ? `<button type="button" class="tk-pic" data-pic="share">${ICON.share}分享</button>` : ''}<span role="status"></span></p>
+              <p class="tk-pics">${tk.file?'<button type="button" class="tk-pic rd-proof">證據與申訴</button>':''}<button type="button" class="tk-pic" data-pic="save">${ICON.image}存成圖片</button>${canShare() ? `<button type="button" class="tk-pic" data-pic="share">${ICON.share}分享</button>` : ''}<span role="status"></span></p>
               <p class="tk-support">${supportLink('小額贊助')}<small>支持作者，與罰單無關</small></p>
             </div>
           </div>`;
@@ -853,7 +856,8 @@ export class UI {
         btn.addEventListener('click', () => { if (card.settled) card.go(); });
         const said = m.querySelector('.tk-pics span');
         let picture; // drawn once, on the first click
-        m.querySelectorAll('.tk-pic').forEach(b => b.addEventListener('click', async () => {
+        m.querySelector('.rd-proof')?.addEventListener('click',()=>this.onEvidence?.(tk.file));
+        m.querySelectorAll('.tk-pic[data-pic]').forEach(b => b.addEventListener('click', async () => {
           b.disabled = true; said.textContent = '';
           try {
             const blob = await (picture ||= ticketCard(tk));
@@ -920,6 +924,7 @@ export class UI {
     this.resetProgress = () => {
       if (!confirm('確定要清除所有罰單、成就與車庫紀錄？')) return;
       this._reports = null;
+      erasePhotos(this.save.files);
       this.save = loadSaveFresh(); storeSave(this.save); this.refreshTotals(); this.onSkin?.('sakura', this.save.color); this.toggleMenu(this.menuTab, true);
     };
     this._menuBuilt = true;
