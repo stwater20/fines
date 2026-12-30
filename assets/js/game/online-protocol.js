@@ -11,6 +11,20 @@ export const SKINS = ['sakura','mikan','sky','taxi','camper','pickup','garbage',
 export const PATROL_PAINT = 0xf6f8fe;
 export const tint = id => COLOURS[id % COLOURS.length];
 
+// Multiplayer interaction distances in metres, shared by UI and relay.
+// These are game mechanics. They do not describe real reporting eligibility.
+export const MARK_LIFE = 30000;
+export const DUTY_RANGE = 40;
+export const WALK_RANGE = 16;
+export const WALK_ANGLE = .74;
+export const ACTION_DELAY = 1500;
+
+export function withinReach(walk, [x,z,h], [tx,tz]) {
+  const dx = tx-x, dz = tz-z, d = Math.hypot(dx,dz);
+  if (!walk) return d <= DUTY_RANGE;
+  return d > 0 && d <= WALK_RANGE && dx*Math.sin(h) + dz*Math.cos(h) >= d*Math.cos(WALK_ANGLE);
+}
+
 // Spread arrivals down the right lane, clear of intersections and stop lines.
 export function spawnOffset(id, taipei) {
   if (taipei) return { dx: -4 * (Math.floor(id / 15) % 2), dz: (id % 15) * 8 };

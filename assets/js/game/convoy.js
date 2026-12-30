@@ -1,6 +1,7 @@
 import { HEAD, TAIL, makeSkin, makeRider, makeLabel, patrolLights, setIndicators } from './vehicles.js';
 import { PATROL_PAINT, ROLES, SKINS, MAX_ONLINE, mapName, playerName, tint, pose, moveToward } from './online-protocol.js';
 import { online } from './online.js';
+import { BY_SLUG } from '../violations-data.js';
 import { animateWalker, makeWalker } from './people.js';
 import { samplePeer } from './impact.js';
 import { scorched } from './blast.js';
@@ -22,6 +23,7 @@ function model(peer, a, scene) {
     peer, body, badge, head, tail, skin: a[4], color: a[5], tint: tint(peer.id),
     x: a[0], z: a[1], h: a[2], step: 0,
     remove() {
+      const badge = this.badge;
       scene.remove(body, badge);
       badge.material.map.dispose();
       badge.material.dispose();
@@ -45,6 +47,17 @@ function render(v, dt, blink, player, fx, now, burst) {
     if (wrecked && Math.hypot(v.x-player.x,v.z-player.z) < 75) burst(v);
   }
   const range = Math.hypot(v.x - player.x, v.z - player.z);
+  const mark = !wrecked && v.peer.marks?.find(m => m.until > now);
+  if (mark?.key !== v.mark?.key) {
+    const previous = v.badge, name = playerName(v.peer.id);
+    v.mark = mark || null;
+    v.badge = mark ? makeLabel(name + '・' + BY_SLUG[mark.slug].short, '#c32c44', '#fff', .86)
+      : makeLabel(name, v.tint, '#101018', .72);
+    previous.parent.add(v.badge);
+    previous.removeFromParent();
+    previous.material.map.dispose();
+    previous.material.dispose();
+  }
   body.visible = range < 240;
   v.badge.visible = range < 85;
   if (!body.visible) return;
@@ -97,7 +110,7 @@ function panel(ui, input) {
     <button class="crew-retry" hidden>重新連線</button>
     <p class="rules">本次上線累計金額由高到低，金額相同再比張數，兩者相同並列。顯示同地圖前 10 位，離線即下榜。零罰單也能盡情探索。</p>
     <nav aria-label="變更地圖或身分">${modes}<a href="./?mode=online&map=${taipei ? 'city' : 'taipei'}&role=${identity === 'walk' ? 'car' : identity}">去${taipei ? '晴空市' : '真實台北'} ↗</a></nav>
-    <p class="rules">換地圖或身分會重新計算。同步附近玩家和號誌，電腦車流與開單由各自裝置模擬。</p>
+    <p class="rules">換地圖或身分會重新計算。警察可在 40 公尺內開單，晴空市的行人須在 16 公尺內面向車輛檢舉。靠近紅標車友按 R 或點觸控鍵。同一筆違規只計一次。</p>
     <footer><a href="${solo}?role=${identity}">切換單機版</a><a href="../privacy/" target="_blank" rel="noopener">隱私權政策 ↗</a></footer>`;
   document.body.append(dialog);
   if (taipei) {
@@ -173,12 +186,16 @@ export function connectWorld(scene, ui, player, sound, input, burst) {
     board.update();
   };
   online.changed();
-  ui.onTicket = (slug, amount) => online.ticket(slug, amount);
+  ui.onTicket = (slug, amount, key) => online.ticket(slug, amount, key);
   ui.info(online.status === 'full' ? '全站已滿，已切換單機。點「單機中」可重新連線。'
+    : online.enforce && online.role === 'walk' ? '面向 16 公尺內的紅標車友即可檢舉。違停巡查另計。'
     : '公開連線・點「罰單排行」看本次名次，或切換地圖與身分。');
   return {
     vehicles,
     get open() { return board.open; },
+    act(v, mesh) {
+      return online.act(v.peer.id, v.mark.key, pose(player, ui.save.skin, ui.save.color, mesh));
+    },
     update(now, dt, mesh, blink, fx) {
       if (online.status !== 'live') return;
       // Adapt the update rate to the number driving. Idle drivers don't

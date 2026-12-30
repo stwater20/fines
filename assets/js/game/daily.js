@@ -16,7 +16,7 @@ const POOL = [
     { id: 'lane', icon: '🛣️', name: '在國道打燈變換車道', stat: 'laneChanges', n: 3, unit: '次' },
     { id: 'hook', icon: '🛵', name: '騎機車完成兩段式左轉', stat: 'hookTurns', n: 1, unit: '次' },
     { id: 'tunnel', icon: '⛰️', name: '平安通過雪山隧道', stat: 'tunnelTrips', n: 1, unit: '次' },
-    { id: 'walk', icon: '📷', name: '在行人模式檢舉違停', stat: 'walkReports', n: 3, unit: '件' },
+    { id: 'walk', icon: '📷', name: '用行人身分檢舉違規', stat: 'walkReports', n: 3, unit: '件' },
   ],
 ];
 

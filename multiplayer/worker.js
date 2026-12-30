@@ -1,5 +1,6 @@
 import { ROLES, NEARBY, MAX_ONLINE, validPose } from '../assets/js/game/online-protocol.js';
 import { nearest, ranking, recordTicket } from './scores.js';
+import { canAct, claim, closeCase, marks, openCase } from './enforcement.js';
 
 export default {
   fetch(request, env) {
@@ -64,7 +65,7 @@ export class PublicMap {
     const start = this.players.values().next().value?.start ?? previous?.start ?? now;
     this.ctx.acceptWebSocket(ws);
     this.add(ws, { id, session, start, taipei, last:now, count:0, window:now, state:null,
-      tickets:previous?.tickets ?? 0, total:previous?.total ?? 0 });
+      tickets:previous?.tickets ?? 0, total:previous?.total ?? 0, seq:previous?.seq, taken:previous?.taken });
     this.save(this.players.get(ws));
     return reply;
   }
@@ -98,11 +99,35 @@ export class PublicMap {
       }
       for (const v of next) if (!p.visible.has(v)) {
         v.viewers.add(p);
-        added.push({ id:v.id, role:v.role, state:v.state });
+        const item = { id:v.id, role:v.role, state:v.state };
+        if (canAct(p) && v.cases?.length) item.marks = marks(v,now);
+        added.push(item);
       }
       p.visible = next;
       if (reset || added.length || removed.length) send(p.ws, { type:'near', reset, added, removed });
     }
+  }
+
+  broadcastMarks(p, now) {
+    if (!this.nextScan) this.scan(now);
+    const msg = {type:'marks', id:p.id, marks:marks(p,now)};
+    for (const viewer of p.viewers) if (canAct(viewer)) send(viewer.ws, msg);
+  }
+
+  takeCase(p, msg, now) {
+    if (!this.nextScan) this.scan(now);
+    const target = [...p.visible].find(v => v.id === msg.id);
+    const event = claim(p,target,msg.key,now);
+    if (!event) {
+      send(p.ws, {type:'result', ok:false});
+      return;
+    }
+    this.save(target);
+    const by = p.role === 'walk' ? 'walk' : 'police';
+    send(target.ws, {type:'enforced', key:event.key, slug:event.slug, by});
+    send(p.ws, {type:'result', ok:true, id:target.id, slug:event.slug, amount:event.amount});
+    this.broadcastMarks(target,now);
+    this.board();
   }
 
   webSocketMessage(ws, raw) {
@@ -117,7 +142,9 @@ export class PublicMap {
       if (msg?.type !== 'hello' || typeof msg.role !== 'string' ||
           !Object.hasOwn(ROLES, msg.role) || (p.taipei && msg.role === 'walk')) return this.drop(ws, 4003);
       p.role = msg.role;
-      send(ws, { type:'ready', id:p.id, elapsed:now - p.start, tickets:p.tickets });
+      p.enforce = msg.enforce === true;
+      p.officer = p.role === 'car' && msg.officer === true;
+      send(ws, { type:'ready', id:p.id, elapsed:now - p.start, tickets:p.tickets, seq:p.seq ?? p.tickets, enforce:p.enforce });
       this.board();
     } else if (msg === 'ping') {
       send(ws, { type:'pong' });
@@ -130,9 +157,20 @@ export class PublicMap {
         if (!this.nextScan) this.scan(now);
         for (const v of p.viewers) send(v.ws, { type:'horn', id:p.id });
       }
+    } else if (msg?.type === 'case' && p.enforce) {
+      if (openCase(p,msg,now)) this.broadcastMarks(p,now);
+    } else if (msg?.type === 'act' && p.enforce) {
+      this.takeCase(p,msg,now);
+    } else if (msg?.type === 'seal' && p.enforce) {
+      // Local collection has begun. A ticket carousel may stay open for minutes.
+      if (p.cases?.length) {
+        p.cases = [];
+        this.broadcastMarks(p,now);
+      }
     } else if (msg?.type === 'ticket') {
-      if (recordTicket(p, msg, now)) this.board();
-      else send(ws, { type:'sync', tickets:p.tickets });
+      if (closeCase(p,msg.key)) this.broadcastMarks(p,now);
+      if (!p.taken?.includes(msg.key) && recordTicket(p, msg, now)) this.board();
+      else send(ws, { type:'sync', tickets:p.tickets, seq:p.seq ?? p.tickets });
     } else if (validPose(msg)) {
       const first = !p.state;
       if (!first && (p.state[4] !== msg[4] || p.state[5] !== msg[5])) {
@@ -140,6 +178,7 @@ export class PublicMap {
         p.skinAt = now;
       }
       p.state = msg;
+      p.poseAt = now;
       if (first || now >= this.nextScan) this.scan(now);
       for (const v of p.viewers) send(v.ws, { type:'pose', id:p.id, state:msg });
     } else return this.drop(ws, 4003);

@@ -8,7 +8,7 @@ const live = process.argv.includes('--live');
 const base = live ? 'wss://fines-roadroom.54sakuramiku.workers.dev' : 'ws://127.0.0.1:8794';
 const origin = live ? 'https://fines.sectools.tw' : 'http://127.0.0.1:8131';
 const opened = [];
-async function connect(map = 'city', sid = 'drive-' + crypto.randomUUID().replaceAll('-', '')) {
+async function connect(map = 'city', sid = 'drive-' + crypto.randomUUID().replaceAll('-', ''), role = 'car', officer = false) {
   const ws = new WebSocket(base + '/v2/' + map, { protocols: [sid], headers: { Origin: origin } });
   opened.push(ws);
   const messages = [], nearby = new Map();
@@ -36,7 +36,7 @@ async function connect(map = 'city', sid = 'drive-' + crypto.randomUUID().replac
     ws.onerror = e => { clearTimeout(timer); reject(Error(e.message || 'WebSocket failed')); };
   });
   const send = obj => ws.send(JSON.stringify(obj));
-  send({ type:'hello', role:'car' });
+  send({ type:'hello', role, officer, enforce:true });
   const {id,type} = await wait('admission');
   if (type === 'full') return null;
   return { ws, wait, id, sid, nearby, messages, send };
@@ -46,7 +46,7 @@ try {
   const first = await connect();
   const initial = await first.wait('board');
   if (initial.siteCount !== 1) throw Error('Other drivers online, skipping test traffic');
-  const rest = await Promise.all(Array.from({length:9}, () => connect()));
+  const rest = await Promise.all(Array.from({length:9}, (_,i) => connect('city',undefined,i===2 ? 'walk' : 'car',i===1)));
   const other = await connect('taipei');
   assert.equal((await other.wait('board')).online,1);
   assert.equal(new Set([first,...rest].map(p=>p.id)).size,10);
@@ -77,6 +77,30 @@ try {
   rest[0].send('horn');
   assert.equal((await first.wait('horn')).id,rest[0].id);
   console.log('PASS 10 players on one map, nearest 8, motion, police wreck and repair, horn');
+  // Real sockets, a police/witness race, then a pedestrian reporting a second offence.
+  const police = rest[1], walker = rest[2];
+  const patrol = pos(2);
+  patrol[5] = PATROL_PAINT;
+  police.send(patrol);
+  walker.send([.1,30,0,0,0,0,0,0]);
+  await first.wait('pose',m=>m.id===police.id && m.state[5]===PATROL_PAINT);
+  await first.wait('pose',m=>m.id===walker.id && m.state[1]===30);
+  const offer = (key,slug,amount) => first.send({type:'case',key,slug,amount});
+  const key = crypto.randomUUID().replaceAll('-','');
+  offer(key,'red-light',1800);
+  await Promise.all([police,walker].map(p=>p.wait('marks',m=>m.marks.some(q=>q.key===key))));
+  police.send({type:'act',id:first.id,key});
+  await police.wait('result',m=>m.ok);
+  walker.send({type:'act',id:first.id,key});
+  await walker.wait('result',m=>!m.ok);
+  assert.equal((await first.wait('enforced',m=>m.key===key)).by,'police');
+  const secondKey = crypto.randomUUID().replaceAll('-','');
+  offer(secondKey,'red-curb-parking',600);
+  await walker.wait('marks',m=>m.marks.some(q=>q.key===secondKey));
+  walker.send({type:'act',id:first.id,key:secondKey});
+  assert.equal((await first.wait('enforced',m=>m.key===secondKey)).by,'walk');
+  assert.equal((await first.wait('board',m=>m.tickets===2)).total,2400);
+  console.log('PASS officer ticket, pedestrian report, one fine per case, live amount');
   const crowd = await Promise.all(Array.from({length:6}, () => connect('taipei')));
   assert.equal(crowd.filter(Boolean).length,5);
   assert.equal(await connect('city'),null);
@@ -88,7 +112,8 @@ try {
   first.send({type:'ticket',seq:1,slug:'seatbelt',amount:1500});
   const score = {type:'ticket',seq:1,slug:'pedestrian-yield',amount:6000};
   rest[0].send(score);
-  const board = await first.wait('board',m=>m.top.length===2);
+  const board = await first.wait('board',m=>m.top.length===2 && m.tickets===3);
+  assert.equal(board.total,3900);
   assert.equal(board.rank,2);
   assert.equal(board.top[0].total,6000);
   rest[0].send(score);

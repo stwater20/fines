@@ -8,6 +8,7 @@ import { makePhotoMode, photoPose } from './photo.js';
 import { buildWorld, roadInfo as cityRoad, zoneAt as cityZone, G } from './world.js';
 import * as cityMod from './world.js'; // optional exports: roadNameAt, DISTRICTS
 import { Patrol } from './patrol.js';
+import { playerName, WALK_ANGLE, withinReach } from './online-protocol.js';
 import { animateWalker, makeWalker } from './people.js';
 import { makeCar, makeRider, makeLabel, makeSkin, patrolLights, setIndicators, TAIL, HEAD } from './vehicles.js';
 import { updateLOD } from './kit.js';
@@ -310,7 +311,9 @@ function onViolation(slug, data = {}) {
   sound.alert();
   const dup = state.pending.find(p => p.v.slug === slug);
   if (dup) { for (const t of tags) if (!dup.tags.includes(t)) dup.tags.push(t); return; }
-  state.pending.push({ v, charge: chargeFor(v, data), place: zoneAt(player.x, player.z).name, time: nowStr(), tags, when: conditionOf(cur.night, cur.wet) });
+  const ticket = { v, charge: chargeFor(v, data), place: zoneAt(player.x, player.z).name, time: nowStr(), tags, when: conditionOf(cur.night, cur.wet) };
+  state.pending.push(ticket);
+  online?.offer(ticket);
   if (police.state === 'idle') state.dispatchAt = world.time + 3.5;
 }
 
@@ -383,17 +386,48 @@ if (walking) {
 
 const targetPoint = new THREE.Vector3();
 const CAFE_TIP = '按 F 進店，開啟小額贊助頁';
-function walkingTarget() {
-  return patrol.focus(player, .74, c => {
-    targetPoint.set(c.x, 1.4, c.z).project(camera);
-    return Math.abs(targetPoint.x) < .96 && Math.abs(targetPoint.y) < .95 && targetPoint.z < 1;
-  });
+function inPhoto(c) {
+  targetPoint.set(c.x, 1.4, c.z).project(camera);
+  return Math.abs(targetPoint.x) < .96 && Math.abs(targetPoint.y) < .95 && targetPoint.z < 1;
+}
+function walkingTarget() { return patrol.focus(player, WALK_ANGLE, inPhoto); }
+
+// The same target drives the on-screen hint, the phone pose and the R key.
+// Prefer a reachable marked player, then leave the original NPC actions intact.
+function peerTarget() {
+  if (!online?.enforce || (!walking && !officer)) return null;
+  const from = [player.x, player.z, player.h], now = performance.now();
+  let best = null, nearest = Infinity;
+  for (const v of convoy.vehicles.values()) {
+    if (!v.mark || v.mark.until <= now || v.wrecked || v.peer.role === 'walk') continue;
+    const d = Math.hypot(v.x-player.x, v.z-player.z);
+    if (d >= nearest || !withinReach(walking, from, v.peer.state)) continue;
+    if (walking && !inPhoto(v)) continue;
+    if (clearView(player.x,player.z,v.x,v.z,1.5) !== 1) continue;
+    best = v;
+    nearest = d;
+  }
+  return best;
+}
+
+function peerHint(v) {
+  const verb = walking ? '檢舉' : '開單';
+  return playerName(v.peer.id) + '・' + BY_SLUG[v.mark.slug].short + '　' +
+    (coarse ? '點「' + verb + '」' : '按 <kbd>R</kbd> ' + verb);
+}
+
+function creditOfficer(description) {
+  sound.shutter();
+  ui.setShift(++citations);
+  stats().citations = (stats().citations || 0) + 1;
+  storeSave(save());
+  ui.info('模擬開單・' + description + '　' + (citations%3 ? citations%3 + '/3' : '本班完成！繼續巡邏'));
 }
 
 function reportParking() {
   const focus = walkingTarget();
   if (!patrol.report(focus)) {
-    ui.info(focus ? '靠近紅標車，面向車輛再檢舉。' : '本輪已完成！可從選單切換身分。');
+    ui.info(focus ? '靠近紅標車，面向車輛再檢舉。' : online?.enforce ? '面向 16 公尺內的紅標車友即可檢舉。' : '本輪已完成！可從選單切換身分。');
     return;
   }
   focus.c.marker.visible = false;
@@ -422,17 +456,18 @@ function updateWalker(dt) {
   p.x = THREE.MathUtils.clamp(p.x, -edge, edge);
   p.z = THREE.MathUtils.clamp(p.z, -edge, edge);
   const distance = Math.hypot(p.x - px, p.z - pz) * Math.sign(step);
-  animateWalker(car, distance, dt, !!walkingTarget()?.ready, reducedMotion.matches);
+  animateWalker(car, distance, dt, !!peerTarget() || !!walkingTarget()?.ready, reducedMotion.matches);
   car.position.set(p.x, roadInfo(p.x, p.z).type === 'sidewalk' ? .2 : 0, p.z);
   car.rotation.y = p.h;
 }
 
 function walkingHint() {
   if (nearCafe()) ui.prompt('☕ 晴空咖啡', CAFE_TIP, null, 'interact'); else ui.hidePrompt();
-  const focus = walkingTarget();
-  for (const c of patrol.cases) c.marker.visible = c === focus?.c;
+  const peer = peerTarget(), focus = walkingTarget();
+  for (const c of patrol.cases) c.marker.visible = !peer && c === focus?.c;
   ui.setPatrol(patrol);
-  if (!focus) return ui.hint('巡查完成！按 <kbd>Tab</kbd> 換身分');
+  if (peer) return ui.hint(peerHint(peer));
+  if (!focus) return ui.hint(online?.enforce ? '巡查完成！仍可檢舉紅標車友' : '巡查完成！按 <kbd>Tab</kbd> 換身分');
   if (focus.ready) return ui.hint('按 <kbd>R</kbd> · ' + focus.c.label);
   const dir = Math.abs(focus.angle) < .25 ? '往前走' : focus.angle > 0 ? '向左轉' : '向右轉';
   ui.hint(dir + ' · 紅標車距離 ' + focus.distance + ' m');
@@ -709,6 +744,22 @@ function updatePolice(dt) {
     if (state.pending.length) state.dispatchAt = world.time + 1;
     return false;
   }
+  // Deliver a player citation without adding a second AI ticket or asking
+  // the driver to stop in the tunnel. Leave unrelated offences in the queue.
+  if (!damage.wrecked && !checkpoint.busy && !state.mailQueued &&
+      state.pending.some(t => t.enforced && performance.now() >= t.deliverAt)) {
+    const list = state.pending.filter(t => t.enforced);
+    state.pending = state.pending.filter(t => !t.enforced);
+    if (!state.pending.length) {
+      state.dispatchAt = 0;
+      police.active = police.mesh.visible = false;
+      police.state = 'idle';
+      sound.siren(false);
+      ui.hidePrompt();
+    }
+    issueTickets(true, false, list);
+    return true;
+  }
   if (police.state === 'idle') {
     if (state.pending.length && state.dispatchAt && world.time > state.dispatchAt) { state.dispatchAt = 0; spawnPolice(); }
     sound.siren(false);
@@ -772,8 +823,9 @@ function updatePolice(dt) {
   return prompting;
 }
 
-async function issueTickets(mailed, here = false) { // here: handed over at the checkpoint, no patrol car involved
-  const list = state.pending.splice(0);
+async function issueTickets(mailed, here = false, list = state.pending.splice(0)) {
+  // Local issuance drains the whole queue. Player-only deliveries leave other marks up.
+  if (list.some(t => t.key && !t.enforced)) online?.seal();
   if (!list.length) { if (!here) { police.state = 'leave'; police.timer = 6; } return; }
   if (photos?.open) photos.close();
   if (here) state.dispatchAt = 0;
@@ -794,7 +846,8 @@ function mailedTickets() {
   sound.siren(false);
   stats().mailed++;
   ui.info('你甩掉了警車……但車牌已被拍下。');
-  setTimeout(() => issueTickets(true), 1200);
+  state.mailQueued = true;
+  setTimeout(() => { state.mailQueued = false; issueTickets(true); }, 1200);
 }
 
 /* ---------------- achievements ---------------- */
@@ -1036,6 +1089,15 @@ function handleTaps() {
     if (code === 'Escape' && ui.isMenuOpen()) { ui.toggleMenu(null, false); continue; }
     if (state.paused) continue;
     if (code === 'KeyV') { openCamera(); return; }
+    if (code === 'KeyR' && convoy?.open) continue;
+    if (code === 'KeyR' && (officer || walking) && online?.enforce) {
+      if (performance.now() < online.nextAction) { ui.info('請稍候再處理下一件。'); continue; }
+      const target = peerTarget();
+      if (target) {
+        if (!convoy.act(target,car)) ui.info('連線忙碌，請稍後重試。');
+        continue;
+      }
+    }
     if (walking && code !== 'KeyM' && code !== 'KeyN') {
       if (code === 'KeyR') reportParking();
       if (code === 'KeyF') interact();
@@ -1067,15 +1129,9 @@ function handleTaps() {
     if (code === 'KeyR') {
       const r = traffic.report(player);
       if (officer) {
-        if (r === 'none') ui.info('請靠近有紅色標記的電腦車，40 公尺內才能開單。');
+        if (r === 'none') ui.info('請靠近紅標車輛，40 公尺內才能開單。');
         else if (r === 'dup') ui.info('這輛車已經開過單了。');
-        else {
-          sound.shutter();
-          ui.setShift(++citations);
-          stats().citations = (stats().citations || 0) + 1;
-          storeSave(save());
-          ui.info('模擬開單・' + SANBAO[r.sanbao.type].name + '　' + (citations%3 ? citations%3 + '/3' : '本班完成！繼續巡邏'));
-        }
+        else creditOfficer(SANBAO[r.sanbao.type].name);
         continue;
       }
       if (r === 'none') ui.info('📹 附近沒有可以檢舉的三寶');
@@ -1278,6 +1334,31 @@ async function reachToucheng() {
 
 const convoy = online ? (await import('./convoy.js')).connectWorld(scene, ui, player, sound, input, burst) : null;
 
+if (online) {
+  online.enforced = ({key,slug,by}) => {
+    const t = state.pending.find(t => t.key === key && t.v.slug === slug);
+    if (!t || t.enforced) return;
+    t.deliverAt = performance.now() + 1000;
+    const label = by === 'walk' ? '行人玩家檢舉' : '警察玩家開單';
+    t.enforced = label;
+    ui.info(label + '・' + t.v.short + '　NT$ ' + t.charge.toLocaleString('zh-TW'));
+  };
+  online.result = ({ok,id,slug,amount}) => {
+    if (!ok) { ui.info('目標已處理、逾時或離開範圍。'); return; }
+    const v = BY_SLUG[slug];
+    const text = playerName(id) + '・' + v.short + '　NT$ ' + amount.toLocaleString('zh-TW');
+    if (officer) creditOfficer(text);
+    else if (walking) {
+      stats().walkReports++;
+      addRecord(save(), conditionOf(cur.night,cur.wet), 'seen', v.name);
+      storeSave(save());
+      flashEl.classList.remove('go'); void flashEl.offsetWidth; flashEl.classList.add('go');
+      sound.shutter();
+      ui.info('檢舉成立・' + text);
+    }
+  };
+}
+
 // Reuse the live scene and postprocessing. During a photo there is no local
 // simulation, and the socket can still receive updates from the public map.
 function openCamera() {
@@ -1397,7 +1478,8 @@ function frame(now) {
     if (officer) {
       const action = coarse ? '點「開單」' : '按 R 開單';
       const message = !target ? '尋找紅標車輛' : inRange ? action : '雷達紅點 ' + Math.ceil(distance) + ' m';
-      duty = '巡邏 ' + citations % 3 + '/3 ・ ' + message;
+      const peer = peerTarget();
+      duty = peer ? peerHint(peer) : '巡邏 ' + citations % 3 + '/3 ・ ' + message;
     }
     ui.hint(damage.wrecked ? '' : routeHint || duty || streetHint(res) || (inRange ? '⚠ 三寶就在附近！按 <kbd>R</kbd> 用行車紀錄器檢舉' : ''));
     sound.engine(player.speed, !damage.wrecked && input.keys.up);
@@ -1491,7 +1573,8 @@ addEventListener('pagehide', () => storeSave(save()));
 if (officer) {
   ui.setShift(0);
   traffic.sbTimer = 2;
-  ui.info('警察巡邏開始！每班開 3 張模擬罰單，警車也要守法。');
+  ui.info(online?.enforce ? '警察巡邏・靠近紅標車友，40 公尺內可開單。每班 3 件。'
+    : '警察巡邏開始！每班開 3 張模擬罰單，警車也要守法。');
 } else if (role === 'car' && !site) selectMode(params.get('mode'));
 if (site) site.nav.set(0, player);
 if (cockpit && (params.get('view') === 'seat' || ((site || save().view === 'seat') && !params.has('view')))) setView(SEAT, false);

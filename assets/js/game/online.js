@@ -1,6 +1,6 @@
 // Loaded on explicit multiplayer entry only. The game starts even if the
 // socket fails, and no historic tickets or account identifiers are sent.
-import { spawnOffset } from './online-protocol.js';
+import { ACTION_DELAY, spawnOffset } from './online-protocol.js';
 
 const local = ['127.0.0.1', 'localhost'].includes(location.hostname);
 const service = local ? 'ws://127.0.0.1:8794' : 'wss://fines-roadroom.54sakuramiku.workers.dev';
@@ -17,15 +17,23 @@ export function joinMap(mapURL) {
   document.body.dataset.online = 'true';
   const role = params.get('role') === 'scooter' ? 'scooter' :
     map === 'city' && params.get('role') === 'walk' ? 'walk' : 'car';
-  online = new Online(map, role);
+  online = new Online(map, role, params.get('role') === 'police');
   addEventListener('pagehide', () => online.leave());
   addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
   online.connect();
   return online;
 }
 
+function timedMarks(marks) {
+  const now = performance.now();
+  return marks.map(m => ({key:m.key, slug:m.slug, until:now+m.ms}));
+}
+
 class Online {
-  constructor(map, role) {
+  constructor(map, role, officer = false) {
+    this.officer = officer;
+    this.enforce = false;
+    this.nextAction = 0;
     this.map = map;
     this.role = role;
     this.sid = 'drive-' + crypto.randomUUID().replaceAll('-', '');
@@ -52,8 +60,24 @@ class Online {
     }
     return false;
   }
-  ticket(slug, amount) {
-    if (this.status === 'live' && this.send({ type:'ticket', seq:this.sequence + 1, slug, amount })) this.sequence++;
+  offer(tk) {
+    if (!this.enforce || this.status !== 'live') return;
+    const key = crypto.randomUUID().replaceAll('-', '');
+    if (this.send({type:'case', key, slug:tk.v.slug, amount:tk.charge})) tk.key = key;
+  }
+  seal() {
+    if (this.enforce && this.status === 'live') this.send({type:'seal'});
+  }
+  ticket(slug, amount, key) {
+    if (this.status === 'live' && this.send({ type:'ticket', seq:this.sequence + 1, slug, amount, key })) this.sequence++;
+  }
+  act(id, key, position) {
+    const now = performance.now();
+    if (!this.enforce || this.status !== 'live' || now < this.nextAction) return false;
+    // Report the current heading first. A pedestrian may have just turned.
+    if (!this.send(position) || !this.send({type:'act', id, key})) return false;
+    this.nextAction = now + ACTION_DELAY;
+    return true;
   }
   connect() {
     clearTimeout(this.retry);
@@ -63,7 +87,7 @@ class Online {
     try { ws = this.socket = new WebSocket(service + '/v2/' + this.map, this.sid); }
     catch { this.status = 'offline'; this.changed?.(); return; }
     const timer = setTimeout(() => ws.close(), 12000);
-    ws.onopen = () => this.send({ type:'hello', role:this.role });
+    ws.onopen = () => this.send({ type:'hello', role:this.role, officer:this.officer, enforce:true });
     ws.onmessage = e => {
       if (ws !== this.socket || this.quit) return;
       const msg = JSON.parse(e.data);
@@ -78,7 +102,8 @@ class Online {
           this.id = msg.id;
           this.admitted();
           this.started = performance.now() - msg.elapsed;
-          this.sequence = msg.tickets;
+          this.sequence = msg.seq ?? msg.tickets;
+          this.enforce = !!msg.enforce;
           this.status = 'live';
           this.attempt = 0;
           this.lastPong = Date.now();
@@ -89,7 +114,14 @@ class Online {
           this.changed?.();
           break;
         case 'pong': this.lastPong = Date.now(); break;
-        case 'sync': this.sequence = msg.tickets; break;
+        case 'sync': this.sequence = msg.seq ?? msg.tickets; break;
+        case 'marks': {
+          const peer = this.peers.get(msg.id);
+          if (peer) peer.marks = timedMarks(msg.marks);
+          break;
+        }
+        case 'enforced': this.enforced?.(msg); break;
+        case 'result': this.result?.(msg); break;
         case 'board':
           this.count = msg.online;
           this.board = msg;
@@ -98,7 +130,10 @@ class Online {
         case 'near':
           if (msg.reset) this.peers.clear();
           for (const id of msg.removed) this.peers.delete(id);
-          for (const peer of msg.added) this.peers.set(peer.id, peer);
+          for (const peer of msg.added) {
+            peer.marks = timedMarks(peer.marks || []);
+            this.peers.set(peer.id, peer);
+          }
           this.refresh?.();
           break;
         case 'pose': {
@@ -114,6 +149,7 @@ class Online {
       if (ws !== this.socket) return;
       clearInterval(this.pulse);
       this.peers.clear();
+      this.enforce = false;
       this.refresh?.();
       if (this.quit) return;
       this.board = null;

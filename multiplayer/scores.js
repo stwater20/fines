@@ -4,12 +4,18 @@ import { NEARBY } from '../assets/js/game/online-protocol.js';
 // Only count individual simulated ticket events from this connection.
 // No profile, save, location history or lifetime total is accepted.
 const fines = new Map(VIOLATIONS.map(v => [v.slug, v.fine]));
-export function recordTicket(p, message, now) {
-  const { seq, slug, amount } = message;
+export function validFine({ slug, amount }) {
   const range = fines.get(slug);
-  if (p.role === 'walk' || !range || !Number.isSafeInteger(amount) ||
-      amount % 100 || amount < range[0] || amount > range[1] ||
-      seq !== p.tickets + 1 || (p.lastTicket != null && now - p.lastTicket < 250)) return false;
+  return !!range && Number.isSafeInteger(amount) && amount % 100 === 0 &&
+    amount >= range[0] && amount <= range[1];
+}
+
+export function recordTicket(p, message, now) {
+  const { seq, amount } = message;
+  if (p.role === 'walk' || !validFine(message) ||
+      seq !== (p.seq ?? p.tickets) + 1 || (p.lastTicket != null && now - p.lastTicket < 250)) return false;
+  // A citation from another player changes the board, not the sender's sequence.
+  p.seq = seq;
   p.total += amount;
   p.tickets++;
   p.lastTicket = now;

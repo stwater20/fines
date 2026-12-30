@@ -352,9 +352,9 @@ export class UI {
     }
     if (this.role === 'walk') {
       $('.q-h strong', root).textContent = '街角觀察員';
-      $('.q-title', root).textContent = '模擬檢舉違停';
+      $('.q-title', root).textContent = '本輪違停巡查';
       $('.mileage span', root).textContent = '累計檢舉';
-      $('.qc-a small', root).textContent = '模擬檢舉';
+      $('.qc-a small', root).textContent = '違停巡查';
       $('.qc-b small', root).textContent = '累計';
       $('.keys-hint', root).innerHTML = '<span><kbd>W S</kbd>前後走</span><span><kbd>A D</kbd>轉向</span><span><kbd>Space</kbd>快走</span><span><kbd>R</kbd>檢舉</span><span><kbd>Tab</kbd>選單</span><span><kbd>V</kbd>拍照</span>';
       root.querySelectorAll('.t-acts [data-tap]:not([data-tap=KeyR],[data-tap=KeyF],[data-tap=Tab])').forEach(el => el.remove());
@@ -368,8 +368,9 @@ export class UI {
   }
 
   setPatrol(patrol) {
-    if (this._reports === patrol.count) return;
-    this._reports = patrol.count;
+    const key = patrol.count + ':' + this.save.stats.walkReports;
+    if (this._reports === key) return;
+    this._reports = key;
     const total = patrol.cases.length;
     this.el.codexC.textContent = this.el.codex.textContent = patrol.count + ' / ' + total;
     this.el.cleanC.textContent = this.el.clean.textContent = this.save.stats.walkReports + ' 件';
@@ -761,7 +762,7 @@ export class UI {
         this.save.collected[v.slug] = (this.save.collected[v.slug] || 0) + 1;
         this.save.total += tk.charge;
         this.save.tickets += 1;
-        this.onTicket?.(v.slug, tk.charge);
+        if (!tk.enforced) this.onTicket?.(v.slug, tk.charge, tk.key);
         addRecord(this.save, tk.when || 'day', 'got', v.slug);
         storeSave(this.save);
         this.refreshTotals();
@@ -792,7 +793,7 @@ export class UI {
                 <article class="tcard r${v.rarity}">
                   <i class="tc-band" aria-hidden="true"></i>
                   <div class="tc-body">
-                    <header class="tc-top"><span>${mailed ? '逕行舉發 · 罰單已寄送到府' : '交通違規舉發通知單'}</span><span class="tc-no">${no}</span></header>
+                    <header class="tc-top"><span>${tk.enforced ? tk.enforced + ' · 模擬罰單' : mailed ? '逕行舉發 · 罰單已寄送到府' : '交通違規舉發通知單'}</span><span class="tc-no">${no}</span></header>
                     <div class="tc-head">
                       <div class="tc-rar"><span class="tc-stars" role="img" aria-label="${v.rarity} 星">${Array.from({ length: v.rarity }, (_, k) => `<i style="--k:${k}">★</i>`).join('')}</span><small>${RARITY_NAME[v.rarity]}</small>${isNew ? '<span class="tc-new">NEW!</span>' : ''}</div>
                       <h2>${v.name}</h2>
@@ -1504,6 +1505,10 @@ export class UI {
       const scale = Math.min(1, (S / 2 - 9 * u) / Math.max(radius, 1));
       g.save();
       g.translate(S / 2 + dx * scale, S / 2 + dy * scale);
+      if (v.mark) {
+        g.fillStyle = '#df3046'; g.strokeStyle = '#fff'; g.lineWidth = 1.4*u;
+        g.beginPath(); g.arc(0,0,8*u,0,Math.PI*2); g.fill(); g.stroke();
+      }
       g.rotate(scale < 1 ? Math.atan2(dy, dx) : Math.PI / 2 - v.h);
       g.lineWidth = 1.6 * u; g.strokeStyle = '#14151c'; g.fillStyle = v.tint;
       g.beginPath(); g.moveTo(7 * u, 0); g.lineTo(-4 * u, 5 * u); g.lineTo(-4 * u, -5 * u);
