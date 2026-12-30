@@ -128,8 +128,8 @@ export function buildOldStreet(B, R, colliders, { z, x0, x1, lots, HALF, SW }) {
   colliders.circles.push({ x: mid + 12, z: z - 33, r: 1.3, kind: 'building' });
   const cartCols = [0x2f6f9e, 0xf2c23a, 0x6e9a45, 0xd9432b];
   [[x0 + 26, z - 24], [x0 + 32, z - 24], [x1 - 30, z - 25], [x1 - 36, z - 23]].forEach(([cx, cz], k) => {
-    cart(B, cx, cz, 0, cartCols[k % cartCols.length]);
-    colliders.boxes.push({ x0: cx - 1.3, x1: cx + 1.3, z0: cz - 0.8, z1: cz + 0.8, kind: 'building' });
+    B.prop('cart', cx, cz, 1.1, () => cart(B, cx, cz, 0, cartCols[k % cartCols.length]),
+      { x0: cx - 1.3, x1: cx + 1.3, z0: cz - .8, z1: cz + .8, top: 3.4 });
   });
 
   // 涼亭 pavilion between the north rows (red columns, green-glazed hipped roof)

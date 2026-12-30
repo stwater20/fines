@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Geo, TiledGeo, instancedTiles, Atlas, box, cyl, rr, text, vtext, fit, SIGN_FONT } from './kit.js';
 import { toon, OUTLINE } from './toon.js';
-import { streetShade } from './env.js';
+import { ENV, streetShade } from './env.js';
 import { facadeMaterial } from './facade.js';
 import { shopPanel, hedgePanel, airUnit } from './facade-shops.js';
 import { parkedScooter } from './models.js';
@@ -235,7 +235,17 @@ export function makeBatches(R) {
   B.edge = shop.swatch('#30363b');
   B.edgeWood = shop.swatch('#4a2e1a');
   B.shops = SHOPS;
-  B.hSign = (name, bg, fg, en) => region('h:' + name, 384, 96, (g, w, h) => paintH(g, w, h, name, bg, fg, en));
+  const lightTints = new Map(), aprons = new Geo();
+  B.hSign = (name, bg, fg, en) => {
+    const sign = region('h:' + name, 384, 96, (g, w, h) => paintH(g, w, h, name, bg, fg, en));
+    if (!lightTints.has(sign)) {
+      // Light leaving a shop is a mix of the backlit sign and the interior.
+      const tint = new THREE.Color(bg);
+      tint.multiplyScalar(1 / Math.max(.01, tint.r, tint.g, tint.b)).lerp(new THREE.Color(0xffdbab), .31);
+      lightTints.set(sign, tint);
+    }
+    return sign;
+  };
   B.vSign = (name, bg, fg) => region('v:' + name, 96, 240, (g, w, h) => paintV(g, w, h, name, bg, fg));
   B.region = region;
   B.plaque = (name) => region('plaque:' + name, 384, 96, (g, w, h) => {
@@ -305,6 +315,12 @@ export function makeBatches(R) {
     const faces = mode === 'sides' ? { px: f, nx: f, pz: e, nz: e, py: e, ny: e }
       : mode === 'both' ? { pz: f, nz: f, px: e, nx: e, py: e, ny: e } : { pz: f, nz: e, px: e, nx: e, py: e, ny: e };
     box(B.sign, x, y, z, w, h, d, 0xffffff, ry, faces);
+    if (mode === 'front' && w >= 2 && y < 5.5) {
+      const s = Math.sin(ry), c = Math.cos(ry), u = w * .72;
+      const point = (a, b) => [x + c * a + s * b, .241, z - s * a + c * b];
+      aprons.quad(point(-u, 5), point(u, 5), point(u, -1.8), point(-u, -1.8),
+        undefined, lightTints.get(reg) || 0xffb065);
+    }
   };
   /**
    * Knockable prop: everything fn() draws into the batches (and the road-sign geo in B.extraGeos) is
@@ -315,19 +331,20 @@ export function makeBatches(R) {
   B.props = [];
   const allGeos = () => {
     const out = [];
-    for (const g of [B.solid, B.solidNS, B.facade, B.detail, B.outline, B.sign, B.glow, B.paper, ...B.extraGeos]) {
+    for (const g of [B.solid, B.solidNS, B.facade, B.detail, B.outline, B.sign, B.glow, B.paper, aprons, ...B.extraGeos]) {
       if (g.tiles) out.push(...g.tiles.values()); else out.push(g);
     }
     return out;
   };
-  B.prop = (kind, x, z, r, fn) => {
+  B.prop = (kind, x, z, r, fn, bounds) => {
     const snap = new Map(allGeos().map(g => [g, g.v]));
     fn();
     const parts = [];
     for (const g of allGeos()) { const v0 = snap.get(g) ?? 0; if (g.v > v0) parts.push({ geo: g, v0, v1: g.v }); }
     const prop = { kind, x, z, r, parts, inst: [] };
-    prop.collider = { x, z, r, kind, prop };
-    B.colliders.circles.push(prop.collider);
+    prop.box = !!bounds;
+    prop.collider = bounds ? { ...bounds, kind, prop } : { x, z, r, kind, prop };
+    (bounds ? B.colliders.boxes : B.colliders.circles).push(prop.collider);
     B.props.push(prop);
     return prop;
   };
@@ -355,6 +372,30 @@ export function makeBatches(R) {
     add(B.outline, OUTLINE, { receive: false });
     mats.sign = new THREE.MeshBasicMaterial({ map: shop.texture() });
     add(B.sign, mats.sign, { receive: false });
+    // One additive pass for all the storefronts on either map, no point lights per building.
+    if (!aprons.empty) {
+      B.shopLight = add(aprons, new THREE.ShaderMaterial({
+        vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: { night: ENV.night, wet: ENV.wet },
+        vertexShader: `
+          varying vec2 p; varying vec3 tint;
+          void main() {
+            p = uv * 2. - 1.;
+            vec4 eye = modelViewMatrix * vec4(position, 1.);
+            tint = color * (1. - smoothstep(48., 105., length(eye.xyz)));
+            gl_Position = projectionMatrix * eye;
+          }`,
+        fragmentShader: `
+          varying vec2 p; varying vec3 tint; uniform float night, wet;
+          void main(){
+            float pool = max(0., 1. - dot(p, p));
+            float door = (1. - smoothstep(.4, .86, abs(p.x))) * smoothstep(-.4, .4, p.y);
+            vec3 lit = mix(tint, vec3(1., .75, .5), .36 * door);
+            gl_FragColor = vec4(lit * pool * (.075 * pool + .085 * door) * (night + .22 * wet), 1.);
+          }`,
+      }), { receive: false });
+      B.shopLight.renderOrder = 1;
+    }
     mats.glow = new THREE.MeshBasicMaterial({ vertexColors: true });
     add(B.glow, mats.glow, { receive: false });
     mats.paper = new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap, emissive: 0xff8a2a, emissiveIntensity: 0.12 });
@@ -453,7 +494,8 @@ export function makeBatches(R) {
     if (m.facade) m.facade.emissiveIntensity = k * 1.15;
     if (m.office) m.office.emissiveIntensity = k * 1.1;
     m.detail.emissiveIntensity = 0.09 + k * 0.87;
-    m.sign.color.setScalar(0.66 + k * 0.24); // painted boards stay readable: below the bloom threshold
+    if (B.shopLight) B.shopLight.visible = k > .02;
+    m.sign.color.setScalar(0.74 + k * 0.54);
     m.glow.color.setScalar(0.9 + k * 0.9);
     m.paper.emissiveIntensity = 0.12 + k * 1.5;
     // Lantern paper stays below the bloom threshold (luminance < 1.35) so it reads orange, not cream:

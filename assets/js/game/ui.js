@@ -7,6 +7,7 @@ import { GOAL } from './challenge.js';
 import { STOPS } from './tour.js';
 import { ACHIEVEMENTS, SKINS, defaultStats, isUnlocked } from './progress.js';
 import { Sound } from './audio.js';
+import { bindDrivingPads } from './touch.js';
 import { dailyList } from './daily.js';
 import { CHOICES } from './quality.js';
 import { REAL } from '../rank-data.js';
@@ -158,6 +159,7 @@ const cssColor = (c) => {
 export class UI {
   constructor(root, input, role = 'car', site = null) {
     this.role = role;
+    this.officer = input.officer;
     this.site = site; // the real 信義區 map (xinyi.js) instead of 晴空市
     root.classList.toggle('xinyi', !!site); // .site paints the full background of non-game pages
     root.classList.add('role-' + role);
@@ -188,10 +190,11 @@ export class UI {
           <small class="m-lab">累計罰鍰</small>
           <p class="m-total"><span class="cur">NT$</span><b id="m-total">0</b></p>
           <small class="m-count" id="m-count">0 張罰單</small>
+          <div class="integrity" role="meter" aria-label="汽車耐久度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" hidden><i></i></div>
           <div class="wanted" id="wanted" role="img" aria-label="通緝等級 0"><span class="w-lab">通緝</span><span class="stars">${STAR.repeat(5)}</span></div>
         </div>
         <button type="button" class="gl view-btn" id="view-btn" aria-label="切換視角">${ICON.view}<span>視角</span></button>
-        <div class="keys-hint"><span><kbd>WASD</kbd>駕駛</span><span><kbd>Q E</kbd>方向燈</span><span><kbd>L</kbd>頭燈</span><span><kbd>Tab</kbd>選單</span><span><kbd>R</kbd>檢舉</span><span><kbd>H</kbd>喇叭</span><span><kbd>N</kbd>日夜</span><span><kbd>C</kbd>視角</span><span><kbd>M</kbd>音效</span></div>
+        <div class="keys-hint"><span><kbd>WASD</kbd>駕駛</span><span><kbd>Q E</kbd>方向燈</span><span><kbd>L</kbd>頭燈</span><span><kbd>Tab</kbd>選單</span><span><kbd>R</kbd>檢舉</span><span><kbd>H</kbd>喇叭</span><span><kbd>N</kbd>日夜</span><span><kbd>C</kbd>視角</span><span><kbd>M</kbd>音效</span><span><kbd>V</kbd>拍照</span></div>
       </div>
       <div class="hud hud-bl">
         <p class="belt-tip" id="belt-tip"><i aria-hidden="true"></i><span>${'按 <kbd>B</kbd> 繫上安全帶'}</span></p>
@@ -299,6 +302,20 @@ export class UI {
       this._gvo = null;
       if (this.isMenuOpen()) this._segThumb(false);
     });
+    // The rank leader, destination and quest can all change the height of
+    // the left column. Measure only when it resizes, never in the frame loop.
+    const left = $('.hud-tl', root), lower = $('.hud-bl', root), stack = $('#topstack', root);
+    const fitNotes = () => {
+      const gap = lower.getBoundingClientRect().top - left.getBoundingClientRect().bottom;
+      stack.style.setProperty('--left-h', left.offsetHeight + 'px');
+      // If the radar leaves too little space for the queue, share the free
+      // centre column with the prompts. Never lay a notification over a button.
+      stack.classList.toggle('tight-left', gap < 246);
+    };
+    if (typeof ResizeObserver === 'function') {
+      const observer = new ResizeObserver(fitNotes);
+      for (const panel of [left, lower, root]) observer.observe(panel);
+    } else { requestAnimationFrame(fitNotes); addEventListener('resize', fitNotes); }
     this.el.qChip.addEventListener('click', () => this._toggleQuest());
     this.refreshTotals();
     this.setupRole();
@@ -316,9 +333,14 @@ export class UI {
       b.innerHTML = icon + '<span>' + label + '</span>';
       return b;
     };
+    if (this.officer) {
+      button('[data-tap=KeyR]', '開單', ICON.report);
+      const key = [...root.querySelectorAll('.keys-hint span')].find(b => b.textContent.includes('檢舉'));
+      if (key) key.innerHTML = '<kbd>R</kbd>開單';
+    }
     if (this.role === 'scooter') {
       $('.q-h strong', root).textContent = '機車上路';
-      $('#belt-tip span', root).innerHTML = matchMedia('(pointer: coarse)').matches ? '點「安全帽」戴好' : '按 <kbd>B</kbd> 戴好安全帽';
+      $('#belt-tip span', root).innerHTML = this.input.touch ? '點「安全帽」戴好' : '按 <kbd>B</kbd> 戴好安全帽';
       this.st.belt.innerHTML = ICON.helmet;
       this.st.belt.title = '安全帽 B';
       button('[data-tap=KeyB]', '安全帽', ICON.helmet);
@@ -326,7 +348,7 @@ export class UI {
       $('.msg.me', root).textContent = '快到了（騎車中）';
       button('[data-tap=KeyH]', '手機', ICON.phone).dataset.tap = 'KeyP';
       $('.t-right .t-acts', root).setAttribute('aria-label', '手機、頭燈、選單與方向燈');
-      $('.keys-hint', root).innerHTML = '<span><kbd>WASD</kbd>騎乘</span><span><kbd>B</kbd>安全帽</span><span><kbd>Q E</kbd>方向燈</span><span><kbd>L</kbd>頭燈</span><span><kbd>Tab</kbd>選單</span><span><kbd>P</kbd>手機</span><span><kbd>R</kbd>檢舉</span>';
+      $('.keys-hint', root).innerHTML = '<span><kbd>WASD</kbd>騎乘</span><span><kbd>B</kbd>安全帽</span><span><kbd>Q E</kbd>方向燈</span><span><kbd>L</kbd>頭燈</span><span><kbd>Tab</kbd>選單</span><span><kbd>P</kbd>手機</span><span><kbd>R</kbd>檢舉</span><span><kbd>V</kbd>拍照</span>';
     }
     if (this.role === 'walk') {
       $('.q-h strong', root).textContent = '街角觀察員';
@@ -334,7 +356,7 @@ export class UI {
       $('.mileage span', root).textContent = '累計檢舉';
       $('.qc-a small', root).textContent = '模擬檢舉';
       $('.qc-b small', root).textContent = '累計';
-      $('.keys-hint', root).innerHTML = '<span><kbd>W S</kbd>前後走</span><span><kbd>A D</kbd>轉向</span><span><kbd>Space</kbd>快走</span><span><kbd>R</kbd>檢舉</span><span><kbd>Tab</kbd>選單</span>';
+      $('.keys-hint', root).innerHTML = '<span><kbd>W S</kbd>前後走</span><span><kbd>A D</kbd>轉向</span><span><kbd>Space</kbd>快走</span><span><kbd>R</kbd>檢舉</span><span><kbd>Tab</kbd>選單</span><span><kbd>V</kbd>拍照</span>';
       root.querySelectorAll('.t-acts [data-tap]:not([data-tap=KeyR],[data-tap=KeyF],[data-tap=Tab])').forEach(el => el.remove());
       $('.t-left .t-acts', root).setAttribute('aria-label', '模擬檢舉');
       $('.t-right .t-acts', root).setAttribute('aria-label', '遊戲選單');
@@ -356,24 +378,20 @@ export class UI {
 
   setupTouch() {
     const t = $('#touch', this.root);
-    if (!matchMedia('(pointer: coarse)').matches) { t.remove(); return; }
+    if (!this.input.touch) { t.remove(); return; }
     document.body.classList.add('is-touch');
     t.addEventListener('contextmenu', (e) => e.preventDefault());
-    t.querySelectorAll('[data-k]').forEach(b => {
-      const k = b.dataset.k;
-      const on = (e) => { e.preventDefault(); this.input.keys[k] = true; b.classList.add('on'); };
-      const off = (e) => { e.preventDefault(); this.input.keys[k] = false; b.classList.remove('on'); };
-      b.addEventListener('pointerdown', (e) => { b.releasePointerCapture?.(e.pointerId); on(e); });
-      // 手指從 ◀ 滑到 ▶ 也能直接切換
-      b.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'mouse' && e.buttons & 1) on(e); });
-      b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
-    });
+    this.input.releaseTouch = bindDrivingPads(t, this.input.keys);
     // 互動可能會開新分頁：要在 click 裡直接執行，手機瀏覽器才不會擋
     $('[data-tap=KeyF]', t)?.addEventListener('click', () => this.onInteract?.());
     t.querySelectorAll('[data-tap]:not([data-tap=KeyF])').forEach(b => b.addEventListener('pointerdown', (e) => {
       e.preventDefault(); this.input.tap(b.dataset.tap);
       b.classList.add('on'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('on'), 180);
     }));
+    t.addEventListener('click', e => {
+      const b = e.target.closest('[data-tap]');
+      if (e.detail === 0 && b && b.dataset.tap !== 'KeyF') this.input.tap(b.dataset.tap);
+    });
     // 觸控按鈕同步顯示方向燈／安全帶狀態
     this._tbState = { L: $('[data-tap="KeyQ"]', t), R: $('[data-tap="KeyE"]', t), B: $('[data-tap="KeyB"]', t), H: $('[data-tap="KeyL"]', t) };
   }
@@ -382,7 +400,7 @@ export class UI {
   refreshTotals() {
     const s = this.save;
     const got = Object.keys(s.collected).length;
-    if (this.role !== 'walk' && !this.el.quest.classList.contains('challenge')) {
+    if (!this.officer && this.role !== 'walk' && !this.el.quest.classList.contains('challenge')) {
       this.el.codex.textContent = `${got} / ${VIOLATIONS.length}`;
       this.el.codexC.textContent = `${got}/${VIOLATIONS.length}`;
       this.el.codexBar.style.transform = `scaleX(${got / VIOLATIONS.length})`;
@@ -390,6 +408,15 @@ export class UI {
     this.el.total.textContent = fmt(s.total);
     this.el.count.textContent = `${s.tickets} 張罰單`;
     this.el.best.textContent = (s.best || 0).toFixed(2) + ' km';
+  }
+
+  setShift(count) {
+    const q = this.el.quest;
+    $('.q-h strong', q).textContent = '警察巡邏';
+    $('.qc-a small', q).textContent = '開單';
+    $('.q-title', q).textContent = '第 ' + (Math.floor(count/3)+1) + ' 班・模擬開單';
+    this.el.codex.textContent = this.el.codexC.textContent = (count % 3) + ' / 3';
+    this.el.codexBar.style.transform = 'scaleX(' + (count%3)/3 + ')';
   }
 
   setClean(km) {
@@ -402,6 +429,22 @@ export class UI {
   }
 
   /** 煞車／倒車狀態：儀表上方亮「煞車」或「R 倒車」，觸控的煞車鍵停住時改叫「倒車」 */
+  setHealth(value) {
+    const bar = $('.integrity', this.el.money);
+    if (this.input.touch) {
+      // Keep a camera shortcut available while the garage is locked for repairs.
+      const button = $('[data-tap=Tab], [data-tap=KeyV]', this.root);
+      const text = value === 0 ? '拍照' : '選單';
+      button.dataset.tap = value === 0 ? 'KeyV' : 'Tab';
+      button.setAttribute('aria-label', text);
+      button.innerHTML = (value === 0 ? ICON.image : ICON.menu) + '<span>' + text + '</span>';
+    }
+    bar.hidden = value >= 100;
+    bar.setAttribute('aria-valuenow', value);
+    bar.classList.toggle('critical', value <= 35);
+    bar.firstElementChild.style.transform = 'scaleX(' + value / 100 + ')';
+  }
+
   setDrive(brake, rev, stopped) {
     const k = rev ? 'rev' : brake ? 'brake' : '';
     if (k !== this._drv) {
@@ -410,7 +453,7 @@ export class UI {
       this.el.drive.className = 'drive-ind' + (k ? ' on ' + k : '');
     }
     const lab = rev || stopped ? (this.role === 'scooter' ? '牽車' : '倒車') : '煞車';
-    if (lab !== this._brLab && this.el.brakeLab) { this._brLab = lab; this.el.brakeLab.textContent = lab; }
+    if (lab !== this._brLab && this.el.brakeLab) { this._brLab = lab; this.el.brakeLab.textContent = lab; this.el.brakeLab.parentElement.setAttribute('aria-label', lab); }
   }
 
   setSpeed(kmh, zone) {
@@ -473,6 +516,8 @@ export class UI {
     this.el.phone.classList.toggle('on', !!phone);
     const tb = this._tbState;
     if (tb) {
+      tb.L.setAttribute('aria-pressed', !!sigL); tb.R.setAttribute('aria-pressed', !!sigR);
+      tb.B.setAttribute('aria-pressed', !!belt); tb.H.setAttribute('aria-pressed', !!lights);
       tb.L.classList.toggle('armed', !!sigL); tb.L.classList.toggle('blink', !!(sigL && blink));
       tb.R.classList.toggle('armed', !!sigR); tb.R.classList.toggle('blink', !!(sigR && blink));
       tb.B.classList.toggle('warn', !belt); tb.B.classList.toggle('ok', !!belt);
@@ -852,12 +897,14 @@ export class UI {
         <div class="seg" role="tablist" aria-label="選單分頁"><i class="seg-thumb" aria-hidden="true"></i>
           <button type="button" role="tab" data-tab="codex"></button><button type="button" role="tab" data-tab="ach"></button><button type="button" role="tab" data-tab="rank"></button><button type="button" role="tab" data-tab="garage"></button><button type="button" role="tab" data-tab="more"></button>
         </div>
+        <button type="button" class="gbtn sm photo-btn">${ICON.image}拍照</button>
         <button type="button" class="gbtn icon x" aria-label="關閉選單">${ICON.close}</button>
       </header>
       <div class="sh-body" id="menu-body"></div>
-      <footer class="sh-foot"><button type="button" class="gbtn sm tour-change" hidden>晴空集星</button><button type="button" class="gbtn primary sm run-change"></button><button type="button" class="gbtn danger sm reset">清除紀錄</button><span class="sh-help"><a href="../">回首頁</a><a href="../#how" target="_blank" rel="noopener">玩法說明</a><a href="../violations/" target="_blank" rel="noopener">違規圖鑑</a><a href="../game-rules/" target="_blank" rel="noopener">判定說明</a><a href="../privacy/" target="_blank" rel="noopener">隱私權政策</a><a href="../disclaimer/" target="_blank" rel="noopener">免責聲明</a>${supportLink('小額贊助')}</span></footer>
+      <footer class="sh-foot"><button type="button" class="gbtn sm tour-change" hidden>晴空集星</button><button type="button" class="gbtn primary sm run-change"></button><span class="sh-help"><a href="../">回首頁</a><a href="../#how" target="_blank" rel="noopener">玩法說明</a><a href="../violations/" target="_blank" rel="noopener">違規圖鑑</a><a href="../game-rules/" target="_blank" rel="noopener">判定說明</a><a href="../privacy/" target="_blank" rel="noopener">隱私權政策</a><a href="../disclaimer/" target="_blank" rel="noopener">免責聲明</a>${supportLink('小額贊助')}</span></footer>
     </div>`;
     m.querySelector('.x').onclick = () => this.toggleMenu(null, false);
+    m.querySelector('.photo-btn').onclick = () => this.onPhoto?.();
     m.querySelectorAll('.seg [data-tab]').forEach(b => (b.onclick = () => this.toggleMenu(b.dataset.tab, true)));
     // 分段控制的滑塊：視窗旋轉、縮放、字型載入後重新對齊
     if (typeof ResizeObserver === 'function') {
@@ -869,7 +916,7 @@ export class UI {
     m.addEventListener('pointerdown', (e) => { if (e.target === m) this.toggleMenu(null, false); });
     m.querySelector('.tour-change').onclick = () => this.onChangeMode?.('stars');
     m.querySelector('.run-change').onclick = e => this.onChangeMode?.(e.currentTarget.dataset.mode);
-    m.querySelector('.reset').onclick = () => {
+    this.resetProgress = () => {
       if (!confirm('確定要清除所有罰單、成就與車庫紀錄？')) return;
       this._reports = null;
       this.save = loadSaveFresh(); storeSave(this.save); this.refreshTotals(); this.onSkin?.('sakura', this.save.color); this.toggleMenu(this.menuTab, true);
@@ -931,18 +978,20 @@ export class UI {
     m.querySelectorAll('.seg [data-tab]').forEach(b => { b.innerHTML = labels[b.dataset.tab]; b.setAttribute('aria-selected', String(b.dataset.tab === this.menuTab)); });
     const online = !!document.body.dataset.online;
     const publicMap = '../play/?mode=online' + (this.site ? '&map=taipei' : '');
-    const multiplayer = publicMap + '&role=' + this.role;
+    const identity = this.officer ? 'police' : this.role;
+    const multiplayer = publicMap + '&role=' + identity;
     let body = '';
     if (this.menuTab === 'codex') {
-      const roles = [['car', '開車'], ['scooter', '機車上路'], ['walk', '行人檢舉']];
-      const links = roles.filter(([role]) => !this.site || role !== 'walk').map(([role, name]) => role === this.role
+      const roles = [['car', '開車'], ['police', '警察巡邏'], ['scooter', '機車上路'], ['walk', '行人檢舉']];
+      const links = roles.filter(([role]) => !this.site || role !== 'walk').map(([role, name]) => role === identity
         ? `<strong aria-current="page">${name}</strong>`
         : `<a href="${online ? publicMap + '&role=' + role : role === 'car' ? './' : '?role=' + role}">${name}</a>`).join('');
-      const destination = online
-        ? '<a href="../play/?mode=online&map=' + (this.site ? 'city' : 'taipei') + '">' + (this.site ? '晴空市' : '真實台北') + '</a>'
-        : this.site ? '<a href="../play/">晴空市</a>' : '<a href="../taipei/">真實台北</a>';
+      const nextRole = identity === 'walk' ? 'car' : identity;
+      const nextMap = online ? '../play/?mode=online&map=' + (this.site ? 'city' : 'taipei') + '&'
+        : this.site ? '../play/?' : '../taipei/?';
+      const destination = '<a href="' + nextMap + 'role=' + nextRole + '">' + (this.site ? '晴空市' : identity === 'walk' ? '台北開車' : '真實台北') + '</a>';
       const switchPlay = online
-        ? '<a href="' + (this.site ? '../taipei/' : './') + '?role=' + this.role + '">單機版</a>'
+        ? '<a href="' + (this.site ? '../taipei/' : './') + '?role=' + identity + '">單機版</a>'
         : '<a href="' + multiplayer + '">多人連線</a>';
       body = `<nav class="switch-role" aria-label="切換身分">${links}${destination}${switchPlay}<a href="../play/?mode=tunnel">雪山隧道</a><a href="../ride/">星港夜騎</a><small>${online ? '切換後即時排名重算，保留收藏' : '切換後重新出發，保留收藏'}</small></nav>
         <p class="menu-sum">收集進度 <b>${got}</b> / ${VIOLATIONS.length}　·　累計 NT$ ${fmt(s.total)}　·　${s.tickets} 張</p><div class="cgrid">${VIOLATIONS.map((v, k) => {
@@ -954,7 +1003,7 @@ export class UI {
     } else if (this.menuTab === 'ach') {
       const daily = dailyList(s);
       body = `<h3 class="mh">今日任務<small>每天三個，和大家一樣　·　集章 <b>${s.stats.stamps || 0}</b></small></h3><div class="dgrid">${daily.map(d => `<div class="dm ${d.done ? 'done' : ''}"><span aria-hidden="true">${d.icon}</span><div><b>${d.name}</b><i style="--v:${(d.value / d.n).toFixed(3)}"></i><small>${d.done ? '完成，已蓋章' : `${fmt(d.value)} / ${fmt(d.n)} ${d.unit}`}</small></div></div>`).join('')}</div>
-        <h3 class="mh">成就</h3><p class="menu-sum">已達成 <b>${achGot}</b> / ${ACHIEVEMENTS.length}　·　部分成就會解鎖車庫造型</p><div class="agrid">${ACHIEVEMENTS.map(a => {
+        <h3 class="mh">成就${s.stats.citations ? '<small>巡邏累計開單 ' + fmt(s.stats.citations) + ' 件</small>' : ''}</h3><p class="menu-sum">已達成 <b>${achGot}</b> / ${ACHIEVEMENTS.length}　·　部分成就會解鎖車庫造型</p><div class="agrid">${ACHIEVEMENTS.map(a => {
         const done = s.ach[a.id];
         const reward = a.reward ? SKINS.find(k => k.id === a.reward) : null;
         return `<div class="ac ${done ? 'done' : ''}"><span class="ai" aria-hidden="true">${done ? a.icon : '🔒'}</span><div><b>${a.name}</b><small>${a.desc}</small>${reward ? `<em>獎勵：${reward.name}</em>` : ''}</div></div>`;
@@ -967,10 +1016,18 @@ export class UI {
     } else if (this.menuTab === 'more') {
       // 晴空市的鄰居：SecTools.tw 的其他作品（另開分頁；選單開著時遊戲是暫停的）
       const quality = s.quality || 'auto';
-      body = `<h3 class="mh">畫面品質<small>${quality === 'auto' ? '依裝置速度自動調整' : '固定使用這個設定'}</small></h3><div class="qset" role="group" aria-label="畫面品質">${CHOICES.map(([id, name]) => `<button type="button" data-q="${id}" aria-pressed="${id === quality}">${name}</button>`).join('')}</div>
-        <h3 class="mh">SecTools 其他作品</h3><p class="menu-sum">罰單物語由 <a href="https://sectools.tw/" target="_blank" rel="noopener">SecTools.tw</a> 製作。開完車還沒玩夠？下面這些也是我們做的，會在新分頁打開，遊戲先幫你暫停。</p>${SECTOOLS_CATS.map(c => `<h3 class="stc-h">${c.name}</h3><div class="stg">${SECTOOLS.filter(t => t.cat === c.id).map(t => `<a class="stc c-${t.cat}" href="${t.url}" target="_blank" rel="noopener" data-st="${t.id}"><span class="st-seal" aria-hidden="true">${t.seal}</span><span class="st-m"><b>${t.name}</b><small>${t.host}</small><em>${t.desc}</em></span></a>`).join('')}</div>`).join('')}<p class="st-all"><a class="gbtn sm" href="${SECTOOLS_ALL}" target="_blank" rel="noopener" data-st="all">看 SecTools.tw 全部作品</a></p>`;
+      const { times, active, muted } = this.getScene();
+      body = `<h3 class="mh">時段與天氣<small>切換後從原地繼續</small></h3>
+        <div class="qset" role="group" aria-label="切換時段與天氣">${times.map((name, i) => `<button type="button" data-sky="${i}" aria-pressed="${i === active}">${name}</button>`).join('')}</div>
+        <h3 class="mh">畫面品質<small>${quality === 'auto' ? '依裝置速度自動調整' : '固定使用這個設定'}</small></h3><div class="qset" role="group" aria-label="畫面品質">${CHOICES.map(([id, name]) => `<button type="button" data-q="${id}" aria-pressed="${id === quality}">${name}</button>`).join('')}</div>
+        <h3 class="mh">遊戲音效</h3>
+        <div class="qset" role="group" aria-label="遊戲音效"><button type="button" data-mute="0" aria-pressed="${!muted}">開啟</button><button type="button" data-mute="1" aria-pressed="${muted}">關閉</button></div>
+        <h3 class="mh">SecTools 其他作品</h3><p class="menu-sum">罰單物語由 <a href="https://sectools.tw/" target="_blank" rel="noopener">SecTools.tw</a> 製作。開完車還沒玩夠？下面這些也是我們做的，會在新分頁打開，遊戲先幫你暫停。</p>${SECTOOLS_CATS.map(c => `<h3 class="stc-h">${c.name}</h3><div class="stg">${SECTOOLS.filter(t => t.cat === c.id).map(t => `<a class="stc c-${t.cat}" href="${t.url}" target="_blank" rel="noopener" data-st="${t.id}"><span class="st-seal" aria-hidden="true">${t.seal}</span><span class="st-m"><b>${t.name}</b><small>${t.host}</small><em>${t.desc}</em></span></a>`).join('')}</div>`).join('')}<p class="st-all"><a class="gbtn sm" href="${SECTOOLS_ALL}" target="_blank" rel="noopener" data-st="all">看 SecTools.tw 全部作品</a></p>
+        <h3 class="mh">本機遊戲紀錄</h3><button type="button" class="gbtn danger sm reset">清除紀錄</button>`;
     } else {
-      body = `<p class="menu-sum">選擇你的座駕　·　達成成就解鎖更多造型</p><div class="ggrid2">${SKINS.map(k => {
+      body = `<p class="menu-sum">選擇你的座駕　·　達成成就解鎖更多造型</p><div class="ggrid2">
+        <div class="gk"><b>巡邏警車</b><small>切換警察身分，重新出發。多人排名會重算。</small><a class="gbtn sm primary" href="${online ? publicMap + '&role=police' : '?role=police'}">出勤巡邏</a></div>
+        ${SKINS.map(k => {
         const ok = isUnlocked(s, k);
         const ach = k.unlock ? ACHIEVEMENTS.find(a => a.id === k.unlock) : null;
         const sel = s.skin === k.id;
@@ -980,6 +1037,7 @@ export class UI {
     }
     const bodyEl = m.querySelector('#menu-body');
     bodyEl.innerHTML = body;
+    bodyEl.querySelector('.reset')?.addEventListener('click', this.resetProgress);
     bodyEl.querySelector('[data-live-rank]')?.addEventListener('click', () => {
       this.toggleMenu(null, false);
       this.root.querySelector('.crew-chip')?.click();
@@ -994,6 +1052,12 @@ export class UI {
       s.stats.stVisit = (s.stats.stVisit || 0) + 1; storeSave(s);
     }));
     m.querySelectorAll('[data-when]').forEach(b => b.addEventListener('click', () => { this.rankWhen = b.dataset.when; this.toggleMenu('rank', true); this._refocus(`[data-when="${this.rankWhen}"]`); }));
+    bodyEl.querySelectorAll('[data-sky], [data-mute]').forEach(button => button.onclick = () => {
+      if (button.getAttribute('aria-pressed') === 'true') return;
+      if (button.dataset.sky != null) this.onTime(Number(button.dataset.sky));
+      else this.onMute();
+      for (const b of button.parentElement.children) b.setAttribute('aria-pressed', b === button);
+    });
     m.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => { s.quality = b.dataset.q; storeSave(s); this.toggleMenu('more', true); this._refocus(`[data-q="${s.quality}"]`); }));
     m.querySelectorAll('.gk:not(.locked)').forEach(card => {
       const id = card.dataset.skin;
@@ -1031,7 +1095,7 @@ export class UI {
 
   syncModeButton(active, touring) {
     const button = $('.run-change', this.el.codexM);
-    if (this.role !== 'car') {
+    if (this.role !== 'car' || this.officer) {
       button.hidden = true;
       $('.seg [data-tab=garage]', this.el.codexM).hidden = true;
       return;
@@ -1387,7 +1451,7 @@ export class UI {
     if (extra.temple && near(extra.temple.x, extra.temple.z)) dot(extra.temple.x, extra.temple.z, 3.8, pal.temple, pal.rim);
     for (const c of cars || []) {
       if (!near(c.x, c.z)) continue;
-      if (c.sanbao) dot(c.x, c.z, 3.6, pal.sanbao, pal.rim);
+      if (c.sanbao && !c.sanbao.reported) dot(c.x, c.z, this.officer ? 5 : 3.6, pal.sanbao, pal.rim);
       else if (c.kind === 'garbage') sq(c.x, c.z, 3.4, pal.garbage);
       else if (c.kind === 'car') sq(c.x, c.z, 1.7, pal.car);
     }

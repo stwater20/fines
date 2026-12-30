@@ -131,11 +131,10 @@ body.fast #ui::before {
 
 /* ================================================================ HUD layout */
 #ui .hud { position: absolute; z-index: 2; transition: opacity .5s ease, visibility 0s; }
-#ui .hud-tl { top: calc(var(--m) + var(--sat)); left: calc(var(--m) + var(--sal)); }
+#ui .hud-tl { z-index: 4; top: calc(var(--m) + var(--sat)); left: calc(var(--m) + var(--sal)); }
 #ui .hud-tr { top: calc(var(--m) + var(--sat)); right: calc(var(--m) + var(--sar)); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 #ui .hud-bl { left: calc(var(--m) + var(--sal)); bottom: calc(var(--m) + var(--sab)); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 #ui .hud-br { right: calc(var(--m) + var(--sar)); bottom: calc(var(--m) + var(--sab)); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
-#ui.quest-open .hud-tl { z-index: 4; } /* 展開的任務面板蓋在通知膠囊之上 */
 #ui.modal-open .hud, #ui.modal-open .topstack, #ui.modal-open .touch { opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s .3s; }
 
 /* ---------------------------------------------------------------- quest */
@@ -319,8 +318,18 @@ body.fast #ui::before {
 
 /* 通知通道：一條，最新在上。桌面版放在左欄（任務面板下方），不擋路口與號誌；手機版回到頂部 */
 #ui .lane {
-  position: fixed; z-index: 3; left: calc(var(--m) + var(--sal)); top: calc(var(--m) + var(--sat) + 166px);
+  position: fixed; z-index: 3; left: calc(var(--m) + var(--sal)); top: calc(var(--m) + var(--sat) + var(--left-h, 154px) + 14px);
   width: min(344px, calc(50vw - 230px)); display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+}
+@media (min-width: 1024px) and (min-height: 521px) and (max-height: 806px) and (pointer: fine) {
+  body[data-online] #ui .lane .note:nth-child(n+3):not(.leaving) { display: none; }
+  body[data-online] #ui .note { min-height: 48px; padding: 6px 10px; gap: 8px; }
+  body[data-online] #ui .n-txt b { font-size: 16px; }
+}
+@media (min-width: 1024px) and (min-height: 521px) and (pointer: fine) {
+  #ui .tight-left .lane { position: relative; top: auto; left: auto; width: min(100%, 344px); }
+  #ui .tight-left .lane .note:nth-child(n+3):not(.leaving) { display: none; }
+  #ui.prompting .tight-left .lane .note:nth-child(n+2):not(.leaving) { display: none; }
 }
 @media (max-height: 700px) { #ui .lane .note:nth-child(n+3):not(.leaving) { display: none; } }
 @media (max-height: 600px) { #ui .lane .note:nth-child(n+2):not(.leaving) { display: none; } }
@@ -1178,7 +1187,7 @@ body.is-touch #ui .phone-overlay.on { transform: translateY(-60%); }
   #ui .codex-modal.garage .sheet { width: min(400px, 54vw); }
 }
 /* 直向手機的車庫：面板在下方，高度不超過一半，車子露在上方（搭配 ui.garageViewOffset()） */
-@media (max-width: 600px) {
+@media (max-width: 600px) and (orientation: portrait) {
   #ui .codex-modal.garage .sheet { width: 100%; max-height: 46vh; max-height: 46dvh; margin: auto 0 0; }
 }
 
@@ -1259,19 +1268,18 @@ body.is-touch #ui .phone-overlay.on { transform: translateY(-60%); }
 
 body.is-touch #ui .hud-bl { bottom: calc(12px + var(--sab) + 80px + 10px + 54px + 12px); }
 body.is-touch #ui .hud-br { bottom: calc(12px + var(--sab) + 116px + 10px + 54px + 12px); }
-/* 直式手機：方向鍵、煞車、油門放大；手煞車疊在煞車上方，375px 寬也放得下 */
-@media (max-width: 600px) {
-  body.is-touch #ui .tb.big { width: 76px; height: 76px; }
+/* 直式手機：兩邊的功能列同高，煞車和油門之間不換行。 */
+@media (max-width: 600px) and (orientation: portrait) {
+  body.is-touch #ui {
+    --pad: min(18vw,76px);
+    --gas: min(23vw,96px);
+  }
+  body.is-touch #ui .t-steer, body.is-touch #ui .t-pedals { height: var(--gas); gap: min(2vw,8px); align-items: center; }
+  body.is-touch #ui .tb.big { width: var(--pad); height: var(--pad); }
   body.is-touch #ui .tb.big .ico { width: 32px; height: 32px; }
-  body.is-touch #ui .tb.gas { width: 76px; height: 110px; border-radius: 38px; }
-  body.is-touch #ui .tb.hb { width: 50px; height: 50px; }
-  body.is-touch #ui .t-steer { gap: 10px; }
-  body.is-touch #ui .t-pedals { display: grid; grid-template-columns: 76px 76px; column-gap: 10px; row-gap: 8px; align-items: end; }
-  body.is-touch #ui .t-pedals .tb.hb { grid-column: 1; grid-row: 1; justify-self: center; }
-  body.is-touch #ui .t-pedals .tb.brake { grid-column: 1; grid-row: 2; }
-  body.is-touch #ui .t-pedals .tb.gas { grid-column: 2; grid-row: 1 / span 2; }
-  body.is-touch #ui .hud-bl { bottom: calc(10px + var(--sab) + 76px + 8px + 52px + 10px); }
-  body.is-touch #ui .hud-br { bottom: calc(10px + var(--sab) + 134px + 8px + 52px + 10px); }
+  body.is-touch #ui .tb.gas { width: var(--pad); height: var(--gas); border-radius: 38px; }
+  body.is-touch #ui .tb.hb { width: clamp(44px,13vw,52px); height: clamp(44px,13vw,52px); }
+  body.is-touch #ui .hud-bl, body.is-touch #ui .hud-br { bottom: calc(var(--sab) + var(--gas) + 84px); }
 }
 /* 橫向手機 */
 @media (max-height: 520px) and (orientation: landscape) {
@@ -1316,7 +1324,8 @@ body.is-touch #ui .hud-br { bottom: calc(12px + var(--sab) + 116px + 10px + 54px
 #ui .touch .tb.act.armed { background: var(--acid); color: var(--coal); }
 #ui .touch .tb:not(.act).on { transform: translateY(3px); box-shadow: none; background: white; color: var(--coal); }
 @media (max-width: 440px) {
-  #ui .sh-foot { gap: 10px; justify-content: center; }
+  #ui .sh-foot { gap: 9px; justify-content: center; }
+  #ui .sh-foot:not(:has(.gbtn:not([hidden]))) { padding-block: 12px; }
   #ui .sh-foot .gbtn.sm { padding: 0 10px; font-size: 14px; }
   #ui .challenge .q-chip { padding-inline: 9px; gap: 7px; }
 }
@@ -1329,12 +1338,7 @@ body.is-touch #ui .hud-br { bottom: calc(12px + var(--sab) + 116px + 10px + 54px
 @media (max-width: 379px) and (orientation: portrait) {
   body.is-touch #ui .touch { padding-inline: 6px; gap: 4px; }
   body.is-touch #ui .tb.act { width: min(44px, 12.5vw); }
-  body.is-touch #ui .t-steer { gap: 6px; }
-  body.is-touch #ui .tb.big { width: 19vw; height: 19vw; }
-  body.is-touch #ui .t-pedals { grid-template-columns: 19vw 20vw; gap: 6px; }
-  body.is-touch #ui .tb.gas { width: 20vw; }
-  body.is-touch #ui .hud-bl { bottom: calc(78px + 19vw + var(--sab)); }
-  body.is-touch #ui .hud-br { bottom: calc(134px + 19vw + var(--sab)); }
+  body.is-touch #ui .tb.act { height: 44px; }
 }
 
 /* 共用角色選單與行人任務 */
@@ -1516,7 +1520,6 @@ body.cockpit.is-touch #ui .cluster { display: none; }
 @media (max-width: 639px) {
   #ui.xinyi .topstack { top: calc(var(--m) + var(--sat) + 124px); min-width: 0; width: calc(100vw - 2 * var(--m)); }
   #ui.xinyi .nav-card { width: min(272px, calc(100vw - 150px)); }
-  body.cockpit.is-touch #ui.role-car .view-btn { position: absolute; top: 172px; right: 0; }
   body.cockpit.is-touch #ui.xinyi.role-car .topstack .hud-hint {
     align-self: flex-start; max-width: 46vw; font-size: 12px; padding: 5px 9px;
   }
@@ -1564,3 +1567,155 @@ body.cockpit.is-touch #ui .cluster { display: none; }
 #ui .trip-quiz button.right { background: #116254; color: white; border-color: #116254; }
 #ui .trip-quiz a { display: inline-block; font: 700 14px/2 var(--sans); color: #154fb1; text-decoration: underline; }
 #ui .trip-panel form { margin-top: 10px; flex-wrap: wrap; }
+
+/* The photo dialog has its own opaque canvas. Size with the available area,
+   including small landscape phones, without stretching the saved image. */
+#ui .sh-head .photo-btn { flex: none; border-radius: 8px; padding: 0 13px; gap: 6px; background: var(--acid); color: var(--ink); }
+#ui .photo-btn .ico { width: 18px; height: 18px; }
+.photo-mode {
+  width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: none;
+  background: #101016; color: white; padding: max(14px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left));
+  font: 600 15px/1.45 var(--sans); overscroll-behavior: contain;
+}
+.photo-mode[open] { display: grid; grid-template: auto minmax(0,1fr) / minmax(0,1fr) 284px; gap: 17px 24px; }
+.photo-mode::backdrop { background: #101016; }
+.photo-mode header { display: flex; align-items: center; gap: 20px; grid-column: 1 / -1; }
+.photo-mode h2 {
+  margin: 0; font-weight: 900; font-size: 24px; letter-spacing: .05em; white-space: nowrap;
+  border-left: 6px solid var(--acid); padding-left: .5em; transform: skewX(-8deg);
+}
+.photo-mode .photo-place { font-size: 14px; color: #c1c3cf; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.photo-mode .photo-stage {
+  display: grid; place-items: center; grid-template: minmax(0,1fr) / minmax(0,1fr);
+  border: 1px solid #ffffff29; background: radial-gradient(#fff1 1px, transparent 1px) 0 0/8px 8px #08080f;
+}
+.photo-mode canvas { display: block; max-height: 100%; max-width: 100%; width: auto; height: auto; cursor: grab; touch-action: none; }
+.photo-mode canvas:active { cursor: grabbing; }
+.photo-mode .photo-controls { align-self: center; display: grid; gap: 14px; }
+.photo-mode p { margin: 0; font-size: 14px; color: #c1c3cf; }
+.photo-mode button {
+  color: white; background: #2a2a34; min-height: 44px; padding: 0 12px; border: 1px solid #ffffff2b;
+  cursor: pointer; font: inherit; white-space: nowrap; border-radius: 6px;
+}
+.photo-mode button:hover { border-color: var(--acid); }
+.photo-mode :focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.photo-mode [data-exit] { margin-left: auto; background: none; }
+.photo-mode [data-exit] b { margin-left: 8px; font: 700 22px/1 Arial; vertical-align: middle; }
+.photo-mode button[aria-pressed=true] { background: #ffed9b12; color: var(--acid); border-color: currentColor; }
+.photo-mode .photo-controls > div:not(.photo-msg) { display: flex; gap: 6px; }
+.photo-mode .photo-controls button { flex: 1; }
+.photo-mode .photo-tools button { padding: 0 6px; }
+.photo-mode .photo-tools [data-flip] { flex: 1.4; }
+.photo-mode label { display: flex; align-items: center; gap: 10px; }
+.photo-mode input { flex: 1; accent-color: var(--acid); min-width: 0; height: 36px; margin: 0; }
+.photo-mode output { width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
+.photo-mode .photo-actions [data-download] { font-weight: 900; color: #111117; background: var(--acid); flex: 2; }
+.photo-mode button:disabled { opacity: .6; cursor: wait; }
+.photo-mode .photo-msg { min-height: 20px; font-size: 13px; color: #ffed8a; text-align: center; }
+@media (max-width: 1023px), (max-height: 520px) {
+  #ui .sh-head .photo-btn { font-size: 14px; padding: 0 10px; }
+  #ui .codex-modal.garage .photo-btn { display: none; }
+  .photo-mode[open] {
+    gap: 10px; font-size: 14px; grid-template-columns: minmax(0,1fr) 246px;
+    padding: max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  }
+  .photo-mode h2 { font-size: 19px; }
+  .photo-mode header { gap: 10px; }
+  .photo-mode .photo-place { font-size: 12px; }
+  .photo-mode .photo-controls { gap: 7px; }
+  .photo-mode button { min-height: 40px; padding: 0 9px; }
+}
+@media (max-width: 730px) and (orientation: portrait), (max-width: 570px) {
+  .photo-mode[open] { grid-template: auto minmax(190px,1fr) auto / 1fr; }
+  .photo-mode .photo-controls { width: min(100%, 460px); margin: auto; }
+  .photo-mode .photo-help { text-align: center; }
+}
+@media (max-height: 420px) {
+  #ui .sh-head .photo-btn .ico, .photo-mode .photo-help { display: none; }
+  .photo-mode .photo-controls { gap: 4px; }
+}
+
+/* Touch HUD. Leave the middle of the road free, even with navigation active. */
+body.is-touch #ui .touch .tb.on { background: #ffe137; color: #12131c; box-shadow: 0 0 0 3px #fff; transform: none; }
+body.is-touch #ui .touch .gas.on { background: white; box-shadow: 0 0 0 3px #ffe137; }
+body.is-touch #ui .touch .brake.on { background: #b42a20; color: white; }
+body.is-touch #ui .tb * { pointer-events: none; }
+body.is-touch #ui .hud-tr { z-index: 4; }
+body.is-touch #ui .view-btn { width: 44px; justify-content: center; padding: 0; border-radius: 50%; }
+body.is-touch #ui .view-btn span { display: none; }
+@media (max-width: 639px) and (orientation: portrait) {
+  #ui .topstack, #ui.xinyi .topstack, body.is-touch #ui.xinyi .topstack {
+    top: calc(var(--m) + var(--sat) + max(68px, var(--left-h, 56px) + 14px));
+  }
+  body.is-touch #ui .topstack { right: 51px; width: calc(100vw - 2 * var(--m) - 51px); min-width: 0; }
+  body.is-touch #ui .lane .note:nth-child(n+2):not(.leaving) { display: none; }
+  body.is-touch #ui .cluster { width: 104px; padding: 6px; border-radius: 19px; }
+  body.is-touch #ui .sn small { display: none; }
+  body.is-touch #ui .street { height: 19px; }
+  body.is-touch #ui .speedo { width: 72px; height: 72px; }
+  body.is-touch #ui .dash { gap: 0; }
+  body.is-touch #ui .belt-tip { padding-inline: 7px; letter-spacing: 0; }
+  body.is-touch #ui .hud-tl:has(.crew-chip) .quest:not(.challenge) { display: none; }
+  body.is-touch #ui.xinyi .hud-tl:has(.crew-chip) .nv-goal { display: none; }
+}
+@media (max-width: 359px) and (orientation: portrait) {
+  body.is-touch #ui .radar-map { width: 80px; height: 80px; }
+  body.is-touch #ui .radar { padding: 4px; gap: 4px; }
+  body.is-touch #ui .status { gap: 0; }
+  body.is-touch #ui .cluster { width: 88px; }
+  body.is-touch #ui .signs { gap: 3px; }
+  body.is-touch #ui .belt-tip i { display: none; }
+  #ui .sh-title h2 { font-size: 18px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  body.is-touch #ui .hud-tr { flex-direction: row-reverse; align-items: center; gap: 6px; }
+  body.is-touch #ui .money { padding: 4px 10px; min-width: 0; }
+  body.is-touch #ui .m-total b { font-size: 20px; }
+  body.is-touch #ui .cluster { width: 139px; padding: 6px 8px 8px; }
+  body.is-touch #ui .street { height: 18px; }
+  body.is-touch #ui .sn small { display: none; }
+  body.is-touch #ui .dash { flex-direction: row; justify-content: space-around; }
+  body.is-touch #ui .signs { flex-direction: column; }
+  body.is-touch #ui .radar { padding: 5px; gap: 4px; }
+  body.is-touch #ui .radar-map { width: 84px; height: 84px; }
+  body.is-touch #ui .st { width: 16px; height: 16px; }
+  body.is-touch #ui .status { gap: 2px; }
+  body.is-touch #ui.xinyi .nav-card { grid-template-columns: 32px 1fr; width: 176px; padding: 6px 8px; gap: 4px 8px; }
+  body.is-touch #ui.xinyi .nv-ico { width: 32px; height: 32px; }
+  body.is-touch #ui.xinyi .nv-goal, body.is-touch #ui.xinyi .nv-bar, body.is-touch #ui.xinyi .belt-tip { display: none; }
+  body.is-touch #ui .topstack, body.is-touch #ui.xinyi .topstack { top: calc(8px + var(--sat)); left: calc(194px + var(--sal)); right: calc(184px + var(--sar)); width: auto; min-width: 0; }
+  body.is-touch #ui .topstack:has(.note:not(.leaving)) .hud-hint { display: none; }
+  body.is-touch #ui.xinyi:has(.crew-chip) .status { display: none; }
+  body.is-touch #ui.xinyi:has(.crew-chip) .radar-map { width: 68px; height: 68px; }
+  #ui .sh-head { padding: 6px 10px; gap: 8px; }
+  #ui .sh-title { display: none; }
+  #ui .sh-head .seg { flex: 1; min-width: 0; }
+  #ui .sh-head .seg button { flex: 1; justify-content: center; padding: 0 4px; }
+  #ui .sh-head .seg button b { display: none; }
+  #ui .sh-foot { row-gap: 4px; }
+}
+@media (max-height: 375px) and (orientation: landscape) {
+  body.is-touch #ui .tb.big { width: 62px; height: 62px; }
+  body.is-touch #ui .tb.gas { width: 64px; height: 78px; }
+  body.is-touch #ui .hud-br { bottom: calc(159px + var(--sab)); }
+  body.is-touch #ui .hud-bl { bottom: calc(143px + var(--sab)); }
+  body.is-touch #ui .belt-tip { display: none; }
+  body.is-touch #ui .speedo { width: 62px; height: 62px; }
+  body.is-touch #ui .street { display: none; }
+  body.is-touch #ui .radar-map { width: 68px; height: 68px; }
+  body.is-touch #ui .status { display: none; }
+  body.is-touch #ui.xinyi:has(.crew-chip) .radar { display: none; }
+  #ui .sh-foot { column-gap: 6px; }
+  #ui .sh-help { gap: 5px 10px; font-size: 13px; }
+}
+@media (max-width: 1023px), (max-height: 520px), (pointer: coarse) {
+  #ui .sh-head .gbtn.icon { flex: 0 0 44px; width: 44px; height: 44px; }
+  #ui .codex-modal.garage .sh-head { gap: 5px; padding: 6px; }
+  #ui .codex-modal.garage .seg button { padding: 0 2px; font-size: 14px; letter-spacing: 0; }
+  #ui .codex-modal.garage .seg .lg { display: none; }
+  #ui .codex-modal.garage .photo-btn { display: none; }
+}
+#ui .integrity { height: 4px; margin: 4px 1px 1px; border-radius: 4px; background: #ffffff32; overflow: hidden; }
+#ui .integrity i { display: block; height: 100%; background: var(--acid); transform-origin: left; transition: transform .23s ease; }
+#ui .integrity.critical i { background: #ff7752; }
+#ui .integrity:not([hidden]) + .wanted { border-top: 0; padding-top: 0; margin-top: 3px; }

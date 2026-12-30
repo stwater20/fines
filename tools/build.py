@@ -322,7 +322,7 @@ def gap_links(prefix, current=""):
 
 def build_home():
     prefix = ""
-    desc = "罰單物語是台灣 3D 交通教育遊戲，可單機或多人即時連線。開車穿越雪山隧道、試算國道車距、騎機車或當行人觀察違停。可查闖紅燈、超速、未禮讓行人等違規的法條與罰鍰。"
+    desc = "罰單物語是台灣 3D 交通教育遊戲，可單機或多人即時連線。開車穿越雪山隧道、試算國道車距、騎機車、當警察巡邏或當行人觀察違停。可查闖紅燈、超速、未禮讓行人等違規的法條與罰鍰。"
     title = f"{SITE_NAME}｜3D 開放世界交通違規遊戲 × 台灣罰單圖鑑"
     ld = [{
         "@context": "https://schema.org", "@type": "WebSite", "name": SITE_NAME, "alternateName": SITE_EN,
@@ -347,6 +347,7 @@ def build_home():
         (kc("Q", "/", "E"), "左／右方向燈"),
         (kc("B"), "安全帶／安全帽"),
         (kc("C"), "切換視角（駕駛座、後方、俯視）"),
+        (kc("V"), "拍照模式，拖曳環景取景"),
         (kc("L"), "開關頭燈"),
         (kc("N"), "切換白天／黃昏／夜晚／雨天"),
         (kc("P"), "拿起／放下手機"),
@@ -368,29 +369,49 @@ def build_home():
         f'<li class="s-tile{" hot" if t.get("hot") else ""}"><small>{e(t["label"])}</small><b>{t["value"]}<em>{e(t.get("unit", ""))}</em></b><span>{t["note"]}</span></li>'
         for t in S.TILES[:4])
 
+    skies = [
+        ("day", "白天", "market-day", '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>'),
+        ("dusk", "黃昏", "market-dusk", '<path d="M2 16h20M5 20h14M7 16a5 5 0 0 1 10 0M12 4v3m-8 1 2 2m14-2-2 2"/>'),
+        ("night", "夜晚", "market", '<path d="M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11ZM17 3v6m3-3h-6"/>'),
+        ("rain", "雨天", "market-rain", '<path d="M5 15a4 4 0 0 1 .6-8 6.5 6.5 0 0 1 12 2A3.3 3.3 0 0 1 19 15M9 14l-2 5m6-4-2 6m6-7-2 5"/>'),
+    ]
+    sky_buttons = "".join(
+        f'<button type="button" data-time="{time}" data-car="{asset("assets/img/" + photo + ".webp")}" '
+        f'data-police="{asset("assets/img/police-" + time + ".webp")}" data-walk="{asset("assets/img/walk-" + time + ".webp")}" aria-pressed="{str(time == "dusk").lower()}">'
+        f'<svg viewBox="0 0 24 24" aria-hidden="true">{shape}</svg>{caption}</button>'
+        for time, caption, photo, shape in skies)
     body = f"""<body class="site home">
 {nav(prefix, "home")}
 <main id="main">
 <section class="hero" aria-labelledby="game-name">
   <div class="scene">
-    <img fetchpriority="high" src="{asset('assets/img/market.webp')}" width="1920" height="1080" alt="遊戲實景，紅色斜背轎跑停在星燈夜市前">
+    <img fetchpriority="high" src="{asset('assets/img/market-dusk.webp')}" width="1920" height="1200" alt="黃昏的星燈夜市與紅色晴空小車，遊戲實景">
+  </div>
+  <div class="departure" role="group" aria-label="選擇出發時段或天氣，星港夜騎固定為夜晚" hidden>
+    <span>出發場景</span>{sky_buttons}
+    <span class="sr-only" role="status"></span>
   </div>
   <div class="hero-inner">
     <div class="overline"><span>FINES</span>台灣 3D 開放世界駕駛遊戲</div>
     <h1 id="game-name"><img src="assets/img/wordmark.svg" width="488" height="144" alt="{SITE_NAME}"></h1>
-    <p class="lead">從夜市巷口開上國道，今天想怎麼玩？</p>
+    <div class="identities" role="group" aria-label="選擇身分">
+      <button type="button" data-role="car" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l2.7-6h12.6l2.7 6v8H3zM3 10h18M6 14h2m8 0h2M5 18v3m14-3v3"/></svg>駕駛</button>
+      <button type="button" data-role="police" aria-pressed="false">{use("i-shield")}警察</button>
+      <button type="button" data-role="walk" aria-pressed="false">{icon("pedestrian", 24)}行人</button>
+    </div>
+    <p class="lead" aria-live="polite">準備好吃罰單了嗎？挑戰一路零罰單！</p>
     <nav class="drive-modes" aria-label="選擇駕駛模式，直接開始遊戲">
       <a href="play/?mode=free" class="mode free-drive">
-        {use("i-city")}<strong>自由探索</strong><span>開車走遍晴空市</span>{use("i-play")}
+        {use("i-city")}<strong>自由探索</strong><span>單機暢遊晴空市</span>{use("i-play")}
       </a>
       <a href="play/?mode=online" class="mode convoy-link">
         <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 5a3.5 3.5 0 0 1 0 7m2 2a5 5 0 0 1 4 5v1"/></svg><strong>多人連線</strong><span>公開地圖・即時罰單榜</span>{use("i-play")}
       </a>
-      <a href="taipei/" class="mode">
+      <a href="taipei/" class="mode taipei-drive">
         <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 1v4M9.5 5h5l-.6 3h-3.8zM9 8h6l-.8 4H9.8zM8.6 12h6.8l-.9 4H9.5zM8.5 16h7L17 22H7z"/></svg><strong>真實台北</strong><span>坐上駕駛座逛信義區</span>{use("i-play")}
       </a>
       <a href="ride/" class="mode night-ride">
-        {use("i-moon")}<strong>星港夜騎</strong><span>騎重機穿越月灣大橋</span>{use("i-play")}
+        {use("i-moon")}<strong>星港夜騎</strong><span>月灣大橋・夜間限定</span>{use("i-play")}
       </a>
       <a href="play/?mode=stars" class="mode star-trip">
         <i aria-hidden="true">★</i><strong>晴空集星</strong><span>跟著雷達集滿 3 顆星</span>{use("i-play")}
@@ -402,7 +423,8 @@ def build_home():
     <nav class="role-links" aria-label="其他玩法">
       <a href="play/?mode=tunnel" class="tunnel-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 21v-9a10 10 0 0 1 20 0v9h-4v-9a6 6 0 0 0-12 0v9zM12 14v3m0 2v3"/></svg>雪山隧道</a>
       <a href="play/?role=scooter">{icon("scooter", 24)}機車上路</a>
-      <a href="play/?role=walk">{icon("pedestrian", 24)}行人檢舉</a>
+      <a href="play/?role=police" class="no-picker">警察巡邏</a>
+      <a href="play/?role=walk" class="no-picker">{icon("pedestrian", 24)}行人檢舉</a>
     </nav>
     <div class="hero-links">
       <a class="guide-btn" href="#how" data-how>
@@ -419,7 +441,8 @@ def build_home():
   <div class="gameplay-inner">
     <div>
       {sec_head("遊戲實景", "IN GAME")}
-      <p>開車沿中正路收集星星，或走忠孝東路直行，接上國道 5 號穿越雪山隧道。也能揹起背包走到街角，找出三輛違停車。按 Tab 或點「選單」可切換身分。</p>
+      <p>沿中正路收集星星，或開上國道 5 號穿越雪山隧道。也能揹起背包走到街角，找出三輛違停車。</p>
+      <p class="photo-tip">{use("i-cam")}在晴空市或信義區按 V，手機點「選單 → 拍照」，就能轉動鏡頭、調整遠近，存下自己的街景照。爆車時也能拍，修復期間手機選單會變成「拍照」。</p>
       <div class="view-picker" role="group" aria-label="選擇遊戲實景" hidden>
         <button type="button" aria-pressed="true" data-shot="game">白天</button>
         <button type="button" aria-pressed="false" data-shot="taipei">真實台北</button>
@@ -441,7 +464,8 @@ def build_home():
       <img src="{asset('assets/img/hero-game-960.jpg')}" width="960" height="600" alt="晴空市中正路的遊戲畫面">
       <p>先繫上安全帶！第一次來，可以選「晴空集星」，照雷達上的星星走，依序開過夜市、商圈和號誌塔。市區有油門輔助，記得自己打方向燈、煞車停等紅燈。天黑、下雨或進隧道前，先開頭燈。<br>想自己逛就選「自由探索」，也能挑戰連續守法駕駛 500 公尺。遇到警車攔停，依提示停車收單，再到<a href="violations/">違規圖鑑</a>查原因。</p>
     </div>
-    <p class="role-how"><a href="play/?mode=online">多人連線</a>　在晴空市或<a href="play/?mode=online&amp;map=taipei">真實台北</a>與其他玩家一起上路。全站最多 16 人，優先顯示同地圖最近的 8 位。額滿時可繼續玩單機。點「罰單排行」看同地圖金額榜、切換身分或返回單機。<br><a href="ride/">星港夜騎</a>　跟著導航騎過 4.8 公里的晴空高架。按 A、D 變換車道，W 油門，S 煞車，C 切換巡航跟車。<br><a href="taipei/">真實台北</a>　依開放街圖重建的信義區。從市府路出發，跟著導航開到台北 101、國父紀念館等地標，按 G 換目的地，按 C 切換駕駛座與車外視角。<br><a href="play/?mode=tunnel">雪山隧道</a>　繫好安全帶，按住油門往頭城。隧道內保持車道，小型車與前車至少相距 50 公尺。遊戲路程已縮短。<br><a href="play/?role=scooter">機車上路</a>　按 B 或點「安全帽」戴好再出發。看到兩段左轉標誌，先直行到待轉區。<a href="violations/#scooter">看機車罰單</a><br><a href="play/?role=walk">行人檢舉</a>　W／S 前後走，A／D 轉向。靠近紅標車，面向目標按 R 或點「檢舉」。只記錄遊戲成績。</p>
+    <p class="role-how"><a href="play/?role=police">警察巡邏</a>　靠近有紅色標記的電腦車，距離 40 公尺內按 R 或點「開單」。每班處理 3 件，警車也要守法。<br>汽車重撞會扣耐久，低於或等於 35% 開始冒煙，歸零後爆車，約 4 秒後原地修復。這是遊戲特效，與真實事故判定無關。</p>
+    <p class="role-how"><a href="play/?mode=online">多人連線</a>　在晴空市或<a href="play/?mode=online&amp;map=taipei">真實台北</a>與其他玩家一起上路。全站最多 16 人，優先顯示同地圖最近的 8 位。額滿時可繼續玩單機。點「罰單排行」看同地圖金額榜、切換身分或返回單機。附近玩家的車輛能互撞，碰撞和街景損壞由各裝置模擬，畫面可能略有差異。<br><a href="ride/">星港夜騎</a>　跟著導航騎過 4.8 公里的晴空高架。按 A、D 變換車道，W 油門，S 煞車，C 切換巡航跟車。<br><a href="taipei/">真實台北</a>　依開放街圖重建的信義區。從市府路出發，跟著導航開到台北 101、國父紀念館等地標，按 G 換目的地，按 C 切換駕駛座與車外視角。<br><a href="play/?mode=tunnel">雪山隧道</a>　繫好安全帶，按住油門往頭城。隧道內保持車道，小型車與前車至少相距 50 公尺。遊戲路程已縮短。<br><a href="play/?role=scooter">機車上路</a>　按 B 或點「安全帽」戴好再出發。看到兩段左轉標誌，先直行到待轉區。<a href="violations/#scooter">看機車罰單</a><br><a href="play/?role=walk">行人檢舉</a>　W／S 前後走，A／D 轉向。靠近紅標車，面向目標按 R 或點「檢舉」。只記錄遊戲成績。</p>
     <div class="modes" hidden>
       <button type="button" aria-controls="keyboard">鍵盤操作</button>
       <button type="button" aria-controls="touch">手機操作</button>
@@ -517,7 +541,7 @@ def build_home():
 </html>
 """
     write("index.html", head(title=title, desc=desc, path="/", prefix=prefix, jsonld=ld, theme=THEME_COLOR,
-                              extra_head=f'<link rel="stylesheet" href="{asset("assets/css/home.css")}">\n' + gap_assets(prefix)) + body)
+                              extra_head=f'<link rel="stylesheet" href="{asset("assets/css/home.css")}">\n<script src="{asset("assets/js/departure.js")}" defer></script>\n' + gap_assets(prefix)) + body)
 
 
 def build_index():
@@ -781,7 +805,7 @@ def build_ride():
 def build_play():
     prefix = "../"
     title = f"開始遊戲｜{SITE_NAME} 3D 開放世界交通違規遊戲"
-    desc = "可單機遊玩，也能多人即時連線，在晴空市或真實台北一起出發、查看即時罰單排行。沿國道 5 號穿越雪山隧道，從每 100 公尺的駕駛紀錄練習保持車距與車道。也能開車逛晴空市、收集星星、挑戰連續守法駕駛 500 公尺，或騎機車、當行人檢舉違停。"
+    desc = "可單機遊玩，也能多人即時連線，在晴空市或真實台北一起出發、查看即時罰單排行。沿國道 5 號穿越雪山隧道，從每 100 公尺的駕駛紀錄練習保持車距與車道。也能開車逛晴空市、收集星星、挑戰連續守法駕駛 500 公尺，或開警車巡邏、騎機車、當行人檢舉違停。"
     ld = [{
         "@context": "https://schema.org", "@type": "VideoGame", "name": SITE_NAME, "alternateName": SITE_EN,
         "url": BASE_URL + "/play/", "description": desc, "inLanguage": "zh-TW", "image": BASE_URL + "/assets/img/og.png",
@@ -856,7 +880,7 @@ def build_taipei():
     <img src="../assets/img/wordmark.svg" width="488" height="144" alt="罰單物語">
     <h1>真實台北・信義區</h1>
     <p role="status">從市府路出發，台北 101 就在前方。</p>
-    <div class="go"><button type="button" data-role="car">開車出發</button><button type="button" data-role="scooter" class="second">騎機車出發</button></div>
+    <div class="go"><button type="button" data-role="car">開車出發</button><button type="button" data-role="police" class="second">警察巡邏</button><button type="button" data-role="scooter" class="second">騎機車出發</button></div>
     <small class="src">街道與建物資料 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 貢獻者</a>（ODbL）。號誌秒數、車流與部分標線為模擬，請勿當作實際導航。</small>
     <a class="home" href="../">回首頁</a>
   </div>
@@ -872,7 +896,7 @@ def build_taipei():
 const loading = document.getElementById("loading"), status = loading.querySelector("p"), go = loading.querySelector(".go");
 const start = async (role) => {{
   const url = new URL(location.href);
-  if (role === "scooter") url.searchParams.set("role", role); else url.searchParams.delete("role");
+  if (role === "scooter" || role === "police") url.searchParams.set("role", role); else url.searchParams.delete("role");
   history.replaceState(null, "", url);
   go.hidden = true;
   status.textContent = "正在鋪設信義區的街道…";

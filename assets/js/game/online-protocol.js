@@ -6,6 +6,9 @@ export const mapName = map => map === 'taipei' ? '真實台北' : '晴空市';
 export const ROLES = { car: '汽車', scooter: '機車', walk: '行人' };
 export const COLOURS = ['#55eac1','#ffca47','#88beff','#ff96ba','#bdacff','#ff9f70','#c1eb66','#68e3ff'];
 export const SKINS = ['sakura','mikan','sky','taxi','camper','pickup','garbage','itasha','gold'];
+// A patrol sedan is a car on the existing v2 relay. Reserve one paint code
+// outside the garage palette, keeping packets readable by previous clients.
+export const PATROL_PAINT = 0xf6f8fe;
 export const tint = id => COLOURS[id % COLOURS.length];
 
 // Spread arrivals down the right lane, clear of intersections and stop lines.
@@ -16,7 +19,7 @@ export function spawnOffset(id, taipei) {
   return { dx, dz: -(Math.floor(row / 4) % 4) * 100 };
 }
 
-// [x, z, heading, lights/left/right/brake/helmet, skin, paint, height, roll].
+// [x, z, heading, lights/left/right/brake/(helmet on scooters, wreck on cars), skin, paint, height, roll].
 export function validPose(a) {
   return Array.isArray(a) && a.length === 8 && a.every(Number.isFinite) &&
     Math.abs(a[0]) < 5000 && Math.abs(a[1]) < 5000 && Math.abs(a[2]) <= 3.15 &&
@@ -29,8 +32,8 @@ export function validPose(a) {
 export function pose(p, skin, color, mesh) {
   const round = n => Math.round(n * 100) / 100;
   return [round(p.x), round(p.z), round(Math.atan2(Math.sin(p.h), Math.cos(p.h))),
-    (p.lights ? 1 : 0) | (p.sigL ? 2 : 0) | (p.sigR ? 4 : 0) | (p.braking || p.handbrake ? 8 : 0) | (p.helmet ? 16 : 0),
-    Math.max(0, SKINS.indexOf(skin)), Number.isInteger(color) ? color & 0xffffff : 0xff4238,
+    (p.lights ? 1 : 0) | (p.sigL ? 2 : 0) | (p.sigR ? 4 : 0) | (p.braking || p.handbrake ? 8 : 0) | ((p.role === 'car' ? p.wrecked : p.helmet) ? 16 : 0),
+    p.officer ? 0 : Math.max(0, SKINS.indexOf(skin)), p.officer ? PATROL_PAINT : Number.isInteger(color) ? color & 0xffffff : 0xff4238,
     round(mesh.position.y), round(mesh.rotation.z)];
 }
 

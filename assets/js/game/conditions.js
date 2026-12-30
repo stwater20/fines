@@ -30,6 +30,23 @@ export function sanbaoFor(condition, r = Math.random()) {
   return list.find(k => (left -= SANBAO[k][condition]) < 0) ?? list[list.length - 1];
 }
 
+// The hint and the action must agree, even with a closer already handled car.
+export const REPORT_RANGE = 40;
+export function patrolTarget(cars, player) {
+  let target = null, distance = Infinity, duplicate = false;
+  for (const c of cars) {
+    if (!c.sanbao || c.patrol || c.peer) continue;
+    const d = Math.hypot(c.x - player.x, c.z - player.z);
+    if (c.sanbao.reported) {
+      if (d <= REPORT_RANGE) duplicate = true;
+    } else if (d < distance) {
+      target = c;
+      distance = d;
+    }
+  }
+  return { target, distance, duplicate, inRange: distance <= REPORT_RANGE };
+}
+
 /* ------------------------------------------------------------ the player's tally, kept in the save */
 /** kind: 'got' (tickets received, by slug) or 'seen' (reported to the police, by name) */
 export function addRecord(save, condition, kind, key) {

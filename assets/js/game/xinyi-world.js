@@ -389,7 +389,7 @@ export function buildXinyi(scene, map) {
   }
 
   /* ---------------------------------------------------------------- trees, lamps, parked scooters */
-  const hedge = rng(317);
+  const hedge = rng(317), planters = new Map();
   // Place clipped shrubs only on wide, uninterrupted pavement beside an existing tree.
   for (const t of map.trees) {
     if (t.park) continue;
@@ -402,21 +402,24 @@ export function buildXinyi(scene, map) {
       return onRoad(x, z) || !map.on('side', x, z);
     };
     if (blocked(a, .68) || blocked(-a, .68) || blocked(a, -.68) || blocked(-a, -.68)) continue;
-    box(B.solid, ...P(0, .11, 0), a * 2, .26, 1.24, 0x8c8982, ry,
-      { py: { col: 0x4f493f }, ny: false });
-    for (const d of [-.47, 0, .47]) {
-      const y = h - Math.abs(d) * .26;
-      B.detail.quad(P(-a, .23, d), P(a, .23, d), P(a, y, d), P(-a, y, d), B.d.hedge);
-    }
-    for (const s of [-a, a]) {
-      B.detail.quad(P(s, .23, -.47), P(s, .23, .47), P(s, h - .12, .47), P(s, h - .12, -.47), B.d.hedge);
-    }
+    // A tree and its planter share one collider, tilt and reset together.
+    planters.set(t, B.prop('tree', t.x, t.z, .68, () => {
+      box(B.solid, ...P(0, .11, 0), a * 2, .26, 1.24, 0x8c8982, ry,
+        { py: { col: 0x4f493f }, ny: false });
+      for (const d of [-.47, 0, .47]) {
+        const y = h - Math.abs(d) * .26;
+        B.detail.quad(P(-a, .23, d), P(a, .23, d), P(a, y, d), P(-a, y, d), B.d.hedge);
+      }
+      for (const s of [-a, a]) {
+        B.detail.quad(P(s, .23, -.47), P(s, .23, .47), P(s, h - .12, .47), P(s, h - .12, -.47), B.d.hedge);
+      }
+    }));
   }
   const key = (t) => Math.floor((t.x + 800) / 300) * 8 + Math.floor((t.z + 800) / 300);
   const bind = (mesh, items) => items.forEach((it, n) => { if (it.prop) it.prop.inst.push({ im: mesh, n }); });
   const trees = map.trees.map(t => {
     const s = t.park ? 1 + R() * 0.7 : 0.95 + R() * 0.4, it = { x: t.x, z: t.z, s, kind: [0, 0, 1, 3, 3, 4][Math.floor(R() * 6)], rot: R() * 6.28 };
-    if (!t.park) it.prop = B.prop('tree', t.x, t.z, 0.35, () => {}); else colliders.circles.push({ x: t.x, z: t.z, r: 0.45 * s, kind: 'tree' });
+    it.prop = planters.get(t) || B.prop(t.park ? 'mature' : 'tree', t.x, t.z, t.park ? .45*s : .35, () => {});
     return it;
   });
   plant(scene, trees, { isOuter: () => true, onInst: bind, key, ground: Y_SIDE - 0.05 });

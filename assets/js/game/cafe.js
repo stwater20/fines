@@ -130,22 +130,32 @@ export function buildCafe({ scene, B, world, colliders, x, z, stop }) {
   for (let k = 0; k < 7; k++) put(0, Y + 0.095, F + 0.35 + k * 0.42, W + 0.4, 0.02, 0.05, 0x4b3d35);
   for (const [lx, col] of [[-3.1, 0], [-0.4, 1]]) {
     const [tx, , tz] = at(lx, 0, F + 1.75);
-    cyl(g, tx, Y + 0.1, tz, 0.05, 0.05, 2.5, 6, STEEL); cyl(g, tx, Y + 0.78, tz, 0.52, 0.52, 0.06, 12, CREAM);
-    cyl(g, tx, Y + 0.84, tz, 0.09, 0.07, 0.12, 8, 0xffffff);
-    for (let k = 0; k < 8; k++) { // parasol
-      const a = k / 8 * Math.PI * 2, b = (k + 1) / 8 * Math.PI * 2, R = 1.25, P = (t, r, y) => [tx + Math.sin(t) * r, y, tz + Math.cos(t) * r], c = AWN[(k + col) % 2];
-      g.tri(P(a, R, Y + 2.35), P(b, R, Y + 2.35), [tx, Y + 2.85, tz], c); g.tri(P(b, R, Y + 2.33), P(a, R, Y + 2.33), [tx, Y + 2.8, tz], DARK);
+    B.prop('table', tx, tz, .6, () => {
+      cyl(g, tx, Y + 0.1, tz, 0.05, 0.05, 2.5, 6, STEEL); cyl(g, tx, Y + 0.78, tz, 0.52, 0.52, 0.06, 12, CREAM);
+      cyl(g, tx, Y + 0.84, tz, 0.09, 0.07, 0.12, 8, 0xffffff);
+      for (let k = 0; k < 8; k++) { // parasol
+        const a = k / 8 * Math.PI * 2, b = (k + 1) / 8 * Math.PI * 2, R = 1.25, P = (t, r, y) => [tx + Math.sin(t) * r, y, tz + Math.cos(t) * r], c = AWN[(k + col) % 2];
+        g.tri(P(a, R, Y + 2.35), P(b, R, Y + 2.35), [tx, Y + 2.85, tz], c); g.tri(P(b, R, Y + 2.33), P(a, R, Y + 2.33), [tx, Y + 2.8, tz], DARK);
+      }
+    });
+    for (const s of [-1, 1]) {
+      const [cx, , cz] = at(lx + s * .85, 0, F + 1.75);
+      B.prop('stool', cx, cz, .24, () => {
+        cyl(g, cx, Y + .1, cz, .2, .17, .42, 9, BRICK);
+        cyl(g, cx, Y + .52, cz, .24, .24, .06, 9, WOOD);
+      });
     }
-    for (const s of [-1, 1]) { const q = at(lx + s * 0.85, 0, F + 1.75); cyl(g, q[0], Y + 0.1, q[2], 0.2, 0.17, 0.42, 9, BRICK); cyl(g, q[0], Y + 0.52, q[2], 0.24, 0.24, 0.06, 9, WOOD); }
-    colliders.circles.push({ x: tx, z: tz, r: 0.6, kind: 'pole' });
   }
   for (const lx of [-W / 2, W / 2]) {
-    put(lx, Y + 0.32, F + 2.75, 0.7, 0.5, 0.7, WOOD, 0.04);
-    put(lx, Y + .55, F + 2.75, .75, .09, .75, DARK);
-    for (let k = 0; k < 4; k++) {
-      const a = k * Math.PI / 4, p = (s, y) => at(lx + s * Math.cos(a), Y + y, F + 2.75 + s * Math.sin(a));
-      B.detail.quad(p(-.3, .57), p(.3, .57), p(.53, 1.26), p(-.53, 1.26), B.d.hedge);
-    }
+    const [px, , pz] = at(lx, 0, F + 2.75);
+    B.prop('planter', px, pz, .39, () => {
+      put(lx, Y + 0.32, F + 2.75, 0.7, 0.5, 0.7, WOOD, 0.04);
+      put(lx, Y + .55, F + 2.75, .75, .09, .75, DARK);
+      for (let k = 0; k < 4; k++) {
+        const a = k * Math.PI / 4, p = (s, y) => at(lx + s * Math.cos(a), Y + y, F + 2.75 + s * Math.sin(a));
+        B.detail.quad(p(-.3, .57), p(.3, .57), p(.53, 1.26), p(-.53, 1.26), B.d.hedge);
+      }
+    });
   }
   const menu = B.region('cafe-menu', 192, 256, (c, w, h) => {
     c.fillStyle = '#7a4a2b'; c.fillRect(0, 0, w, h); c.fillStyle = '#26352e'; c.fillRect(12, 12, w - 24, h - 24);
@@ -153,8 +163,11 @@ export function buildCafe({ scene, B, world, colliders, x, z, stop }) {
     c.fillStyle = '#fff'; c.font = `900 34px ${FONT}`; c.fillText('小額贊助', w / 2, 126);
     c.fillStyle = '#ffe2a8'; c.font = `700 25px ${FONT}`; c.fillText('請作者', w / 2, 172); c.fillText('喝杯咖啡', w / 2, 206);
   });
-  p = at(3.95, Y + 0.72, F + 2.6); B.signBox(p[0], p[1], p[2], 0.9, 1.2, 0.08, ry, menu, 'both', B.edgeWood);
-  for (const s of [-1, 1]) put(3.95 + s * 0.4, Y + 0.12, F + 2.6, 0.06, 0.2, 0.5, DARK);
+  p = at(3.95, Y + 0.72, F + 2.6);
+  B.prop('board', p[0], p[2], .45, () => {
+    B.signBox(p[0], p[1], p[2], 0.9, 1.2, 0.08, ry, menu, 'both', B.edgeWood);
+    for (const s of [-1, 1]) put(3.95 + s * 0.4, Y + 0.12, F + 2.6, 0.06, 0.2, 0.5, DARK);
+  });
 
   /* fairy lights from the board to the planters */
   for (const s of [-1, 1]) {

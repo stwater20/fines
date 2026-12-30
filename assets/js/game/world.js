@@ -425,36 +425,37 @@ export function buildWorld(scene, { walking = false } = {}) {
       const x = a + 14 + k * 8.4, z = b + 18 + row * 15;
       const i = (k + 3 * row) % menus.length, cloth = awn[(k + row) % awn.length];
       const y = 3.27 + .09 * (k % 3);
-      // Back-to-back service counters with a common galley. Leave the ends open.
-      const rear = { geo: B.detail, uv: i === 4 || i === 7 ? B.d.shopGoods : B.d.shopFood, col: 0xffffff };
-      kbox(B.solid, x, .67, z, 5.96, .94, 3.98, 0x453b34, 0, { ny: false, py: { col: 0x878480 } });
-      kbox(B.solid, x, 1.98, z, 5.6, 1.82, .65, steel, 0, { pz: rear, nz: rear, ny: false });
-      hipRoof(B.solid, x, y, z, 6.24, 4.15, .7 + i % 2 * .24, cloth, .24, 0, 0x39302c);
-      kbox(B.solid, x, y - .11, z, 6.71, .24, 4.61, cloth, 0, { py: false, ny: { col: steel } });
-      for (const s of [-1, 1]) {
-        const edge = z + 1.91 * s;
-        for (const dx of [-2.87, 2.87]) {
-          beam(B.solid, [x + dx, .21, edge], [x + dx, y, edge], .095, steel);
-          beam(B.solid, [x + dx, y - .86, edge], [x + dx * .77, y - .18, edge], .052, steel);
+      B.prop('stall', x, z, 2.5, () => {
+        // Back-to-back service counters with a common galley. Leave the ends open.
+        const rear = { geo: B.detail, uv: i === 4 || i === 7 ? B.d.shopGoods : B.d.shopFood, col: 0xffffff };
+        kbox(B.solid, x, .67, z, 5.96, .94, 3.98, 0x453b34, 0, { ny: false, py: { col: 0x878480 } });
+        kbox(B.solid, x, 1.98, z, 5.6, 1.82, .65, steel, 0, { pz: rear, nz: rear, ny: false });
+        hipRoof(B.solid, x, y, z, 6.24, 4.15, .7 + i % 2 * .24, cloth, .24, 0, 0x39302c);
+        kbox(B.solid, x, y - .11, z, 6.71, .24, 4.61, cloth, 0, { py: false, ny: { col: steel } });
+        for (const s of [-1, 1]) {
+          const edge = z + 1.91 * s;
+          for (const dx of [-2.87, 2.87]) {
+            beam(B.solid, [x + dx, .21, edge], [x + dx, y, edge], .095, steel);
+            beam(B.solid, [x + dx, y - .86, edge], [x + dx * .77, y - .18, edge], .052, steel);
+          }
+          B.signBox(x, y - .47, z + 2.14 * s, 3.62, .83, .13, s > 0 ? 0 : Math.PI, menus[i]);
+          kbox(B.solid, x, 1.12, edge, 6.1, .09, .49, 0xb4b4a9);
+          kbox(B.solid, x, .72, z + 2.01 * s, 5.55, .61, .064, cloth);
+          kbox(B.glow, x, y - .93, edge, 3.52, .05, .065, [1.5, 1.18, .74]);
+          // Serving trays, steamer or glass display, and stacked takeout cups.
+          const dx = i % 2 ? 1.68 : -1.68;
+          const front = z + 1.61 * s;
+          if (i % 3 === 0) {
+            cyl(B.solid, x + dx, 1.16, front, .36, .38, .44, 10, 0xa9aaa9);
+            cyl(B.solid, x + dx, 1.6, front, .11, .39, .12, 10, 0x696e73);
+          } else {
+            const panel = { geo: B.detail, uv: B.d.shopGoods, col: 0xd7c8b5 };
+            kbox(B.solid, x + dx, 1.52, front, 1.36, .73, .64, steel, 0, { pz: panel, nz: panel, ny: false });
+          }
+          kbox(B.solid, x, 1.2, front, 1.35, .14, .59, 0x797a77, 0, { py: { col: 0xac6a3d } });
+          for (const offset of [0, .24]) cyl(B.solid, x - dx + offset, 1.16, front, .107, .075, .39 - offset * .5, 6, 0xe4ded1);
         }
-        B.signBox(x, y - .47, z + 2.14 * s, 3.62, .83, .13, s > 0 ? 0 : Math.PI, menus[i]);
-        kbox(B.solid, x, 1.12, edge, 6.1, .09, .49, 0xb4b4a9);
-        kbox(B.solid, x, .72, z + 2.01 * s, 5.55, .61, .064, cloth);
-        kbox(B.glow, x, y - .93, edge, 3.52, .05, .065, [1.5, 1.18, .74]);
-        // Serving trays, steamer or glass display, and stacked takeout cups.
-        const dx = i % 2 ? 1.68 : -1.68;
-        const front = z + 1.61 * s;
-        if (i % 3 === 0) {
-          cyl(B.solid, x + dx, 1.16, front, .36, .38, .44, 10, 0xa9aaa9);
-          cyl(B.solid, x + dx, 1.6, front, .11, .39, .12, 10, 0x696e73);
-        } else {
-          const panel = { geo: B.detail, uv: B.d.shopGoods, col: 0xd7c8b5 };
-          kbox(B.solid, x + dx, 1.52, front, 1.36, .73, .64, steel, 0, { pz: panel, nz: panel, ny: false });
-        }
-        kbox(B.solid, x, 1.2, front, 1.35, .14, .59, 0x797a77, 0, { py: { col: 0xac6a3d } });
-        for (const offset of [0, .24]) cyl(B.solid, x - dx + offset, 1.16, front, .107, .075, .39 - offset * .5, 6, 0xe4ded1);
-      }
-      colliders.boxes.push({ x0: x - 3, x1: x + 3, z0: z - 2, z1: z + 2 });
+      }, { x0: x - 3, x1: x + 3, z0: z - 2, z1: z + 2, top: 4.2 });
     }
     // Mast feet sit within the stall footprints. Cables follow the lantern sag.
     for (let row = 0; row < NR; row++) {
@@ -690,9 +691,9 @@ export function buildWorld(scene, { walking = false } = {}) {
   const treeItems = world.trees.map(([x, z, s, palm]) => {
     const it = { x, z, s, palm, kind: R() < 0.1 ? 2 : [0, 1, 3, 0, 4][Math.floor(R() * 5)], rot: R() * 6.28 };
     if (palm) it.kind = 3;
-    // street / courtyard trees topple when hit hard; the big outskirts trees and banyans stay put
+    // Mature trees resist low speed impacts.
     if (s < 1.15) it.prop = B.prop('tree', x, z, palm ? 0.4 : 0.5 * s + 0.2, () => {});
-    else colliders.circles.push({ x, z, r: 0.5 * s + 0.2, kind: 'tree' });
+    else it.prop = B.prop('mature', x, z, .5 * s + .2, () => {});
     return it;
   });
   const bindInst = (mesh, items) => items.forEach((it, n) => { if (it.prop) it.prop.inst.push({ im: mesh, n }); });

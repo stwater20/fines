@@ -1,15 +1,15 @@
 // Taiwan street chaos: 檢舉魔人 (citizen reporters) and ambulance events
 import * as THREE from 'three';
-import { makePed, makeAmbulance, makeLabel } from './vehicles.js';
+import { makePed } from './people.js';
+import { makeAmbulance, makeLabel } from './vehicles.js';
 import { intersections, HALF, CITY, laneDir } from './layout.js';
-import { bakeGroup } from './fleet.js';
 
 export class Chaos {
   constructor(scene, hooks) {
     this.hooks = hooks; // { report(slug), info(text), sound, onAmbulanceYield() }
     this.reporters = [];
-    for (let k = 0; k < 3; k++) {
-      const mesh = bakeGroup(makePed({ phone: true, cloth: [0x2b2b38, 0x6b4bd8, 0x3d6b4a][k] }));
+    for (let k = 0; k < 5; k++) {
+      const mesh = makePed({ variant:k, cloth: [0x465474, 0x6b4bd8, 0x478664, 0xc39539, 0x376489][k] });
       const label = makeLabel('檢舉魔人', '#ffcf3a', '#3a2608', 0.85);
       label.position.set(0, 2.6, 0);
       mesh.add(label);
@@ -46,8 +46,13 @@ export class Chaos {
 
   /** returns true when a reporter witnessed a violation at the player's position */
   witness(player) {
-    let hit = null;
-    for (const r of this.reporters) if (r.placed && Math.hypot(r.x - player.x, r.z - player.z) < 45) hit = r;
+    let hit = null, best = 45;
+    for (const r of this.reporters) {
+      const d = Math.hypot(r.x-player.x,r.z-player.z);
+      if (r.placed && d < best && this.hooks.sight(r.x,r.z,player.x,player.z,1.5) === 1) {
+        hit = r; best = d;
+      }
+    }
     if (!hit) return false;
     hit.shout = 2.2;
     if (!hit.shoutLabel) {
@@ -66,7 +71,13 @@ export class Chaos {
       const far = Math.hypot(r.x - player.x, r.z - player.z) > 190;
       if (!r.placed || (r.timer < 0 && Math.hypot(r.x - player.x, r.z - player.z) > 50) || far) this.placeReporter(r, player);
       r.mesh.rotation.y = Math.atan2(player.x - r.x, player.z - r.z);
-      if (r.shout > 0) { r.shout -= dt; r.mesh.position.y = 0.2 + Math.abs(Math.sin(t * 12)) * 0.3; if (r.shout <= 0 && r.shoutLabel) r.shoutLabel.visible = false; }
+      r.mesh.visible = r.placed && !far;
+      const arm = r.mesh.userData.phoneArm;
+      arm.rotation.x += ((r.shout > 0 ? -.08 : .81) - arm.rotation.x) * Math.min(1,dt*12);
+      if (r.shout > 0) {
+        r.shout -= dt;
+        if (r.shout <= 0 && r.shoutLabel) r.shoutLabel.visible = false;
+      }
       if (r.mesh.userData.screen) r.mesh.userData.screen.material.color.setScalar(r.shout > 0 && (t * 10 | 0) % 2 ? 4 : 1.2);
     }
     return this.hooks.corner ? null : this.updateAmbulance(dt, t, player, info); // the ambulance needs 晴空市's straight streets

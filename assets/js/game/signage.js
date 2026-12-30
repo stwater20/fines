@@ -90,11 +90,18 @@ export function buildFreeway(B, S, colliders, { RING_IN: RI, RING_OUT: RO, HALF,
   barrier(SD.E, -bEnd, -60, W + 2.6); barrier(SD.E, 80, bEnd, W + 2.6);
 
   const NO_BOTTOM = { ny: false };
-  // W-beam guardrails (visual only): outer edge everywhere, inner edge except at the junctions
+  // Split the beam at its posts. Leave the existing connector openings clear.
   const rail = (sd, s0, s1, o) => {
-    const ra = alongAngle(sd.t), m = sd.P((s0 + s1) / 2, o), L = s1 - s0;
-    box(B.solid, m[0], 0.78, m[1], L, 0.3, 0.1, 0xd3d8dc, ra);
-    for (let s = s0; s <= s1; s += 6) { const q = sd.P(s, o); box(B.solid, q[0], 0.4, q[1], 0.12, 0.8, 0.12, 0x9aa1a8, ra, NO_BOTTOM); }
+    const ra = alongAngle(sd.t);
+    const count = Math.ceil((s1 - s0) / 6), L = (s1 - s0) / count;
+    const hx = sd.t[0] ? L / 2 : .09, hz = sd.t[1] ? L / 2 : .09;
+    for (let i = 0; i < count; i++) {
+      const [x, z] = sd.P(s0 + (i + .5) * L, o);
+      B.prop('rail', x, z, L / 2, () => {
+        box(B.solid, x, .78, z, L - .02, .3, .1, 0xd3d8dc, ra);
+        box(B.solid, x, .4, z, .12, .8, .12, 0x9aa1a8, ra, NO_BOTTOM);
+      }, { x0:x-hx, x1:x+hx, z0:z-hz, z1:z+hz, top:.93 });
+    }
   };
   for (const k of ['N', 'W', 'S', 'E']) {
     if (k === 'E') {

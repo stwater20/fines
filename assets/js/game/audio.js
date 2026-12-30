@@ -9,7 +9,7 @@ export class Sound {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const ctx = this.ctx = new AC();
-    this.master = ctx.createGain(); this.master.gain.value = MASTER;
+    this.master = ctx.createGain(); this.master.gain.value = this.muted ? 0 : MASTER;
     const lim = ctx.createDynamicsCompressor(); // 疊在一起的音效不會突然爆音
     lim.threshold.value = -16; lim.knee.value = 12; lim.ratio.value = 8; lim.attack.value = 0.004; lim.release.value = 0.2;
     this.master.connect(lim).connect(ctx.destination);
@@ -193,6 +193,21 @@ export class Sound {
       g.gain.setValueAtTime(a * (0.6 + v), t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
       o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.95);
     }
+  }
+  explosion(distance = 0) {
+    if (!this.ctx || this.muted) return;
+    const volume = .65 / (1 + distance * .11);
+    this._noise(.13, 2800, volume * .42);
+    this._noise(.83, 420, volume * .75);
+    this._noise(1.65, 130, volume);
+    const c = this.ctx, t = c.currentTime;
+    const thump = c.createOscillator(), gain = c.createGain();
+    thump.frequency.setValueAtTime(128,t);
+    thump.frequency.exponentialRampToValueAtTime(35,t+.38);
+    gain.gain.setValueAtTime(volume,t);
+    gain.gain.exponentialRampToValueAtTime(.001,t+.82);
+    thump.connect(gain).connect(this.master);
+    thump.start(t); thump.stop(t+.84);
   }
   crash() {
     if (!this.ctx || this.muted) return;

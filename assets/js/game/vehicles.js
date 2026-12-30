@@ -251,6 +251,7 @@ export function makeSkin(id, color) {
 }
 function skin(id, color) {
   switch (id) {
+    case 'police': return makeCar(0xffffff, { police: true });
     case 'mikan': return makeMikan();
     case 'sky': return sportsCar(0x19aefa, true);
     case 'taxi': return makeTaxi();
@@ -276,41 +277,18 @@ export function makeAmbulance() {
   return g;
 }
 
-const rp = (a) => a[Math.floor(Math.random() * a.length)];
+export function patrolLights(mesh, time, calm = false) {
+  const b = mesh.userData.beacon;
+  if (!b) return;
+  b.red.visible = calm || time % .78 < .39;
+  b.blue.visible = calm || !b.red.visible;
+}
 
 export function setIndicators(car, left, right, on) {
   const ind = car.userData.indicators;
   if (!ind) return;
   ind.left.forEach(m => (m.material = left && on ? IND_ON : IND_OFF));
   ind.right.forEach(m => (m.material = right && on ? IND_ON : IND_OFF));
-}
-
-const SKIN = [0xffe0c8, 0xf6cfae, 0xe8b894];
-const HAIR = [0x3a2a3e, 0x6b3f2a, 0xf2c76b, 0x8e6ad8, 0x2a3e6b, 0xe66a8a];
-const CLOTH = [0xff8a8a, 0x7cc4ff, 0xffd36b, 0x9be39b, 0xc8a6ff, 0xffffff, 0xff9fd0];
-
-/** chibi pedestrian, ~1.7m, facing +z */
-export function makePed({ cloth, hair, phone = false } = {}) {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.6, 4, 10), toon(cloth ?? rp(CLOTH)));
-  body.position.y = 0.75; outline(body, 1.1); body.castShadow = true; g.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 12), toon(rp(SKIN)));
-  head.position.y = 1.45; outline(head, 1.08); head.castShadow = true; g.add(head);
-  const hr = new THREE.Mesh(new THREE.SphereGeometry(0.39, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), toon(hair ?? rp(HAIR)));
-  hr.position.y = 1.5; hr.rotation.x = -0.25; g.add(hr);
-  const legs = [];
-  for (const s of [-1, 1]) {
-    const l = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.35, 3, 6), toon(0x404a6a));
-    l.position.set(s * 0.14, 0.28, 0); g.add(l); legs.push(l);
-  }
-  if (phone) {
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.4, 3, 6), toon(cloth ?? 0x2b2b38)); arm.position.set(0.3, 1.25, 0.25); arm.rotation.x = -1.2; g.add(arm);
-    const ph = box(0.26, 0.42, 0.05, 0x22243a, { t: 0.02 }); ph.position.set(0.3, 1.45, 0.52); g.add(ph);
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.34), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 1.2, 2.2) })); scr.position.set(0.3, 1.45, 0.49); scr.rotation.y = Math.PI; g.add(scr);
-    g.userData.screen = scr;
-  }
-  g.userData.legs = legs;
-  return g;
 }
 
 /** floating label sprite */
@@ -378,6 +356,13 @@ export function makeRider() {
   const visor = new THREE.Mesh(new THREE.SphereGeometry(.169, 24, 10), new THREE.MeshPhongMaterial({color:0x172533, shininess:80}));
   visor.position.set(0,1.625,-.072); visor.scale.y = .588;
   g.add(hair, helmet, visor);
+  // Contrasting band and a reflective patch stay on the helmet when toggled.
+  const trim = new THREE.Mesh(new THREE.SphereGeometry(.178,32,4,0,Math.PI*2,1.83,.145),toon(0xf4e2c1));
+  helmet.add(trim);
+  for (const s of [-1,1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(.011,8,6),toon(0x241f23));
+    eye.position.set(s*.048,.005,.114); head.add(eye);
+  }
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(.243, .108),
     new THREE.MeshBasicMaterial({ map: textTex('FIN-726', '#eaeaea', '#171d2b', 192, 78, 42) }));
   plate.position.set(0, .505, -.865); plate.rotation.y = Math.PI; g.add(plate);
@@ -388,17 +373,4 @@ export function makeRider() {
   g.userData.setHelmet(false);
   bakeGroup(g, [fairing]);
   return finish(g);
-}
-
-export function makeWalker() {
-  const g = makePed({ cloth: 0xffca27, hair: 0x352e3d, phone: true });
-  const bag = box(.49, .56, .2, 0x1769bd, { t: .028 });
-  bag.position.set(0, .92, -.29); g.add(bag);
-  const stripe = box(.39, .055, .02, 0xe4faff, { outline: false });
-  stripe.position.set(0, .85, -.397); g.add(stripe);
-  const arm = new THREE.Mesh(new THREE.CapsuleGeometry(.085, .39, 3, 6), toon(0xffca27));
-  arm.position.set(-.31, .91, 0); g.add(arm);
-  g.userData.arm = arm;
-  g.userData.radius = .38;
-  return g;
 }

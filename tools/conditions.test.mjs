@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONDITIONS, SANBAO, conditionOf, sanbaoFor, addRecord, rankOf, totalOf, untimed } from '../assets/js/game/conditions.js';
+import { CONDITIONS, SANBAO, conditionOf, sanbaoFor, patrolTarget, addRecord, rankOf, totalOf, untimed } from '../assets/js/game/conditions.js';
 import { BY_SLUG } from '../assets/js/violations-data.js';
 import { REAL } from '../assets/js/rank-data.js';
 
@@ -54,4 +54,20 @@ test('the official figures add up and link to pages that exist', () => {
     }
     assert.ok(c.more.every(([, times]) => times > 1));
   }
+});
+
+test('巡邏提示與開單共用 40 公尺範圍，只選最近尚未處理的電腦車', () => {
+  const player = { x:0, z:0 };
+  const car = (x, fields = {}) => ({ x, z:0, sanbao:{}, ...fields });
+  const fleet = [car(5, { patrol:true }), car(3, { peer:{} }), car(1, { sanbao:null })];
+  assert.equal(patrolTarget(fleet, player).target, null);
+  const close = car(-40), far = car(40.01);
+  fleet.push(far, close, car(4, { sanbao:{reported:true} }));
+  assert.equal(patrolTarget(fleet, player).target, close);
+  assert.equal(patrolTarget(fleet, player).inRange, true);
+  close.sanbao.reported = true;
+  const after = patrolTarget(fleet, player);
+  assert.equal(after.target, far);
+  assert.equal(after.inRange, false);
+  assert.equal(after.duplicate, true);
 });

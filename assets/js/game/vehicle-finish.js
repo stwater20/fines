@@ -45,17 +45,18 @@ export function coachwork() {
   mat.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, { cityStrip: {value: cityStrip()}, night: ENV.night, wet: ENV.wet, sheen: ENV.sheen });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 pane; varying float panelY;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\npane = uv; panelY = position.y;');
+      .replace('#include <common>', '#include <common>\nvarying vec2 pane; varying vec3 panel;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\npane = uv; panel = position;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `
       #include <common>
       varying vec2 pane;
-      varying float panelY;
+      varying vec3 panel;
       uniform sampler2D cityStrip;
       uniform float night, wet;
       uniform vec3 sheen;
     `).replace('#include <opaque_fragment>', `
       vec3 ray = normalize(vViewPosition);
+      vec3 worldN = inverseTransformDirection(normal, viewMatrix);
       vec3 r = inverseTransformDirection(reflect(-ray,normal),viewMatrix);
       float edge = pow(1. - clamp(dot(ray,normal),0.,1.),3.);
       float scroll = dot(cameraPosition.xz,vec2(.0037,.0023));
@@ -74,15 +75,37 @@ export function coachwork() {
       if (window) {
         float defrost = .008 * smoothstep(.95,1.,fract(pane.x*11.));
         float bevel = smoothstep(0.,.065,min(.5-abs(horizontal),.5-abs(pane.x+1.5)));
-        outgoingLight = diffuseColor.rgb * mix(.57,.19,night) + city*(.13+.14*edge)*bevel;
+        outgoingLight = diffuseColor.rgb * mix(.57,.19,night) + city*(.16+.17*edge)*bevel;
+        outgoingLight += sheen * bevel * smoothstep(.2, .9, elevation) * (.085 + .065*edge);
         outgoingLight += sheen * (.026+.056*wet) + vec3(defrost);
       } else {
         float gloss = smoothstep(.03,.31,length(diffuseColor.rgb));
         float fresnel = .056 + .27*edge + wet*.06;
-        float glaze = .71+.29*smoothstep(.32,.85,panelY);
+        float glaze = .65+.35*smoothstep(.25,.86,panel.y);
         outgoingLight *= .84*glaze;
         outgoingLight += (city*fresnel + sheen*.024)*gloss;
         outgoingLight += diffuseColor.rgb * (.051+.17*night)*glaze;
+        // Clear coat catches a thin ribbon of sky on the shoulder of the body.
+        float band = 1. - smoothstep(.0, .16, abs(r.y - .24));
+        outgoingLight += gloss * glaze * (band * .105 + .045 * edge) * (sheen + .28 * city);
+      }
+      // Rain beads use panel space and stay on the vehicle as it moves. Fade the
+      // pattern at distance before individual highlights become subpixel noise.
+      if (wet > .02 && panel.y > .44 && length(vViewPosition) < 12.) {
+        vec3 area = abs(cross(dFdx(panel), dFdy(panel)));
+        vec2 surface = area.y > max(area.x, area.z) ? panel.xz : (area.x > area.z ? panel.zy : panel.xy);
+        vec2 cell = surface * 33.;
+        vec2 id = floor(cell);
+        vec3 h = fract(id.xyx * vec3(.1031, .1030, .0973));
+        h += dot(h, h.yzx + 33.33);
+        h = fract((h.xxy + h.yzz) * h.zyx);
+        vec2 p = fract(cell) - .25 - .5 * h.xy;
+        float radius = .08 + .16 * h.z;
+        float smoothEdge = max(.045, length(fwidth(cell)) * .36);
+        float drop = 1. - smoothstep(radius - smoothEdge, radius + smoothEdge, length(p));
+        float amount = .78 * wet * smoothstep(.38, .84, h.z) * (1. - smoothstep(.38, .86, smoothEdge));
+        amount *= (1. - smoothstep(6., 12., length(vViewPosition))) * (.38 + .62 * abs(worldN.y));
+        outgoingLight += amount * drop * (vec3(.14, .19, .22) + p.y * 1.25 - outgoingLight * .19);
       }
       #include <opaque_fragment>
     `);

@@ -2,7 +2,7 @@
 // disconnect on completion. No leaderboard entries are written to storage.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { MAX_ONLINE, NEARBY } from '../assets/js/game/online-protocol.js';
+import { MAX_ONLINE, NEARBY, PATROL_PAINT } from '../assets/js/game/online-protocol.js';
 
 const live = process.argv.includes('--live');
 const base = live ? 'wss://fines-roadroom.54sakuramiku.workers.dev' : 'ws://127.0.0.1:8794';
@@ -65,9 +65,18 @@ try {
   assert.ok(!first.nearby.has(rest.at(-1).id));
   rest[0].send(pos(.9));
   await first.wait('pose',m => m.id===rest[0].id && m.state[0]===.9);
+  const wreck = [.8,34,.2,16,0,PATROL_PAINT,0,-.09];
+  rest[0].send(wreck);
+  const crash = await first.wait('pose', m => m.id === rest[0].id && m.state[3] === 16);
+  assert.deepEqual(crash.state, wreck);
+  const repaired = [...wreck];
+  repaired[3] = repaired[7] = 0;
+  rest[0].send(repaired);
+  const ready = await first.wait('pose', m => m.id === rest[0].id && m.state[3] === 0);
+  assert.deepEqual(ready.state, repaired);
   rest[0].send('horn');
   assert.equal((await first.wait('horn')).id,rest[0].id);
-  console.log('PASS 10 players on one map, nearest 8, motion, horn');
+  console.log('PASS 10 players on one map, nearest 8, motion, police wreck and repair, horn');
   const crowd = await Promise.all(Array.from({length:6}, () => connect('taipei')));
   assert.equal(crowd.filter(Boolean).length,5);
   assert.equal(await connect('city'),null);

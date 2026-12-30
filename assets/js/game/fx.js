@@ -46,7 +46,7 @@ export class Fx {
     this.shadows = new Quads(scene, 260, new THREE.ShaderMaterial({
       ...GROUND, vertexShader: VERT,
       fragmentShader: 'varying float vK; varying vec2 vU; void main(){ vec2 d = abs(vU * 2.0 - 1.0); float e = pow(pow(d.x, 3.0) + pow(d.y, 3.0), 0.3333); gl_FragColor = vec4(0.003, 0.004, 0.008, vK * (1.0 - smoothstep(0.52, 1.0, e))); }',
-    }), 1);
+    }), 2.5); // keep contact shadows visible in the wash of a following car
     // light thrown on the road by headlights: a soft double lobe that starts at the bumper
     this.beams = new Quads(scene, 120, new THREE.ShaderMaterial({
       ...GROUND, blending: THREE.AdditiveBlending, vertexShader: VERT,
@@ -215,7 +215,7 @@ export class Fx {
       transparent: true, depthWrite: false, uniforms: { px: { value: 600 }, uNight: ENV.night },
       vertexShader: 'attribute vec3 aS; uniform float px; varying vec2 vS; void main(){ vec4 q = modelViewMatrix * vec4(position, 1.0); vS = aS.yz; gl_PointSize = min(420.0, aS.x * px / max(0.5, -q.z)); gl_Position = projectionMatrix * q; }',
       fragmentShader: `uniform float uNight; varying vec2 vS; void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0; float r = length(p), a = smoothstep(1.0, 0.72, r) * vS.x;
-        vec3 c = mix(vec3(0.72, 0.75, 0.82), vec3(0.96), smoothstep(0.2, -0.4, p.y + p.x * 0.4)); c = mix(c, vec3(0.6, 0.72, 0.86), vS.y) * mix(1.0, 0.3, uNight); gl_FragColor = vec4(c, a); }`,
+        vec3 c = mix(vec3(0.72, 0.75, 0.82), vec3(0.96), smoothstep(0.2, -0.4, p.y + p.x * 0.4)); c = vS.y < 0. ? c * .09 : mix(c, vec3(0.6, 0.72, 0.86), vS.y) * mix(1.0, 0.3, uNight); gl_FragColor = vec4(c, a); }`,
     });
     this.puffMesh = new THREE.Points(geo, mat); this.puffMesh.frustumCulled = false; this.puffMesh.renderOrder = 3; this.puffMesh.visible = false;
     scene.add(this.puffMesh);
@@ -244,8 +244,9 @@ export class Fx {
         void main(){ vec3 box = vec3(38.0, 20.0, 38.0), v = vec3(1.6, -23.0 - aR.w * 6.0, 0.7);
           vec3 p = mod(aR.xyz * box + v * uTime - eye, box) - box * 0.5 + eye;
           vec3 dir = normalize(v), side = normalize(cross(dir, eye - p + vec3(0.001)));
-          p += dir * position.y * 0.85 + side * position.x * 0.017 * (1.0 + 0.05 * distance(eye, p));
-          vA = sheltered(p.xz) && p.y < 10.0 ? 0.0 : smoothstep(19.0, 8.0, distance(eye, p)) * smoothstep(1.2, 3.0, distance(eye, p)) * step(0.0, p.y);
+          float depth = distance(eye, p);
+          p += dir * position.y * min(.76, depth * .075) + side * position.x * .014 * (1.0 + .05 * depth);
+          vA = sheltered(p.xz) && p.y < 10.0 ? 0.0 : (1.0 - smoothstep(8., 19., depth)) * smoothstep(1.6, 4.0, depth) * step(0.0, p.y);
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
       fragmentShader: 'uniform float uWet, uNight; varying float vA; void main(){ gl_FragColor = vec4(mix(vec3(0.82, 0.9, 1.0), vec3(0.5, 0.58, 0.78), uNight), vA * 0.42 * uWet); }',
     }));
@@ -272,7 +273,7 @@ export class Fx {
     for (let i = S.length - 1; i >= 0; i--) {
       const p = S[i]; p.t += dt;
       if (p.t > p.life) { S.splice(i, 1); continue; }
-      const f = Math.exp(-2.2 * dt); p.vx *= f; p.vz *= f; p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.up * dt * (p.water ? 1 - 2.2 * p.t / p.life : 1);
+      const f = Math.exp(-2.2 * dt); p.vx *= f; p.vz *= f; p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.up * dt * (p.water > 0 ? 1 - 2.2 * p.t / p.life : 1);
     }
     S.forEach((p, k) => { const u = p.t / p.life; P.setXYZ(k, p.x, Math.max(0.1, p.y), p.z); A.setXYZ(k, p.size * (0.5 + u * 1.3), p.alpha * (1 - u) * Math.min(1, u * 8), p.water); });
     this.puffMesh.visible = S.length > 0; g.setDrawRange(0, S.length);

@@ -1,10 +1,14 @@
-import { HEAD, TAIL, makeSkin, makeRider, makeWalker, makeLabel, setIndicators } from './vehicles.js';
-import { ROLES, SKINS, MAX_ONLINE, mapName, playerName, tint, pose, moveToward } from './online-protocol.js';
+import { HEAD, TAIL, makeSkin, makeRider, makeLabel, patrolLights, setIndicators } from './vehicles.js';
+import { PATROL_PAINT, ROLES, SKINS, MAX_ONLINE, mapName, playerName, tint, pose, moveToward } from './online-protocol.js';
 import { online } from './online.js';
+import { animateWalker, makeWalker } from './people.js';
+import { samplePeer } from './impact.js';
+import { scorched } from './blast.js';
 
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function model(peer, a, scene) {
   const walk = peer.role === 'walk', rider = peer.role === 'scooter';
-  const body = walk ? makeWalker() : rider ? makeRider() : makeSkin(SKINS[a[4]], a[5]);
+  const body = walk ? makeWalker() : rider ? makeRider() : makeSkin(a[5] === PATROL_PAINT ? 'police' : SKINS[a[4]], a[5]);
   const head = HEAD.clone(), tail = TAIL.clone();
   body.rotation.order = 'YXZ';
   body.traverse(m => {
@@ -14,6 +18,7 @@ function model(peer, a, scene) {
   const badge = makeLabel(playerName(peer.id), tint(peer.id), '#101018', .72);
   scene.add(body, badge);
   return {
+    r: rider ? .62 : 1.12, half: rider ? .88 : SKINS[a[4]] === 'garbage' ? 3.1 : 2.15,
     peer, body, badge, head, tail, skin: a[4], color: a[5], tint: tint(peer.id),
     x: a[0], z: a[1], h: a[2], step: 0,
     remove() {
@@ -29,25 +34,31 @@ function model(peer, a, scene) {
   };
 }
 
-function render(v, dt, blink, player, fx) {
+function render(v, dt, blink, player, fx, now, burst) {
   const a = v.peer.state, flags = a[3], body = v.body, parts = body.userData;
+  samplePeer(v, a, now);
   const dist = moveToward(v, a, dt);
+  const wrecked = v.peer.role === 'car' && !!(flags & 16);
+  if (wrecked !== !!v.wrecked) {
+    v.wrecked = wrecked;
+    scorched(body, wrecked);
+    if (wrecked && Math.hypot(v.x-player.x,v.z-player.z) < 75) burst(v);
+  }
   const range = Math.hypot(v.x - player.x, v.z - player.z);
   body.visible = range < 240;
   v.badge.visible = range < 85;
   if (!body.visible) return;
   body.position.set(v.x, a[6], v.z);
-  body.rotation.set(0, v.h, a[7], 'YXZ');
+  body.rotation.set(v.wrecked ? .07 : 0, v.h, a[7], 'YXZ');
   const walk = v.peer.role === 'walk', rider = v.peer.role === 'scooter';
   v.badge.position.set(v.x, (v.skin === 6 && !walk && !rider ? 3.9 : 2.6) + range * .025, v.z);
   const scale = Math.max(.72, Math.min(2.1, range * .042));
   v.badge.scale.multiplyScalar(scale / v.badge.scale.y);
   fx?.blob(v.x, v.z, v.h, walk ? .5 : rider ? .66 : 1.3, walk ? .6 : rider ? 1.15 : 2.4, .6, a[6] + .095);
+  if (v.wrecked) return;
+  if (parts.beacon) patrolLights(body, now / 1000, calm.matches);
   if (walk) {
-    v.step += dist * 4;
-    const swing = dist > .001 ? Math.sin(v.step) * .5 : 0;
-    parts.legs[0].rotation.x = swing;
-    parts.legs[1].rotation.x = parts.arm.rotation.x = -swing;
+    animateWalker(body, Math.min(dist, dt * 5), dt, dist < .01, calm.matches);
     return;
   }
   if (rider) parts.setHelmet(!!(flags & 16));
@@ -73,8 +84,9 @@ function panel(ui, input) {
   const taipei = online.map === 'taipei';
   const solo = taipei ? '../taipei/' : './';
   const path = './?mode=online' + (taipei ? '&map=taipei' : '');
-  const modes = Object.entries(ROLES).filter(([r]) => r !== 'walk' || !taipei)
-    .map(([r,label]) => r === online.role ? '<strong>'+label+'</strong>' : '<a href="'+path+'&role='+r+'">'+label+'</a>').join('');
+  const identity = ui.officer ? 'police' : online.role;
+  const modes = Object.entries({...ROLES,police:'警察'}).filter(([r]) => r !== 'walk' || !taipei)
+    .map(([r,label]) => r === identity ? '<strong>'+label+'</strong>' : '<a href="'+path+'&role='+r+'">'+label+'</a>').join('');
   dialog.innerHTML = `
     <button class="crew-close" aria-label="關閉排行">×</button>
     <small class="where"></small>
@@ -84,16 +96,16 @@ function panel(ui, input) {
     <ol></ol><p class="no-fines"></p>
     <button class="crew-retry" hidden>重新連線</button>
     <p class="rules">本次上線累計金額由高到低，金額相同再比張數，兩者相同並列。顯示同地圖前 10 位，離線即下榜。零罰單也能盡情探索。</p>
-    <nav aria-label="變更地圖或身分">${modes}<a href="./?mode=online&map=${taipei ? 'city' : 'taipei'}&role=${online.role === 'walk' ? 'car' : online.role}">去${taipei ? '晴空市' : '真實台北'} ↗</a></nav>
+    <nav aria-label="變更地圖或身分">${modes}<a href="./?mode=online&map=${taipei ? 'city' : 'taipei'}&role=${identity === 'walk' ? 'car' : identity}">去${taipei ? '晴空市' : '真實台北'} ↗</a></nav>
     <p class="rules">換地圖或身分會重新計算。同步附近玩家和號誌，電腦車流與開單由各自裝置模擬。</p>
-    <footer><a href="${solo}?role=${online.role}">切換單機版</a><a href="../privacy/" target="_blank" rel="noopener">隱私權政策 ↗</a></footer>`;
+    <footer><a href="${solo}?role=${identity}">切換單機版</a><a href="../privacy/" target="_blank" rel="noopener">隱私權政策 ↗</a></footer>`;
   document.body.append(dialog);
   if (taipei) {
     dialog.insertAdjacentHTML('beforeend', '<p class="attribution">街道與建物 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 貢獻者</a>（ODbL）</p>');
   }
   const q = s => dialog.querySelector(s);
   button.onclick = () => {
-    for (const k in input.keys) input.keys[k] = false;
+    input.release();
     dialog.showModal();
   };
   q('.crew-close').onclick = () => dialog.close();
@@ -139,7 +151,7 @@ function panel(ui, input) {
   };
 }
 
-export function connectWorld(scene, ui, player, sound, input) {
+export function connectWorld(scene, ui, player, sound, input, burst) {
   const vehicles = new Map(), board = panel(ui, input);
   let lastSend = -Infinity, lastState = '', lastHorn = -Infinity, previousCount = 0;
   online.horn = id => {
@@ -189,7 +201,7 @@ export function connectWorld(scene, ui, player, sound, input) {
           v = model(peer, a, scene);
           vehicles.set(id, v);
         }
-        render(v, dt, blink, player, fx);
+        render(v, dt, blink, player, fx, now, burst);
       }
     }
   };

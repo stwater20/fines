@@ -8,6 +8,14 @@ import * as THREE from 'three';
 // prop is solid; light: flies and tumbles instead of hinging over at its base; lift: radius that keeps a
 // lying prop on the ground; debris: chip colour.
 const KIND = {
+  stool:   { min: .6, slow: .98, light: true, h: .6, lift: .23, debris: 0xc7986a, n: 4 },
+  board:   { min: 1, slow: .94, light: true, h: 1.5, lift: .22, debris: 0xbc8054, n: 7 },
+  planter: { min: 2, slow: .90, h: 1.2, lift: .34, debris: 0x73a555, n: 14, slide:.58 },
+  table:   { min: 2.5, slow: .85, h: 2.8, lift: .65, debris: 0xffdf9e, n: 11, slide:.5 },
+  cart:    { min: 4, slow: .71, h: 3.35, lift: .91, debris: 0xf8c571, n: 14, slide:.54 },
+  rail:    { min: 6, slow: .66, h: 1, lift: .15, debris: 0xb5c7d7, n: 12, slide:.32 },
+  stall:   { min: 7, slow: .51, h: 3.7, lift: 0, debris: 0xc68a60, n: 26, fold:true, slide:.08 },
+  mature:  { min: 9, slow: .44, h: 7.6, lift: .17, debris: 0x518752, n: 16, lim:.94 },
   cone:    { min: 0,   slow: 0.985, light: true,  h: 0.8, lift: 0.28, debris: 0xff7a2f, n: 4 },
   scooter: { min: 2.2, slow: 0.86,  light: false, h: 1.1, lift: 0.32, debris: 0xd8d8d8, n: 7, slide: 0.7 },
   pole:    { min: 3,   slow: 0.84,  light: false, h: 2.6, lift: 0.08, debris: 0x9aa3b8, n: 6 },
@@ -15,7 +23,7 @@ const KIND = {
   lamp:    { min: 3.5, slow: 0.74,  light: false, h: 6.2, lift: 0.14, debris: 0xb9c2d0, n: 8, glass: true },
   tree:    { min: 4.5, slow: 0.62,  light: false, h: 4.5, lift: 0.1,  debris: 0x5fbf6a, n: 12, lim: 0.95 }, // leans on its canopy
 };
-export const HEAVY = new Set(['pole', 'post', 'lamp', 'tree']);
+export const HEAVY = new Set(['pole', 'post', 'lamp', 'tree', 'mature', 'cart', 'rail', 'stall']);
 
 const M = new THREE.Matrix4(), Rm = new THREE.Matrix4(), Ta = new THREE.Matrix4(), Tb = new THREE.Matrix4();
 const V = new THREE.Vector3(), AX = new THREE.Vector3(), Nm = new THREE.Matrix3();
@@ -68,14 +76,30 @@ export class Knock {
       });
       prop.base = prop.inst.map(({ im, n }) => { const b = new THREE.Matrix4(); im.getMatrixAt(n, b); return b; });
     }
-    const i = this.colliders.circles.indexOf(prop.collider);
-    if (i >= 0) this.colliders.circles.splice(i, 1);
+    const list = prop.box ? this.colliders.boxes : this.colliders.circles;
+    const i = list.indexOf(prop.collider);
+    if (i >= 0) list.splice(i, 1);
     this.active.push(s);
     this.count++;
     this.spray(prop.x + dx * 0.3, 0.5 + Math.min(1.2, K.h * 0.2), prop.z + dz * 0.3, dx * speed * 0.5, dz * speed * 0.5, K.debris, K.n);
     if (K.glass) this.spray(prop.x + dx * K.h * 0.2, K.h * 0.7, prop.z + dz * K.h * 0.2, dx * 3, dz * 3, 0xfff2c4, 5);
     this.onKnock(prop, speed, K, o);
     return true;
+  }
+
+  // Pressure only affects nearby props, never people or the score. An
+  // outward impulse uses the same physics and restoration as a direct hit.
+  blast(x, z) {
+    for (const prop of this.props) {
+      if (prop.down) continue;
+      const dx = prop.x - x, dz = prop.z - z;
+      if (Math.abs(dx)>9 || Math.abs(dz)>9) continue;
+      const d = Math.hypot(dx, dz), gap = d - prop.r;
+      if (gap >= 6 || this.colliders.boxes.some(b => b.kind === 'building' &&
+        (x+prop.x)/2 > b.x0 && (x+prop.x)/2 < b.x1 && (z+prop.z)/2 > b.z0 && (z+prop.z)/2 < b.z1)) continue;
+      const impulse = Math.min(15, (6-gap)*2.65) / (d || 1);
+      this.hit(prop, {vx: dx*impulse, vz: dz*impulse}, -dx/(d || 1), -dz/(d || 1));
+    }
   }
 
   slowFactor(prop) { return (KIND[prop.kind] || KIND.pole).slow; }
@@ -95,10 +119,15 @@ export class Knock {
     const { prop, K } = s;
     const lift = K.lift * Math.min(1, Math.abs(Math.sin(s.th)));
     Ta.makeTranslation(prop.x + s.ox, s.oy + lift, prop.z + s.oz);
-    Rm.makeRotationAxis(s.axis, s.th);
+    if (K.fold) {
+      // Buckle the stall frame in the direction of impact; keep the feet
+      // planted while the roof falls, bringing the signs down with it.
+      const f = 1 - Math.max(0, Math.cos(s.th));
+      Rm.set(1, s.dx*.43*f, 0, 0, 0, 1-.967*f, 0, 0, 0, s.dz*.43*f, 1, 0, 0, 0, 0, 1);
+    } else Rm.makeRotationAxis(s.axis, s.th);
     Tb.makeTranslation(-prop.x, 0, -prop.z);
     M.multiplyMatrices(Ta, Rm).multiply(Tb);
-    Nm.setFromMatrix4(Rm);
+    Nm.getNormalMatrix(Rm);
     for (const o of prop.orig) {
       const P = o.attrP.array, N = o.attrN.array, cnt = o.v1 - o.v0;
       for (let k = 0; k < cnt; k++) {
@@ -121,7 +150,7 @@ export class Knock {
     }
     prop.inst.forEach(({ im, n }, k) => { im.setMatrixAt(n, prop.base[k]); im.instanceMatrix.needsUpdate = true; });
     prop.down = false; prop.state = null;
-    this.colliders.circles.push(prop.collider);
+    (prop.box ? this.colliders.boxes : this.colliders.circles).push(prop.collider);
   }
 
   /** is (x, z) inside a building footprint (grown by m)? */
@@ -141,7 +170,7 @@ export class Knock {
   /** the fall direction closest to (dx, dz) whose whole length is clear of buildings, else the clearest
    *  one with a lean limit so the top rests against the wall instead of passing through it */
   fallDir(prop, dx, dz, K) {
-    const reach = K.light ? 0 : K.h + (prop.kind === 'tree' ? 0.6 : 0.2);
+    const reach = K.light || K.fold ? 0 : K.h + (prop.kind === 'tree' ? 0.6 : 0.2);
     if (!reach) return { dx, dz, lim: undefined };
     const R = reach + 1;
     const near = this.colliders.boxes.filter((b) => b.kind === 'building' &&
@@ -162,6 +191,7 @@ export class Knock {
   }
 
   update(dt, player) {
+    if (!dt) return;
     const LIM = Math.PI / 2 - 0.05;
     for (let i = this.active.length - 1; i >= 0; i--) {
       const s = this.active[i], K = s.K;

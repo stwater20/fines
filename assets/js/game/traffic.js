@@ -2,12 +2,12 @@
 // Vehicles follow lanes, obey the signals, turn at junctions (yielding to oncoming traffic and people) and are
 // drawn by the instanced fleets in fleet.js: `car` objects are plain data, draw() turns them into instances.
 import { PORTAL, EXIT, PLAZA, JUNCTION, BORE, HALF_BORE, leadPose, paceSpeed } from './hsuehshan.js';
-import { makeGarbage, makeLabel, setIndicators } from './vehicles.js';
+import { makeCar, makeGarbage, makeLabel, setIndicators } from './vehicles.js';
 import { LINES, HALF, RING_IN, G, getIx, lightFor, lightLeft, STOP, BOX1 } from './layout.js';
 import { laneList, laneVec, nextJunction, exitsAt, turnPath, uTurnPath, along } from './routes.js';
 import { buildModels } from './models.js';
 import { Fleet, bakeGroup, rgb } from './fleet.js';
-import { SANBAO, sanbaoFor } from './conditions.js';
+import { SANBAO, sanbaoFor, patrolTarget } from './conditions.js';
 
 /* 國道車流：單向環線（南側往東、東側往北、北側往西、西側往南），兩個車道、圓角轉彎 */
 const RING_LANES = [RING_IN + 2.25, RING_IN + 6.75];
@@ -57,8 +57,25 @@ export class Traffic {
     this.sbTimer = 12;
     this.models = buildModels();
     this.fleets = {};
-    for (const [k, n] of Object.entries({ sedan: 40, hatch: 40, suv: 30, taxi: 24, van: 24, bus: 4, scooter: 60, delivery: 40, person: 44, student: 30, officer: 6, umbrella: 60 })) this.fleets[k] = new Fleet(scene, this.models[k], n, this.models.tex);
+    for (const [k, n] of Object.entries({ sedan: 40, hatch: 40, suv: 30, taxi: 24, van: 24, bus: 4, scooter: 60, delivery: 40, person: 70, student: 50, officer: 6, umbrella: 76 })) this.fleets[k] = new Fleet(scene, this.models[k], n, this.models.tex);
     this.populate(start);
+    // Patrol NPCs use normal traffic lanes. They do not issue duplicate fines
+    // alongside the chase vehicle and never get picked as offenders.
+    this.calm = matchMedia('(prefers-reduced-motion: reduce)');
+    const d = c => Math.hypot(c.x - (start?.x ?? 0), c.z - (start?.z ?? 0));
+    const sedans = this.cars.filter(c => c.kind === 'car' && !c.ring && !c.tunnel && c.model !== 'bus' && !c.mesh).sort((a,b) => d(a)-d(b));
+    for (const c of [sedans[2], sedans[12]]) if (c) {
+      c.patrol = true;
+      c.mesh = bakeGroup(makeCar(0xffffff,{police:true}));
+      scene.add(c.mesh);
+    }
+    this.shoppers = [];
+    if (!world.map) {
+      for (let i=0; i<16; i++) this.shoppers.push({
+        ...this.look(), x:-G+16+17*(i>>2), z:24+(i%4)*15, direction:i%2 ? -1 : 1,
+        aisle:24+15*(i%4)+((i>>2)-1.5)*1.15, pause:0, dodge:0, y:0, h:0, step:i,
+      });
+    }
     this.chasers = [0, 1, 2].map(() => this.look());
     for (let k = 0; k < 22; k++) this.peds.push({ ...this.look(), state: 'idle', timer: Math.random() * 3, x: 0, z: 0, h: 0, cw: null, dodge: 0 });
     for (let k = 0; k < 26; k++) this.strollers.push({ ...this.look(), x: 1e5, z: 1e5, h: 0, u: 0, dodge: 0, pause: 0 });
@@ -312,6 +329,19 @@ export class Traffic {
     if (player.role !== 'walk') this.updateSanbao(dt, player);
     this.updatePeds(dt, t, player);
     this.updateStrollers(dt, player);
+    for (const p of this.shoppers) {
+      this.dodge(p,dt,player);
+      p.pause -= dt;
+      p.walking = p.pause < 0;
+      p.z = p.aisle;
+      if (p.walking) {
+        p.h = p.direction * Math.PI/2;
+        p.x += p.direction * p.speed * dt;
+        p.step += dt * 6;
+        if (p.x > -14 || p.x < -G+14) p.direction *= -1;
+        if (Math.random() < dt * .12) p.pause = 1.2 + Math.random()*3;
+      } else p.h = p.direction > 0 ? 0 : Math.PI;
+    }
   }
 
   placeRing(car) {
@@ -350,12 +380,14 @@ export class Traffic {
       if (!c.sanbao.seen && Math.hypot(c.x - player.x, c.z - player.z) < 60) { c.sanbao.seen = true; this.events.sanbaoSeen?.(c); }
     }
     if (this.sbTimer > 0 || active.length >= 2) return;
-    this.sbTimer = 14 + Math.random() * 12;
-    const cands = this.cars.filter(c => c.kind === 'car' && c.model !== 'bus' && !c.tunnel && !c.ring && !c.path && !c.sanbao && (() => { const d = Math.hypot(c.x - player.x, c.z - player.z); return d > 25 && d < 110; })());
+    this.sbTimer = player.officer ? 6 : 14 + Math.random() * 12;
+    const cands = this.cars.filter(c => !c.patrol && c.kind === 'car' && c.model !== 'bus' && !c.tunnel && !c.ring && !c.path && !c.sanbao && (() => { const d = Math.hypot(c.x - player.x, c.z - player.z); return d > 25 && d < 110; })());
     if (!cands.length) return;
-    const car = pick(cands), type = sanbaoFor(this.condition);
+    const distance = c => Math.hypot(c.x - player.x, c.z - player.z);
+    const car = player.officer ? cands.sort((a,b) => distance(a)-distance(b))[0] : pick(cands);
+    const type = sanbaoFor(this.condition);
     car.sanbao = { type, t: 28 + Math.random() * 12, reported: false };
-    this.setLabel(car, '三寶：' + SANBAO[type].name, '#ff4f6d', 1.15);
+    this.setLabel(car, (player.officer ? '巡邏目標・' : '三寶：') + SANBAO[type].name, '#ff4f6d', 1.15);
   }
 
   clearSanbao(car) {
@@ -365,16 +397,10 @@ export class Traffic {
 
   /** dash-cam report: returns the reported 三寶 or a reason string */
   report(player) {
-    let best = null, bd = 40;
-    for (const c of this.cars) {
-      if (!c.sanbao) continue;
-      const d = Math.hypot(c.x - player.x, c.z - player.z);
-      if (d < bd) { bd = d; best = c; }
-    }
-    if (!best) return 'none';
-    if (best.sanbao.reported) return 'dup';
+    const { target: best, inRange, duplicate } = patrolTarget(this.cars, player);
+    if (!inRange) return duplicate ? 'dup' : 'none';
     best.sanbao.reported = true;
-    this.setLabel(best, '已檢舉 ✔', '#2f9e6e', 1.1);
+    this.setLabel(best, player.officer ? '已開單 ✔' : '已檢舉 ✔', '#2f9e6e', 1.1);
     best.sanbao.t = Math.min(best.sanbao.t, 6);
     return best;
   }
@@ -476,6 +502,10 @@ export class Traffic {
       const vis = seen(c, 330);
       if (c.mesh?.position) {
         c.mesh.visible = vis;
+        if (c.patrol) {
+          const lights = c.mesh.userData.beacon;
+          lights.red.visible = lights.blue.visible = this.calm.matches || (t % 3) < .28;
+        }
         c.mesh.position.set(c.x, 0, c.z); c.mesh.rotation.y = c.h;
         setIndicators(c.mesh, c.collecting > 0 || c.ind === 1, c.collecting > 0 || c.ind === 2, blink);
         if (vis) for (const w of c.mesh.userData.wheels) w.rotation.x = c.s * c.lane.dir / 0.44;
@@ -503,6 +533,7 @@ export class Traffic {
       fx?.blob(p.x, p.z, 0, 0.36, 0.36, 0.3, y > 0.1 ? 0.225 : 0.09);
     };
     for (const p of this.peds) if (p.state !== 'idle' && seen(p, 190)) person(p, p.y + (p.state === 'wait' || p.state === 'leave' ? 0.2 : 0), p.walking);
+    for (const p of this.shoppers) if (seen(p,140)) person(p, p.y + .21, p.walking);
     for (const p of this.strollers) if (p.block && seen(p, 190)) person(p, p.y + 0.2, p.walking);
     const g = this.garbage;
     if (g.collecting > 0 && seen(g, 150)) this.chasers.forEach((p, k) => { // neighbours running after the garbage truck

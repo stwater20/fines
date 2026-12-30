@@ -103,11 +103,16 @@ export function asphalt(color, grid = true) {
           vec4 q = uProject * vec4(vW, 1.0);
           vec2 uv = q.xy * (0.5 / max(q.w, 0.01)) + 0.5;
           float fade = smoothstep(0.0, 0.08, 0.5 - max(abs(uv.x - 0.5), abs(uv.y - 0.5)));
-          uv += (drops.rg + rough.gb - 0.5) * vec2(0.029, 0.095) * (1.0 - 0.68 * water * uWet);
+          vec2 jitter = drops.rg + rough.gb - 0.5;
+          if (uWet > 0.01) {
+            vec2 flow = texture2D(uNoise, vW.xz / 3.7 + vec2(.011, .095) * uTime).rg - .5;
+            jitter += flow * water * uWet * .82;
+          }
+          uv += jitter * vec2(.018, .082) * (1.0 - .68 * water * uWet);
           vec3 buildings = texture2D(uStreet, uv).rgb;
           reflection = mix(reflection, buildings, fade);
         }
-        float strength = uWet * (0.14 + 0.66 * water) + uNight * uReflect * 0.32;
+        float strength = uWet * (.17 + .72 * water) + uNight * uReflect * (.28 + .22 * water);
         outgoingLight += reflection * (0.12 + 0.88 * fr) * strength * (0.85 + drops.b * 0.53);
       }`,
   });
