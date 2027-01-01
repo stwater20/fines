@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://fines.sectools.tw/</loc><lastmod>2026-12-31</lastmod></url>
+  <url><loc>https://fines.sectools.tw/</loc><lastmod>2027-01-01</lastmod></url>
   <url><loc>https://fines.sectools.tw/play/</loc><lastmod>2026-12-31</lastmod></url>
   <url><loc>https://fines.sectools.tw/taipei/</loc></url>
   <url><loc>https://fines.sectools.tw/ride/</loc></url>
@@ -12,7 +12,7 @@
   <url><loc>https://fines.sectools.tw/violations/red-light/</loc></url>
   <url><loc>https://fines.sectools.tw/violations/red-light-right-turn/</loc></url>
   <url><loc>https://fines.sectools.tw/violations/speeding/</loc></url>
-  <url><loc>https://fines.sectools.tw/violations/severe-speeding/</loc></url>
+  <url><loc>https://fines.sectools.tw/violations/severe-speeding/</loc><lastmod>2027-01-01</lastmod></url>
   <url><loc>https://fines.sectools.tw/violations/pedestrian-yield/</loc></url>
   <url><loc>https://fines.sectools.tw/violations/stop-sign/</loc></url>
   <url><loc>https://fines.sectools.tw/violations/wrong-way/</loc></url>
@@ -25,7 +25,7 @@
   <url><loc>https://fines.sectools.tw/violations/no-turn-signal/</loc></url>
   <url><loc>https://fines.sectools.tw/violations/dangerous-driving/</loc></url>
   <url><loc>https://fines.sectools.tw/violations/drunk-driving/</loc></url>
-  <url><loc>https://fines.sectools.tw/violations/highway-speed/</loc></url>
+  <url><loc>https://fines.sectools.tw/violations/highway-speed/</loc><lastmod>2027-01-01</lastmod></url>
   <url><loc>https://fines.sectools.tw/violations/highway-shoulder/</loc></url>
   <url><loc>https://fines.sectools.tw/violations/hit-and-run/</loc></url>
   <url><loc>https://fines.sectools.tw/violations/evading-police/</loc></url>
@@ -37,9 +37,9 @@
   <url><loc>https://fines.sectools.tw/violations/scooter-dui/</loc></url>
   <url><loc>https://fines.sectools.tw/violations/no-headlights/</loc></url>
   <url><loc>https://fines.sectools.tw/violations/breath-test-refusal/</loc></url>
-  <url><loc>https://fines.sectools.tw/violations/following-distance/</loc><lastmod>2026-12-29</lastmod></url>
+  <url><loc>https://fines.sectools.tw/violations/following-distance/</loc><lastmod>2027-01-01</lastmod></url>
   <url><loc>https://fines.sectools.tw/violations/stop-line/</loc></url>
-  <url><loc>https://fines.sectools.tw/violations/highway-lane-change/</loc></url>
+  <url><loc>https://fines.sectools.tw/violations/highway-lane-change/</loc><lastmod>2027-01-01</lastmod></url>
   <url><loc>https://fines.sectools.tw/violations/scooter-hook-turn/</loc></url>
   <url><loc>https://fines.sectools.tw/violations/unlicensed-driving/</loc></url>
   <url><loc>https://fines.sectools.tw/violations/bicycle-dui/</loc></url>
@@ -50,7 +50,19 @@
   <url><loc>https://fines.sectools.tw/guides/taiwan-sanbao/</loc></url>
   <url><loc>https://fines.sectools.tw/guides/scooter-box-and-hook-turn/</loc></url>
   <url><loc>https://fines.sectools.tw/guides/pedestrian-first/</loc></url>
-  <url><loc>https://fines.sectools.tw/game-rules/</loc><lastmod>2026-12-31</lastmod></url>
-  <url><loc>https://fines.sectools.tw/privacy/</loc><lastmod>2026-12-31</lastmod></url>
+  <url><loc>https://fines.sectools.tw/freeway/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://fines.sectools.tw/freeway/1/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://fines.sectools.tw/freeway/1h/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://fines.sectools.tw/freeway/2/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://fines.sectools.tw/freeway/2a/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://fines.sectools.tw/freeway/3/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://fines.sectools.tw/freeway/3a/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://fines.sectools.tw/freeway/4/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://fines.sectools.tw/freeway/5/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://fines.sectools.tw/freeway/6/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://fines.sectools.tw/freeway/8/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://fines.sectools.tw/freeway/10/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://fines.sectools.tw/game-rules/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://fines.sectools.tw/privacy/</loc><lastmod>2027-01-01</lastmod></url>
   <url><loc>https://fines.sectools.tw/disclaimer/</loc></url>
 </urlset>

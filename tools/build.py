@@ -22,6 +22,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
+import freeway
 from notices import NOTICES, ONLINE_RELEASE, REVIEWED, TABLE
 from violations_data import VIOLATIONS, PLAYABLE, CATEGORIES, LAW_PCODE, SEARCH_ALIASES, REAL_LIFE, rarity  # noqa: E402
 import distance
@@ -209,7 +210,7 @@ GAMEPAD = """<svg viewBox="0 0 28 24" width="25" height="22" aria-hidden="true" 
 <path d="M9 5h10c4 0 5 3 6 8l1 5c0 4-4 4-6 1l-2-3h-8l-2 3c-2 3-6 3-6-1l1-5c1-5 2-8 6-8Z"/><path d="M7 11h5m-2.5-2.5v5m8-1.5h.1m3-2.5h.1"/></svg>"""
 
 
-def nav(prefix, active=""):
+def nav(prefix, active="", play_href=None, play_label="開始遊戲"):
     def a(href, label, key):
         attrs = ' aria-current="page"' if key == active else ""
         return f'<a href="{prefix}{href}"{attrs}>{label}</a>'
@@ -231,7 +232,7 @@ def nav(prefix, active=""):
     {a('ranking/', '排行榜', 'ranking')}
     {a('guides/', '交通專題', 'guides')}
   </nav>
-  <a href="{prefix}play/" class="nav-play">{GAMEPAD}開始遊戲</a>
+  <a href="{play_href or prefix+'play/'}" class="nav-play">{GAMEPAD}{play_label}</a>
 </header>"""
 
 
@@ -328,7 +329,7 @@ def build_home():
     ld = [{
         "@context": "https://schema.org", "@type": "WebSite", "name": SITE_NAME, "alternateName": SITE_EN,
         "url": BASE_URL + "/", "inLanguage": "zh-TW", "description": desc,
-        "publisher": PUBLISHER, "author": AUTHOR, "datePublished": PUBLISHED, "dateModified": max(REVIEWED, distance.CHECKED, ONLINE_RELEASE),
+        "publisher": PUBLISHER, "author": AUTHOR, "datePublished": PUBLISHED, "dateModified": max(REVIEWED, distance.CHECKED, ONLINE_RELEASE, freeway.UPDATED),
     }, dict(PUBLISHER, **{"@context": "https://schema.org"}), {
         "@context": "https://schema.org", "@type": "VideoGame", "name": SITE_NAME, "url": BASE_URL + "/play/",
         "genre": ["Driving", "Open world", "Educational"], "gamePlatform": "Web browser", "playMode": ["SinglePlayer", "MultiPlayer"],
@@ -425,6 +426,7 @@ def build_home():
       </a>
     </nav>
     <nav class="role-links" aria-label="其他玩法">
+      <a href="freeway/" style="grid-column:1/-1" class="tunnel-link">{use("i-city")}全台高速公路　·　國道測速挑戰</a>
       <a href="play/?mode=tunnel" class="tunnel-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 21v-9a10 10 0 0 1 20 0v9h-4v-9a6 6 0 0 0-12 0v9zM12 14v3m0 2v3"/></svg>雪山隧道</a>
       <a href="play/?role=scooter">{icon("scooter", 24)}機車上路</a>
       <a href="play/?role=police" class="no-picker">警察巡邏</a>
@@ -468,6 +470,7 @@ def build_home():
       <img src="{asset('assets/img/hero-game-960.jpg')}" width="960" height="600" alt="晴空市中正路的遊戲畫面">
       <p>先繫上安全帶！第一次來，可以選「晴空集星」，照雷達上的星星走，依序開過夜市、商圈和號誌塔。市區有油門輔助，記得自己打方向燈、煞車停等紅燈。天黑、下雨或進隧道前，先開頭燈。<br>想自己逛就選「自由探索」，也能挑戰連續守法駕駛 500 公尺。遇到警車攔停，依提示停車收單，再到<a href="violations/">違規圖鑑</a>查原因。</p>
     </div>
+    <p class="role-how"><a href="freeway/">全台高速公路</a>　按國道里程練習駕駛。選<a href="freeway/1/">國道一號</a>沿西部南下、走<a href="freeway/3/">國道三號</a>，或從<a href="freeway/5/">國道五號</a>穿越雪山隧道。固定測速資料按行駛方向分開判定。</p>
     <p class="role-how"><b>街頭互動</b>　點「互動」或按 Z，打開晴空市地圖，停好車再步行逛夜市。也能找朋友共乘、玩「換你當裁判」、查看罰單週報。手機開車不順時，可在這裡選「流暢優先」。</p>
     <p class="role-how"><a href="play/?role=police">警察巡邏</a>　靠近紅標車輛，距離 40 公尺內按 R 或點「開單」。每班處理 3 件，警車也要守法。<br>汽車重撞會扣耐久，低於或等於 35% 開始冒煙，歸零後爆車，約 4 秒後原地修復。這是遊戲特效，與真實事故判定無關。</p>
     <p class="role-how"><a href="play/?mode=online">多人連線</a>　在晴空市或<a href="play/?mode=online&amp;map=taipei">真實台北</a>與其他玩家一起上路。全站最多 16 人，優先顯示同地圖最近的 8 位。額滿時可繼續玩單機。點「罰單排行」看同地圖金額榜、切換身分或返回單機。有違規的車友會出現紅標，警察可在 40 公尺內開單，行人可在 16 公尺內面向車輛按 R 或點「檢舉」。同一件違規只計一次。附近車輛能互撞，碰撞和街景損壞由各裝置模擬。<br><a href="ride/">星港夜騎</a>　跟著導航騎過 4.8 公里的晴空高架。按 A、D 變換車道，W 油門，S 煞車，C 切換巡航跟車。<br><a href="taipei/">真實台北</a>　依開放街圖重建的信義區。從市府路出發，跟著導航開到台北 101、國父紀念館等地標，按 G 換目的地，按 C 切換駕駛座與車外視角。<br><a href="play/?mode=tunnel">雪山隧道</a>　繫好安全帶，按住油門往頭城。隧道內保持車道，小型車與前車至少相距 50 公尺。遊戲路程已縮短。<br><a href="play/?role=scooter">機車上路</a>　按 B 或點「安全帽」戴好再出發。看到兩段左轉標誌，先直行到待轉區。<a href="violations/#scooter">看機車罰單</a><br><a href="play/?role=walk">行人檢舉</a>　W／S 前後走，A／D 轉向。靠近紅標車，面向目標按 R 或點「檢舉」。只記錄遊戲成績。</p>
@@ -738,7 +741,7 @@ def build_violation(v, idx):
     </section>
 
     <section class="block game-block">
-      {game_block(v)}
+      {game_block(v)}{'<p><a href="../../freeway/">開上全台高速公路，練習依路段速限行駛</a></p>' if v["slug"] in ("highway-speed","severe-speeding","following-distance","highway-lane-change") else ""}
     </section>
 
     <section class="block">
@@ -1053,7 +1056,7 @@ def build_404():
 
 def build_notices():
     for slug, (name, kicker, intro, sections) in NOTICES.items():
-        updated = max(REVIEWED, ONLINE_RELEASE) if slug in ('game-rules', 'privacy') else REVIEWED
+        updated = max(REVIEWED, ONLINE_RELEASE, freeway.UPDATED) if slug in ('game-rules', 'privacy') else REVIEWED
         path = f"/{slug}/"
         related = "".join(f'<a href="../{key}/">{info[0]}</a>' for key, info in NOTICES.items() if key != slug)
         copy = "".join(f'<section><h2>{e(heading)}</h2><p>{text}</p></section>' for heading, text in sections)
@@ -1079,6 +1082,7 @@ def build_notices():
 
 def build_sitemap():
     urls = ["/", "/play/", "/taipei/", "/ride/", "/violations/", "/learn/", "/stats/", "/ranking/", "/guides/"] + [f"/violations/{v['slug']}/" for v in VIOLATIONS] + [f"/guides/{g['slug']}/" for g in GUIDES]
+    urls += freeway.PATHS
     urls += [f"/{slug}/" for slug in NOTICES]
     # Only emit dates for URLs with a recorded substantive update.
     changed = {"/", "/play/", "/guides/", "/game-rules/", "/violations/following-distance/"}
@@ -1086,6 +1090,8 @@ def build_sitemap():
     stamps = {u: f"<lastmod>{distance.CHECKED}</lastmod>" for u in changed}
     for u in ("/", "/play/", "/privacy/", "/game-rules/"):
         stamps[u] = f"<lastmod>{ONLINE_RELEASE}</lastmod>"
+    for u in [*freeway.PATHS, "/", "/game-rules/", "/privacy/", "/violations/highway-speed/", "/violations/severe-speeding/", "/violations/following-distance/", "/violations/highway-lane-change/"]:
+        stamps[u] = f"<lastmod>{freeway.UPDATED}</lastmod>"
     items = "\n".join(f"  <url><loc>{BASE_URL}{u}</loc>{stamps.get(u, '')}</url>" for u in urls)
     write("sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{items}\n</urlset>\n')
     write("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {BASE_URL}/sitemap.xml\n")
@@ -1620,6 +1626,7 @@ if __name__ == "__main__":
     build_play()
     build_taipei()
     build_ride()
+    freeway.build(head,nav,footer,write,asset,crumbs,breadcrumb,BASE_URL)
     build_guides()
     build_learn()
     build_stats()
