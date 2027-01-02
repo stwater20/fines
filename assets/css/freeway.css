@@ -139,7 +139,7 @@ body.freeway.driving{overflow:hidden;overscroll-behavior:none}
 #fw-lanes{position:absolute;left:50%;pointer-events:none;display:flex;top:calc(var(--top) + 2px);width:106px;height:23px;gap:0;transform:translateX(-50%) perspective(75px) rotateX(27deg);background:#102332d9;border-radius:3px;border-inline:2px solid white;overflow:hidden}
 #fw-lanes i{flex:1}
 #fw-lanes i+i{border-left:2px dashed #d6eef8c2}
-#fw-lanes:after{content:'';position:absolute;top:3px;bottom:3px;left:var(--car,50%);transform:translateX(-50%);width:12%;border-radius:3px;background:linear-gradient(#ffe345 19%,#3b424f 19% 38%,#ffe345 38% 74%,#775b17 74% 85%,#ffe345 85%);outline:1px solid #f6f5b0}
+#fw-lanes:after{content:'';position:absolute;top:3px;bottom:3px;left:var(--car,50%);transform:translateX(-50%) rotate(var(--steer,0deg));width:12%;border-radius:3px;background:linear-gradient(#ffe345 19%,#3b424f 19% 38%,#ffe345 38% 74%,#775b17 74% 85%,#ffe345 85%);outline:1px solid #f6f5b0}
 #fw-limit{box-shadow:0 2px 8px #0004}
 #fw-dial{position:relative;width:117px;aspect-ratio:1;display:flex;flex-direction:column;justify-content:center;align-items:center;border-radius:50%;background:#0c1421ef;box-shadow:0 2px 8px #0004}
 #fw-dial:before{position:absolute;content:'';inset:3px;background:conic-gradient(from 230deg,#ffdf41 0 var(--rev,0deg),#94a1b47d var(--rev,0deg) 260deg,transparent 260deg);border-radius:50%;mask:radial-gradient(closest-side,transparent 88%,black 90%)}

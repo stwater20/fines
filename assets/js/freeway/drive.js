@@ -101,6 +101,8 @@ export function point(line,m) {
 
 export const LANE=3.65;
 export const laneX=(lane,count)=>(lane-(count-1)/2)*LANE;
+// Width of the combined half-bodies, including mirrors and a small margin.
+const SIDE_GAP=2.35;
 // Distances in the rolling traffic window are always in driving metres.
 // Recycle outside the chase camera and fog, never inside the playable gap.
 const LOOP=672, REAR=-162, FRONT=LOOP+REAR;
@@ -126,16 +128,19 @@ export class Drive {
   constructor(route,scale=10) {
     this.route=route; this.scale=scale; this.s=0; this.speed=0; this.index=0;
     this.lanes=route.r.section.lanes;
-    this.lane=Math.floor(this.lanes/2);
-    this.x=laneX(this.lane,this.lanes);
-    this.turn=0; this.nudge=0; this.nudgeTime=0; this.signal=0; this.cruise=false; this.follow=false;
-    this.elapsed=0;this.blocked=0;this.guard=0;this.safe=0;
+    this.x=laneX(Math.floor(this.lanes/2),this.lanes);
+    this.wheel=0;this.yaw=0;this.turn=0;this.signal=0;
+    this.cruise=false;this.follow=false;
+    this.elapsed=0;this.guard=0;this.safe=0;
+    this.caution='';this.cautionUntil=0;
     this.cars=traffic(this.lanes,this.lane,this.limit,false);
     this.oncoming=traffic(this.lanes,this.lane,this.limit,true);
     this.ahead=Array(this.lanes);
     this.tail=Array(this.lanes);
   }
   get limit(){return this.route.limit(this.s);}
+  // The HUD reads the nearest lane. It never supplies a steering target.
+  get lane(){return clamp(Math.floor(this.x/LANE+this.lanes/2),0,this.lanes-1);}
   get tunnel(){return this.route.tunnel(this.s);}
   get remaining(){return this.route.length-this.s;}
   get position(){return this.route.at(this.s);}
@@ -150,26 +155,83 @@ export class Drive {
       return Math.abs(c.z)<(c.truck?19:14)+room;
     });
   }
-  change(delta) {
-    if(delta!==-1&&delta!==1)return;
-    const lane=this.lane+delta;
-    this.nudge=delta;this.nudgeTime=.26;
-    const soon=this.s+this.scale*this.speed/3.6*.92;
-    if(this.tunnel || this.route.tunnel(soon))return '隧道雙白線 · 限車道內微調';
-    if(lane<0||lane>=this.lanes)return '已到'+(delta<0?'最內':'最外')+'側 · 車道內微調';
-    if(Math.abs(laneX(this.lane,this.lanes)-this.x)>1.65 && delta===this.turn)
-      return '換道中，請稍候';
-    const near=this.neighbour(delta);
-    if(near) {
-      // A parallel driver can yield, but the player must still signal again.
-      if(this.speed>32&&Math.abs(near.speed-this.speed)<9)near.yield=5;
-      return (delta<0?'左':'右')+(near.z<0?'後':'前')+'有車 · 暫緩換道';
+  warn(message,seconds){
+    this.caution=message;
+    this.cautionUntil=this.elapsed+seconds;
+  }
+  releaseSteering(){
+    this.wheel=this.yaw=this.signal=this.turn=0;
+  }
+  steer(dt,keys){
+    // Integrate wheel travel over the frame, so short taps behave the same
+    // on a 30 Hz phone and a 120 Hz screen. Only the wheel self-centres.
+    const input=Number(keys.r??0)-Number(keys.l??0);
+    const tau=input===0 ? .065 : input*this.wheel<0 ? .075 : .145;
+    const before=this.wheel;
+    this.wheel+=(input-before)*(1-Math.exp(-dt/tau));
+    const mean=input+(before-this.wheel)*tau/dt;
+    if(!input&&Math.abs(this.wheel)<.001)this.wheel=0;
+    const speed=this.speed/3.6;
+    if(!speed){this.yaw=0;return 1;}
+    // Local road coordinates in metres. Reduce angle as speed rises. Split
+    // motion between the lateral and longitudinal axes, even in 10x mode.
+    const gain=6.6/Math.hypot(speed,16.8)*Math.min(1,speed/3);
+    this.yaw=Math.asin(this.wheel*gain);
+    const dx=mean*gain*speed*dt;
+    const w=this.lanes*LANE/2;
+    if(!dx&&this.x<=w-.22)return 1;
+    const dir=Math.sign(dx),prevLane=this.lane;
+    if(input*dir>0&&Math.abs(this.wheel)>.2){
+      this.turn=dir;this.signal=1.1;
     }
-    this.lane=lane; this.signal=1.55; this.turn=delta;
-    this.nudgeTime=0;this.nudge=0;
+    // The concrete median and the right-hand barrier bound the playable
+    // surface. Narrow the outer shoulder approaching a tunnel portal.
+    const inside=this.tunnel;
+    let shoulder=inside ? 0 : .65;
+    if(!inside&&this.x+dx>w-.22){
+      for(const [direction,a,b] of this.route.r.tunnels){
+        if(direction!==this.route.dir)continue;
+        const ahead=(this.route.along(this.route.sign>0?a:b)-this.s)/this.scale;
+        if(ahead>=0)shoulder=Math.min(shoulder,Math.max(0,(ahead-5)/22));
+      }
+    }
+    let next=clamp(this.x+dx,-w+.24,w-.22+shoulder);
+    const edge=next!==this.x+dx;
+    const motion=Math.sign(next-this.x);
+    let blocked;
+    // Stop at the actual side of a neighbouring vehicle, without blocking
+    // the entire lane or queuing a lane change for when the gap opens.
+    for(const car of this.cars){
+      const center=laneX(car.lane,this.lanes);
+      if((center-this.x)*motion<SIDE_GAP || (center-next)*motion>=SIDE_GAP+.001)continue;
+      const closing=Math.max(0,(this.speed-(car.speed??car.pace*this.limit))*Math.sign(car.z)/3.6);
+      const buffer=(car.truck?10:7)+(car.z<0?3:0)+closing*.45;
+      if(Math.abs(car.z)>=buffer)continue;
+      blocked=car;
+      next=this.x+motion*Math.max(0,(center-this.x)*motion-SIDE_GAP-.001);
+      if(this.speed>32&&Math.abs(car.speed-this.speed)<9)car.yield=5;
+      break;
+    }
+    const lateral=(next-this.x)/(speed*dt);
+    this.x=next;
+    if(blocked||edge){
+      // Contact consumes steering momentum. A car pulling away after release
+      // must not let an old turn carry the driver sideways.
+      this.yaw=this.wheel=0;
+      if(input*dir>0){
+        const side=dir<0?'左':'右';
+        this.warn(blocked?side+'側有車 · 注意間距':side+'側護欄',.55);
+      }
+    }else if(inside&&this.lane!==prevLane){
+      this.warn('跨越隧道雙白線 · 請保持車道',2);
+    }
+    // The front corners reach the barrier before the centre of the car.
+    const room=Math.min(next+w-.11,w+shoulder-next-.1);
+    this.yaw=clamp(this.yaw,-room/2.4,room/2.4);
+    return Math.sqrt(Math.max(0,1-lateral*lateral));
   }
   occupied(lane) {
-    return lane===this.lane || Math.abs(laneX(lane,this.lanes)-this.x)<2.35;
+    return Math.abs(laneX(lane,this.lanes)-this.x)<SIDE_GAP;
   }
   // Each lane stays ordered except when a car is recycled. Track its leader
   // across the loop seam too, so even a long queue never respawns on itself.
@@ -227,14 +289,8 @@ export class Drive {
     this.elapsed+=dt;
     this.signal=Math.max(0,this.signal-dt);
     this.guard=Math.max(0,this.guard-dt);
-    this.nudgeTime=Math.max(0,this.nudgeTime-dt);
-    const held=Number(!!keys.r)-Number(!!keys.l);
-    // Held or short taps can still steer within a marked lane, even where
-    // crossing the line is disallowed. Re-centre when the player lets go.
-    const steer=held || (this.nudgeTime>0?this.nudge:0);
-    const target=laneX(this.lane,this.lanes)+steer*.53;
-    const step=(target-this.x)*(1-Math.exp(-6*dt));
-    this.x+=clamp(step,-5.4*dt,5.4*dt);
+    if(this.elapsed>=this.cautionUntil)this.caution='';
+    const forward=this.steer(dt,keys);
     // Keep the departure lane clear while a player is learning the controls.
     const cap=this.limit;
     if(this.s===0 && this.speed===0 && !this.cruise && !keys.gas) {
@@ -269,7 +325,7 @@ export class Drive {
       }
     }
     this.speed=clamp(old+acceleration*dt*3.6,0,168);
-    let advance=Math.min((old+this.speed)*dt/7.2,(stopAt-oldS)/this.scale);
+    let advance=Math.min((old+this.speed)*dt/7.2*forward,(stopAt-oldS)/this.scale);
     // Brake assistance has a hard clearance even on a long frame at top speed.
     if(lead) {
       const clearance=lead.next-(lead.truck?10:7);

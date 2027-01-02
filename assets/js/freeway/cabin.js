@@ -287,7 +287,7 @@ export function createCabin(renderer,save={}) {
     const delta=angle-heading;heading=angle;
     const bend=Math.atan2(Math.sin(delta),Math.cos(delta))/Math.max(.004,dt);
     curve+=(T.MathUtils.clamp(bend*.34,-.23,.23)-curve)*(1-Math.exp(-5*dt));
-    const target=T.MathUtils.clamp(-steer*4.7-curve,-.65,.65);
+    const target=T.MathUtils.clamp(-steer*.64-curve,-.65,.65);
     wheel.rotation.z+=(target-wheel.rotation.z)*(1-Math.exp(-13*dt));
     pitch+=((braking&&trip.speed>1 ? .005 : 0)-pitch)*(1-Math.exp(-7*dt));
     camera.position.y=pitch+Math.sin(trip.elapsed*27)*Math.min(1,trip.speed/110)*.0008;

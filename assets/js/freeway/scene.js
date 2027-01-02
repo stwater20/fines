@@ -84,7 +84,7 @@ export function createView(canvas,save) {
   });
   const governor=new TouchBudget();
   let low=false,cabin,backGlass,cover=0,brakeDive=0,manual=save.quality==='low';
-  let signature='',curve,route,scale,prevX=0,camX=0,steer=0;
+  let signature='',curve,route,scale,camX=0,yaw=0;
   function size(dt) {
     const tier=manual?0:coarse||canvas.clientWidth<800?governor.frame(dt*1000):1;
     low=tier===0;
@@ -102,7 +102,7 @@ export function createView(canvas,save) {
     const bonnet=camera!==0, driver=camera===1;
     size(dt);dt=clamp(dt,.001,.08);
     if(trip.route!==route||scale!==trip.scale) {
-      route=trip.route;scale=trip.scale;curve=alignment(line,route,scale);cover=trip.tunnel?1:0;brakeDive=0;prevX=camX=trip.x;steer=0;
+      route=trip.route;scale=trip.scale;curve=alignment(line,route,scale);cover=trip.tunnel?1:0;brakeDive=0;camX=trip.x;yaw=0;
     }
     const rear=driver&&!low&&canvas.clientWidth>=980&&canvas.clientHeight>=540;
     if(canvas.parentElement.classList.contains('has-mirror')!==rear)canvas.parentElement.classList.toggle('has-mirror',rear);
@@ -198,13 +198,17 @@ export function createView(canvas,save) {
     const x=trip.x;
     const grade=Math.atan((pos(3).y-pos(-3).y)/6);
     const approach=1-Math.exp(-10*dt);
-    steer+=(clamp((x-prevX)/dt*.031,-.148,.148)-steer)*approach;
+    yaw+=(trip.yaw-yaw)*(1-Math.exp(-22*dt));
+    const lean=yaw*Math.min(trip.speed/95,1);
     hero.visible=!bonnet;hero.position.set(x,.035,0);
-    hero.rotation.set(-grade,Math.PI-steer,-steer*.32,'YXZ');prevX=x;
-    for(const wheel of hero.userData.wheels||[])wheel.rotation.x+=trip.speed/3.6*dt/(hero.userData.wheelRadius||.4);
+    hero.rotation.set(-grade,Math.PI-yaw,-lean*.2,'YXZ');
+    for(const wheel of hero.userData.wheels||[]){
+      wheel.rotation.x+=trip.speed/3.6*dt/(hero.userData.wheelRadius||.4);
+      if(wheel.position.z>0)wheel.rotation.y=-trip.wheel*.32/(1+trip.speed*.022);
+    }
     TAIL.color.setRGB(braking||trip.guard?3.8:1.35,.028,.016);
     setIndicators(hero,trip.signal>0&&trip.turn<0,trip.signal>0&&trip.turn>0,trip.elapsed%.66<.33);
-    if(!bonnet)shadow.add(pos(0),x,.051,3.32,1,6.85,0xffffff,0,0,grade);
+    if(!bonnet)shadow.add(pos(0),x,.051,3.32,1,6.85,0xffffff,0,-yaw,grade);
     for(const b of batches)b.end();
     const tight=cam.aspect<.76;
     camX+=(x-camX)*(1-Math.exp(-4.7*dt));
@@ -215,11 +219,11 @@ export function createView(canvas,save) {
     brakeDive+=((braking&&trip.speed>2?.09:0)-brakeDive)*approach;
     cam.position.set(bonnet?x-(driver?.28:0):camX*.91,bonnet?(driver?1.27:1.07)-brakeDive:(tight?3.14:2.41)-back*grade,bonnet?(driver?.12:-1.88):back);
     const look=pos(27);
-    cam.lookAt(look.x*.63+x*(bonnet?1:.8)+steer*(bonnet?9:2.4),look.y+(driver?.32:bonnet?.24:tight?-1.51:cam.aspect>1.49?-.83:-.32)-brakeDive*4,-27);
-    cam.rotateZ(steer*(driver?.145:.071));
+    cam.lookAt(look.x*.63+x*(bonnet?1:.8)+yaw*(bonnet?15:3),look.y+(driver?.32:bonnet?.24:tight?-1.51:cam.aspect>1.49?-.83:-.32)-brakeDive*4,-27);
+    cam.rotateZ(lean*(driver?.11:.058));
     mirror(cam,grade,!low&&ENV.wet.value>.05);
     renderer.render(scene,cam);
-    if(driver)(cabin??=createCabin(renderer,save)).draw(trip,dt,steer,ENV.night.value,cam.aspect,braking,ENV.wet.value);
+    if(driver)(cabin??=createCabin(renderer,save)).draw(trip,dt,trip.wheel,ENV.night.value,cam.aspect,braking,ENV.wet.value);
     if(rear)(backGlass??=rearView(renderer,scene))(trip,grade,canvas);
   }
   return {draw,get manual(){return manual;},toggleQuality(){manual=!manual;},get low(){return low;}};

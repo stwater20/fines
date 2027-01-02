@@ -50,12 +50,12 @@ export function signs(scene){
         text(g,label,963,200,565,106,'#fff');
         text(g,advance>0?advance+' km':(next.s===route.length?'行程終點':'NEXT　'+next.number+'K'),962,310,549,53,'#fff');
       });
-      const x0=-w-.88,x1=w+2.11;
+      const x0=-w-1.27,x1=w+2.11;
       for(const x of [x0,x1]){
         box(p,x,3.55,.28,7.1,.36,0x727b7c);
         box(p,x,.68,.57,1.36,.75,0x919391);
       }
-      for(const y of [5.5,7])box(p,.61,y,x1-x0,.19,.3,0x727c7c);
+      for(const y of [5.5,7])box(p,(x0+x1)/2,y,x1-x0,.19,.3,0x727c7c);
       for(let j=0;j<12;j++)box(p,x0+(j+.5)*(x1-x0)/12,6.24,.11,1.94,.18,0x8d9798,j%2?.61:-.61);
     }else guide(null);
     const spacing=100*scale;
@@ -70,19 +70,20 @@ export function signs(scene){
       const median=Math.abs(route.along(m)/scale-36)<14 ||
         route.limits.some(c=>Math.abs(c.s-route.along(m))<14*scale) ||
         route.cameras.some(c=>Math.abs(c.m-m)<12*scale);
-      const x=median?-w-.85:w+(route.tunnel(trip.s+a*scale)?.93:1.56);
-      marker(pos(a),x,1.98,1.42,1.11,r.id+':'+m,g=>{
+      const x=median?-w-1.25:w+(route.tunnel(trip.s+a*scale)?1.09:2.05);
+      marker(pos(a),x,2.37,1.42,1.11,r.id+':'+m,g=>{
         board(g,0,0,256,200,'#10538f');
         plum(g,68,56,45,number(r));
         text(g,'km',176,58,96,52,'#fff');
         text(g,km(m).slice(0,-1),128,147,226,86,'#fff');
       });
-      box(pos(a+.11),x,1,.085,1.9,.09,0xd0d1cf);
+      box(pos(a+.11),x,1.13,.085,2.26,.09,0xd0d1cf);
     }else marker(null);
     if(ahead<245 && ahead>1) {
       const limit=start?trip.limit:change.limit;
-      speed(pos(ahead),w+1.48,2.44,1.36,1.36,limit,g=>speedMax(g,100,100,99,limit));
-      box(pos(ahead+.12),w+1.48,1.24,.09,2.49,.1,0xb1b7b9);
+      const x=w+(route.tunnel(trip.s+ahead*scale)?1.09:2.06);
+      speed(pos(ahead),x,2.44,1.36,1.36,limit,g=>speedMax(g,100,100,99,limit));
+      box(pos(ahead+.12),x,1.24,.09,2.49,.1,0xb1b7b9);
     }else speed(null);
     portal(null);
     let nearest=240;
@@ -113,7 +114,7 @@ export function signs(scene){
     for(const c of route.cameras) {
       const z=(c.s-trip.s)/scale;
       if(z< -14||z>210)continue;
-      const p=pos(z),x=w+1.15;
+      const p=pos(z),x=w+(route.tunnel(c.s)?1.15:2.06);
       box(p,x,1.65,.14,3.3,.15,0x8a969a);
       box(p,x,3.11,.76,1.08,.76,0xffb334);
       flat(p,x,3.19,.53,.47,.79,0x1c2932);

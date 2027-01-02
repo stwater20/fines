@@ -41,7 +41,7 @@ export function rearView(renderer,world) {
       const {near,far}=world.fog,reflect=ENV.reflect.value;
       world.fog.near=19;world.fog.far=80;ENV.reflect.value=0;
       lens.position.set(trip.x,1.61,1.8);
-      lens.lookAt(trip.x,.38-24*grade,24);
+      lens.lookAt(trip.x-12*trip.yaw,.38-24*grade,24);
       renderer.setRenderTarget(target);
       renderer.render(world,lens);
       renderer.setRenderTarget(null);

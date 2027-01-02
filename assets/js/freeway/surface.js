@@ -72,7 +72,7 @@ export function pavement(scene) {
   }
   geo.setIndex(indices);
   const uniforms={...T.UniformsUtils.clone(T.UniformsLib.lights),
-    wet:ENV.wet,mirror:ENV.street,project:ENV.project,reflections:ENV.reflect,sunCast:{value:0},
+    wet:ENV.wet,mirror:ENV.street,project:ENV.project,reflections:ENV.reflect,sunCast:{value:0},yaw:{value:0},
     grain:{value:noise()},halfW:{value:0},night:{value:0},driver:{value:0},dusk:{value:0},
     haze:{value:new T.Color()},far:{value:0},progress:{value:0},brake:{value:0},crossing:{value:0}};
   const mat=new T.ShaderMaterial({uniforms,lights:true,side:T.DoubleSide,
@@ -100,7 +100,7 @@ export function pavement(scene) {
       uniform sampler2D grain,mirror;
       uniform float wet,reflections,sunCast;
       varying vec4 reflected;
-      uniform float halfW,night,driver,dusk,far,progress,brake,crossing;
+      uniform float halfW,night,driver,dusk,far,progress,brake,crossing,yaw;
       uniform vec3 haze;
       varying vec3 v;
       varying float depth;
@@ -155,7 +155,7 @@ export function pavement(scene) {
         float light=mix(pow(max(0.,cos(s*.15708)),3.),.5+.5*cos(s*.62832),tunnel);
         color*=mix(vec3(1.),vec3(.145,.19,.29)+light*vec3(.25,.23,.18),dark);
         color+=vec3(.85,.61,.26)*marker*dark;
-        float beam=1.-smoothstep(1.5,3.7+max(v.y,0.)*.16,abs(x-driver));
+        float beam=1.-smoothstep(1.5,3.7+max(v.y,0.)*.16,abs(x-driver-yaw*v.y));
         beam*=smoothstep(1.,9.,v.y)*(1.-smoothstep(17.,72.,v.y));
         color+=beam*dark*vec3(.065,.072,.078)*(.4+wear*.65+paint);
         float tail=max(0.,1.-abs(abs(x-driver)-.84));
@@ -197,7 +197,7 @@ export function pavement(scene) {
     uniforms.crossing.value=crossing;
     const w=uniforms.halfW.value=trip.lanes*LANE/2, s=trip.s/trip.scale;
     uniforms.night.value=theme.night;uniforms.dusk.value=theme===THEMES.dusk?1:0;
-    uniforms.driver.value=trip.x;uniforms.brake.value=Number(brake);
+    uniforms.driver.value=trip.x;uniforms.yaw.value=Math.tan(trip.yaw);uniforms.brake.value=Number(brake);
     uniforms.haze.value.copy(scene.fog.color);uniforms.far.value=scene.fog.far;
     uniforms.progress.value=s%640;
     const rows=rear?n:n-13;

@@ -16,17 +16,21 @@ test('等候起步時對向車照常通過，兩側換道的空間不會消失',
   for(const side of [-1,1])assert.equal(t.neighbour(side),undefined);
 });
 
-test('並排行駛時可讓出空檔，玩家需要再次按鍵才會換道',()=>{
+test('並排能靠近但不穿車，鬆手後鄰車讓出空檔也不會自動換道',()=>{
   const t=city();
   t.speed=96;
   t.cruise=true;
   t.cars=[{lane:0,z:1,pace:.96,speed:96}];
-  assert.match(t.change(-1),/左前有車/);
+  for(let i=0;i<9;i++)t.step(.08,{l:true});
+  assert.match(t.caution,/左側有車/);
+  const x=t.x;
+  assert.ok(x<-.8&&x>-1.31);
   for(let i=0;i<60;i++)t.step(.08,{});
   assert.equal(t.lane,1);
   assert.equal(t.signal,0);
   assert.ok(t.cars[0].z< -14);
-  assert.equal(t.change(-1),undefined);
+  assert.equal(t.x,x);
+  for(let i=0;i<7;i++)t.step(.08,{l:true});
   assert.equal(t.lane,0);
 });
 
@@ -34,7 +38,7 @@ test('高速接近慢車先保留煞車空間，持續踩油門跟車不反覆�
   const t=city();
   t.speed=168;
   t.cars=[{lane:0,z:46,pace:.84,speed:84,truck:true},{lane:1,z:110,pace:.8,speed:80}];
-  assert.match(t.change(-1),/左前有車/);
+  assert.equal(t.neighbour(-1),t.cars[0]);
   const car=t.cars[1];
   for(let i=0;i<400;i++){
     const before=t.speed;
@@ -61,8 +65,8 @@ test('兩至四車道長停、再起步與連續轉向時不穿車，遠近回�
     for(let i=0;i<6000;i++) {
       const before=t.s;
       const brake=i>=90&&i<1030 || i>1600&&i%535<71;
-      if(i>1200&&i%29===0)t.change(i%203<93?-1:1);
-      t.step(i%3?.08:.037,{gas:!brake,brake});
+      const steer=i>1200&&i%29<17;
+      t.step(i%3?.08:.037,{gas:!brake,brake,l:steer&&i%203<93,r:steer&&i%203>=93});
       if(i===1000)assert.equal(t.speed,0);
       if(i===1140)assert.ok(t.speed>40);
       assert.ok(t.s>=before);

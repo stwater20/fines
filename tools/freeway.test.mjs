@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Drive, places, point, plan, limitAt, boreAt, transfer, inspect, km} from '../assets/js/freeway/drive.js';
 import {bindControls} from '../assets/js/freeway/controls.js';
-import {laneX, guidanceDistance, decodeJourney, journeyLink} from '../assets/js/freeway/drive.js';
+import {LANE, laneX, guidanceDistance, decodeJourney, journeyLink} from '../assets/js/freeway/drive.js';
 import {BY_SLUG} from '../assets/js/violations-data.js';
 
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
@@ -161,14 +161,12 @@ test('手動油門解除巡航，前車與相鄰車道有防撞保護',()=>{
   const t=new Drive(twoWays(roads[1])[0]);
   t.speed=168;t.cruise=true;
   t.cars=[{lane:1,z:8,pace:.85},{lane:0,z:5,pace:.99}];
-  assert.ok(t.change(-1));
+  assert.equal(t.neighbour(-1),t.cars[1]);
   t.step(.08,{gas:true});
   assert.equal(t.cruise,false);
   assert.equal(t.guard,1);
   assert.ok(t.cars[0].z>=7);
-  const tunnel=new Drive(plan(roads[5],14000,30000));
-  tunnel.s=2000;
-  assert.match(tunnel.change(-1),/隧道/);
+  assert.equal(t.lane,1);
 });
 
 test('縮程手動駕駛保留測速結果，隧道跟車保護仍能作用',()=>{
@@ -206,82 +204,195 @@ test('總覽與十一個路線頁都有獨立標題、canonical、結構化資�
 });
 
 function inputRig(){
-  const turns=[],buttons={};
+  const buttons={};
   let hit;
   const doc={elementFromPoint:()=>hit};
   for(const id of ['l','r','brake','gas']){
     const captured=new Set();
-    buttons[id]={ownerDocument:doc,closest:()=>buttons[id],classList:{toggle(){}},
+    buttons[id]={ownerDocument:doc,closest:()=>buttons[id],
+      classList:{toggle(name,v){if(name==='held')buttons[id].held=v;}},
       setPointerCapture:pointer=>captured.add(pointer),
       hasPointerCapture:pointer=>captured.has(pointer)};
   }
-  const controls=bindControls(buttons,()=>true,d=>turns.push(d));
+  const controls=bindControls(buttons,()=>true);
   function touch(id,action,pointer,over=id){
     hit=buttons[over];
     buttons[id]['on'+action]({pointerId:pointer,button:0,isPrimary:pointer===1,preventDefault(){}});
   }
-  return {turns,buttons,controls,keys:controls.keys,touch};
+  const press=(code,other={})=>controls.down({code,preventDefault(){},...other});
+  const lift=code=>controls.up({code});
+  return {buttons,controls,keys:controls.keys,sample:controls.sample,touch,press,lift};
 }
 
-test('按著油門，第二指按下立即轉向，放開、滑動與合成 click 不重複換道',()=>{
-  const {turns,buttons,keys,touch}=inputRig();
+test('踩油門時第二指可持續轉向，滑向另一側立即反向，取消或放手不重複觸發',()=>{
+  const {sample,buttons,keys,touch}=inputRig();
   touch('gas','pointerdown',1);touch('l','pointerdown',2);
-  assert.ok(keys.gas && keys.l);
-  assert.deepEqual(turns,[-1]);
+  assert.ok(keys.gas&&keys.l&&buttons.l.held);
+  for(let i=0;i<30;i++)assert.deepEqual(sample(.016),{gas:true,brake:false,l:1,r:0});
   touch('l','pointermove',2,'r');touch('l','pointermove',2,'r');
-  assert.ok(keys.gas && keys.r && !keys.l);
+  assert.ok(keys.gas&&keys.r&&!keys.l&&!buttons.l.held&&buttons.r.held);
+  assert.deepEqual(sample(.06),{gas:true,brake:false,l:0,r:1});
   touch('l','pointerup',2);touch('l','lostpointercapture',2);
   buttons.l.onclick({detail:1});
-  assert.deepEqual(turns,[-1,1]);
-  assert.ok(keys.gas && !keys.r);
-  touch('r','pointerdown',3);touch('r','pointercancel',3);
-  assert.deepEqual(turns,[-1,1,1]);
+  assert.deepEqual(sample(.016),{gas:true,brake:false,l:0,r:0});
+  for(const event of ['pointercancel','lostpointercapture']){
+    touch('r','pointerdown',3);touch('r',event,3);
+    assert.equal(sample(.016).r,0);
+  }
   assert.ok(keys.gas && !keys.r);
   touch('gas','pointerup',1);
   assert.ok(!keys.gas);
 });
 
-test('A、D、方向鍵與觸控可並用，暫停、取消時解除所有按鍵',()=>{
-  const {controls,turns,keys,touch,buttons}=inputRig();
-  const press=(code,repeat=false)=>controls.down({code,repeat,preventDefault(){}});
-  press('KeyW');press('ArrowLeft');press('ArrowLeft',true);controls.up({code:'ArrowLeft'});
-  press('KeyD');controls.up({code:'KeyD'});press('KeyA');controls.up({code:'KeyA'});
-  press('ArrowRight');touch('gas','pointerdown',1);controls.up({code:'KeyW'});
-  assert.ok(keys.r && keys.gas);
+test('A、D、方向鍵、觸控相互獨立，左右同按抵消，暫停後不殘留輸入',()=>{
+  const {controls,keys,touch,press,lift,sample}=inputRig();
+  press('KeyW');press('ArrowLeft');press('ArrowLeft',{repeat:true});press('KeyA');
+  lift('ArrowLeft');assert.ok(keys.l);
+  press('KeyD');
+  const both=sample(.01);
+  assert.equal(both.r-both.l,0);
+  lift('KeyA');assert.equal(sample(.01).r,1);
+  lift('KeyD');assert.equal(sample(.01).l,0);
+  press('ArrowRight');touch('gas','pointerdown',1);lift('KeyW');
+  assert.ok(keys.r&&keys.gas);
   controls.release();assert.ok(!Object.values(keys).some(Boolean));
-  buttons.l.onclick({detail:0});
-  assert.deepEqual(turns,[-1,1,-1,1,-1]);
+  touch('gas','pointermove',1,'brake');
+  press('ArrowRight',{repeat:true});
+  assert.deepEqual(sample(.016),{gas:false,brake:false,l:0,r:0});
 });
 
-test('圓山起步等待後可向兩側換道，按一下只移一格並自動回正',()=>{
-  for(const dir of [-1,1]){
-    const t=new Drive(plan(roads[1],23000,41000));
-    assert.equal(t.lanes,3);assert.equal(t.lane,1);
-    for(let i=0;i<400;i++)t.step(.08,{});
-    assert.equal(t.change(dir),undefined);
-    t.step(.016,{});assert.ok(t.x*dir>0);
-    for(let i=0;i<24;i++)t.step(.08,{});
-    assert.ok(Math.abs(t.x-laneX(1+dir,3))<.001);
-    assert.equal(t.turn,dir);
-    assert.equal(t.change(-dir),undefined);
-    for(let i=0;i<24;i++)t.step(.08,{});
-    assert.ok(Math.abs(t.x)<.001);
+test('兩幀之間的鍵盤、第二指、輔助點擊保留短轉向，不因幀率放大',()=>{
+  for(const dt of [1/120,1/60,1/30,.08]){
+    const {press,lift,touch,buttons,sample}=inputRig();
+    function duration(){
+      let total=0;
+      for(let i=0;i<15;i++)total+=sample(dt).l*dt;
+      assert.ok(total>0&&total<=.06);
+      return total;
+    }
+    press('KeyA');lift('KeyA');
+    const seconds=duration();
+    touch('l','pointerdown',2);touch('l','pointerup',2);
+    touch('l','lostpointercapture',2);buttons.l.onclick({detail:1});
+    assert.equal(duration(),seconds);
+    buttons.l.onclick({detail:0});
+    assert.equal(duration(),seconds);
   }
 });
 
-test('雪隧、護欄和鄰車受限時能微調車身，不跨線也不延遲換道',()=>{
-  const t=new Drive(plan(roads[5],14000,30000));
+test('保留瀏覽器組合鍵與輔助鍵盤操作，空白鍵可在方向按鈕上轉向',()=>{
+  const {press,buttons,lift,sample,keys}=inputRig();
+  assert.equal(press('KeyW',{metaKey:true}),false);
+  assert.equal(press('KeyA',{ctrlKey:true}),false);
+  assert.equal(press('ArrowLeft',{altKey:true}),false);
+  assert.ok(!Object.values(keys).some(Boolean));
+  press('Space',{target:buttons.l});
+  assert.deepEqual(sample(.08),{gas:false,brake:false,l:1,r:0});
+  lift('Space');press('Space');
+  assert.deepEqual(sample(.08),{gas:false,brake:true,l:0,r:0});
+});
+
+function straight(road=1,scale=10){
+  const r=roads[road],t=new Drive(plan(r,r.first,r.last),scale);
+  t.cars=[];t.speed=96;t.cruise=true;
+  return t;
+}
+
+test('圓山左右輕點、短按、長按位移不同，放開後保留任意橫向位置',()=>{
+  for(const dir of [-1,1])for(const scale of [1,10]){
+    const offsets=[];
+    for(const frames of [3,12,30,53]){
+      const t=new Drive(plan(roads[1],23000,41000),scale);
+      t.cars=[];t.speed=96;t.cruise=true;
+      const pad=dir<0?'l':'r';
+      for(let i=0;i<frames;i++)t.step(1/60,{[pad]:true});
+      assert.equal(Math.sign(t.yaw),dir);
+      for(let i=0;i<60;i++)t.step(1/60,{});
+      const x=t.x;
+      assert.equal(t.yaw,0);
+      for(let i=0;i<120;i++)t.step(1/60,{});
+      assert.equal(t.x,x);
+      assert.ok(t.cruise);
+      assert.ok(Math.abs(x-laneX(t.lane,3))>.08);
+      offsets.push(x*dir);
+    }
+    assert.ok(offsets[0]>.08&&offsets[0]<.3);
+    assert.ok(offsets[1]>offsets[0]&&offsets[1]<LANE/2);
+    assert.ok(offsets[2]>LANE/2&&offsets[2]<LANE);
+    assert.ok(offsets[3]>LANE);
+  }
+});
+
+test('連續按住可以跨過多條車道，護欄擋住後可立即往回轉',()=>{
+  const t=straight(2),start=t.x;
+  for(let i=0;i<50;i++)t.step(.05,{l:true});
+  assert.ok(start-t.x>LANE*2);
+  assert.ok(t.x>-LANE*2&&t.x<-LANE*1.5);
+  assert.equal(t.lane,0);
+  assert.match(t.caution,/左側護欄/);
+  const edge=t.x;
+  for(let i=0;i<4;i++)t.step(.05,{r:true});
+  assert.ok(t.x>edge&&t.yaw>0);
+  for(let i=0;i<70;i++)t.step(.05,{r:true});
+  assert.equal(t.lane,3);
+  assert.ok(t.x<LANE*2+1);
+  assert.match(t.caution,/右側護欄/);
+});
+
+test('不同更新率及里程比例下持續轉向軌跡一致，停車只能轉動方向盤',()=>{
+  const traces=[];
+  for(const hz of [30,60,120])for(const scale of [1,10]){
+    const t=new Drive(plan(roads[1],23000,41000),scale);
+    for(let i=0;i<hz;i++)t.step(1/hz,{l:true});
+    assert.equal(t.x,0);assert.ok(t.wheel<-.99);assert.equal(t.yaw,0);
+    t.releaseSteering();
+    t.cars=[];t.speed=96;t.cruise=true;
+    for(let i=0;i<hz*.6;i++)t.step(1/hz,{r:true});
+    for(let i=0;i<hz;i++)t.step(1/hz,{});
+    traces.push(t.x);
+    assert.ok(t.s/scale<96/3.6*1.6);
+  }
+  assert.ok(Math.max(...traces)-Math.min(...traces)<.005);
+});
+
+test('雙指按住油門和轉向、反打、暫停及放開均直接作用於車身',()=>{
+  const t=straight(),{controls,touch,sample}=inputRig();
+  const frame=()=>t.step(1/60,sample(1/60));
+  touch('gas','pointerdown',1);
+  touch('l','pointerdown',2);
+  for(let i=0;i<16;i++)frame();
+  assert.ok(t.x<-.5&&t.speed>96&&!t.cruise);
+  touch('l','pointermove',2,'r');
+  for(let i=0;i<29;i++)frame();
+  assert.ok(t.x>0&&t.wheel>.9);
   const x=t.x;
-  assert.match(t.change(1),/最外/);
-  t.step(.08,{r:true});assert.ok(t.x>x);
-  t.cars=[{lane:0,z:-7,pace:1}];
-  assert.match(t.change(-1),/左後有車/);
-  t.s=2000;assert.match(t.change(-1),/隧道/);
-  for(let i=0;i<20;i++)t.step(.08,{l:true});
-  assert.equal(t.lane,1);assert.ok(x-t.x>.48 && x-t.x<.56);
-  for(let i=0;i<20;i++)t.step(.08,{});
-  assert.ok(Math.abs(t.x-x)<.001);
-  assert.equal(t.signal,0);
+  controls.release();t.releaseSteering();
+  for(let i=0;i<40;i++)frame();
+  assert.equal(t.x,x);
+  touch('l','pointerdown',2);touch('l','pointerup',2);
+  for(let i=0;i<40;i++)frame();
+  assert.ok(x-t.x>.07&&x-t.x<.3);
+});
+
+test('雪隧雙白線提醒不鎖方向，進隧道前路肩平順收窄',()=>{
+  const t=new Drive(plan(roads[5],14000,30000));
+  t.cars=[];t.speed=80;t.cruise=true;
+  const w=t.lanes*LANE/2;
+  for(let i=0;i<90;i++)t.step(1/60,{r:true});
+  assert.ok(t.x>w);
+  for(let i=0;i<360;i++){
+    const x=t.x;
+    t.step(1/60,{});
+    assert.ok(Math.abs(t.x-x)<.1);
+  }
+  assert.ok(t.tunnel&&t.x<w);
+  for(let i=0;i<57;i++)t.step(1/60,{l:true});
+  assert.ok(t.x<0&&t.lane===0);
+  assert.match(t.caution,/隧道雙白線/);
+  const x=t.x;
+  for(let i=0;i<130;i++)t.step(1/60,{});
+  assert.ok(t.x<=x&&Math.abs(t.x-laneX(0,2))>.1);
+  assert.equal(t.caution,'');
 });
 
 test('各路線使用高公局主線代表車道數，所有車流均在車道內',()=>{

@@ -173,6 +173,7 @@ function radar(){
   }
   c.restore();
   // Current course and a short field of view at the front of the car.
+  c.translate(0,46);c.rotate(trip.yaw);c.translate(0,-46);
   const light=c.createLinearGradient(0,43,0,-55);
   light.addColorStop(0,'#69eaff88');light.addColorStop(1,'#69eaff00');
   c.fillStyle=light;c.beginPath();c.moveTo(0,46);c.lineTo(-69,-54);c.lineTo(69,-54);c.fill();
@@ -227,10 +228,15 @@ function hud(){
     lanes.children[i].classList.toggle('near',!!car);
     lanes.children[i].classList.toggle('closing',!!car&&car.z<0);
   }
-  const offset=(trip.x/(trip.lanes*LANE)+.5)*100;
+  const offset=Math.min(94,Math.max(6,(trip.x/(trip.lanes*LANE)+.5)*100));
   if(lanes.dataset.position!==offset.toFixed(1)){
     lanes.dataset.position=offset.toFixed(1);
     lanes.style.setProperty('--car',offset.toFixed(1)+'%');
+  }
+  const tilt=Math.round((trip.yaw+trip.wheel*.11)*180/Math.PI);
+  if(lanes.dataset.tilt!==String(tilt)){
+    lanes.dataset.tilt=String(tilt);
+    lanes.style.setProperty('--steer',tilt+'deg');
   }
   if(trip.elapsed>=turnUntil)text('turn','');
   $('speed').classList.toggle('excess',v>trip.limit);
@@ -241,14 +247,14 @@ function hud(){
   text('left','剩 '+guidanceDistance(trip.remaining));
   text('cruise',trip.cruise?(trip.follow?'跟車':'巡航中'):'巡航');
   if($('cruise').getAttribute('aria-pressed')!==String(trip.cruise))$('cruise').setAttribute('aria-pressed',String(trip.cruise));
-  if(trip.elapsed>=notice)text('alert',trip.guard?'保持車距 · 輔助減速':trip.speed===0?'按住油門，或點巡航出發':'');
+  if(trip.elapsed>=notice)text('alert',trip.caution||(trip.guard?'保持車距 · 輔助減速':trip.speed===0?'按住油門或點巡航，左右鍵控制方向':''));
   const j=trip.join;
   const show=!!j && j.s-trip.s<=Math.max(1200,trip.scale*380);
   if(show) text('join',(pending?'已選轉接 · ':'轉接 ↗ ')+j.label+'　'+distance(j.s-trip.s));
   if($('join').hidden===show)$('join').hidden=!show;
   if(trip.elapsed>=radarTime){radar();radarTime=trip.elapsed+.14;}
 }
-function release(){controls.release();turnUntil=0;text('turn','');}
+function release(){controls.release();trip?.releaseSteering();turnUntil=0;text('turn','');}
 function enableSound(){
   try{sound.init();}catch{muted=true;}
 }
@@ -340,6 +346,7 @@ async function connect(to) {
 function frame(now) {
   if(!active||paused)return;
   const dt=(now-last)/1000; last=now;
+  const keys=controls.sample(dt);
   const events=trip.step(dt,keys,pending?.j.s);
   for(const ev of events) {
     visited++;
@@ -395,13 +402,7 @@ $('form').onsubmit=async e=>{
     console.error(error);text('msg','無法載入 3D 畫面，請確認網路與 WebGL 支援再試。');
   }finally{$('copy').disabled=$('start').disabled=false;text('start','開始駕駛　→');}
 };
-function move(dx){
-  const reason=trip.change(dx);
-  text('turn',reason || ((dx<0?'← 左換道':'右換道 →')+'　'+(trip.lane+1)+' / '+trip.lanes));
-  turnUntil=trip.elapsed+(reason?1.65:1.25);
-}
-const controls=bindControls({gas:$('gas'),brake:$('brake'),l:$('l'),r:$('r')},()=>active&&!paused,move);
-const {keys}=controls;
+const controls=bindControls({gas:$('gas'),brake:$('brake'),l:$('l'),r:$('r')},()=>active&&!paused);
 $('view').onclick=()=>{
   camera=(camera+1)%views.length;
   game.dataset.view=$('form').elements.camera.value=views[camera];
@@ -411,7 +412,7 @@ $('cruise').onclick=()=>{trip.cruise=!trip.cruise;tell(trip.cruise?'巡航跟車
 $('pause').onclick=pause;
 $('join').onclick=chooseJoin;
 window.addEventListener('keydown',e=>{
-  if(!active)return;
+  if(!active||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
   if(e.code==='Escape'){if(!paused)pause();else if(!done&&$('sheet').querySelector('button'))resume();return;}
   if(paused)return;
   if(controls.down(e)||e.repeat)return;
