@@ -1,4 +1,5 @@
-import { Drive, distance, km, nameOf, places, plan, point, transfer } from './drive.js';
+import { bindControls } from './controls.js';
+import { Drive, LANE, distance, km, nameOf, places, plan, point, transfer } from './drive.js';
 import { BY_SLUG } from '../violations-data.js';
 import { captureTicket, captureFrame, fileTicket } from '../game/casebook.js';
 import { addRecord } from '../game/conditions.js';
@@ -16,7 +17,8 @@ async function load(id) {
   return cache.get(id);
 }
 const canvas=document.getElementById('road'), game=$('game');
-const sound=new Sound(), keys={gas:false,brake:false};
+const sound=new Sound();
+let turnUntil=0, timeOfDay='day';
 let roads,line,preview,view,trip,records,sceneLine,bonnet=false,active=false,paused=false,done=false;
 let pending=null,visited,total,good,amount,last,notice=0,radarTime=0,frameId=0,travelTime=0,muted=false;
 const saveKey='fines.save.v1';
@@ -69,7 +71,7 @@ function readPlan(){
   const mins=Math.max(1,Math.round(course.length/Number($('scale').value)/1400));
   text('msg','約 '+mins+' 分鐘（均速 84 km/h） · 可巡航跟車');
 }
-async function choose(){
+async function choose(section){
   const id=$('select').value;
   const activeTab=document.querySelector('.fw-tabs [aria-current]');
   if(activeTab) {
@@ -90,10 +92,10 @@ async function choose(){
     for(const field of ['from','to']){
       $(field).replaceChildren(...list.map(p=>new Option(p.label+'　'+p.number+'K',p.m)));
     }
-    // The overview starts with the full Snow Mountain passage, route pages with the whole line.
-    const sample=id==='5'&&!document.querySelector('.fw-tabs [aria-current]');
-    $('from').value=sample?14000:r.first;
-    $('to').value=sample?30000:r.last;
+    // Start on an open three-lane stretch where both directions are available.
+    const sample=section || (!activeTab && {1:[23000,41000],5:[14000,30000]}[id]);
+    $('from').value=sample?sample[0]:r.first;
+    $('to').value=sample?sample[1]:r.last;
     $('from').disabled=$('to').disabled=$('switch').disabled=false;
     readPlan();
   }catch(e){ console.error(e);text('start','重試載入');$('start').disabled=false;text('msg','路線暫時無法讀取，請重新載入。'); }
@@ -103,6 +105,10 @@ $('select').onchange=()=>{
     location.assign(new URL('../'+$('select').value+'/',location.href));return;
   }
   choose();
+};
+for(const el of document.querySelectorAll('[data-journey]'))el.onclick=()=>{
+  const [id,a,b]=el.dataset.journey.split(',');
+  $('select').value=id;choose([a,b]);
 };
 $('from').onchange=$('to').onchange=$('scale').onchange=()=>{if(line&&!$('from').disabled)readPlan();};
 $('switch').onclick=()=>{const v=$('from').value;$('from').value=$('to').value;$('to').value=v;readPlan();};
@@ -144,7 +150,7 @@ function ticket(ev) {
   const save=saveData();
   save.collected[v.slug]=(save.collected[v.slug]||0)+1;
   save.total+=tk.charge;save.tickets++;
-  addRecord(save,'day','got',v.slug);
+  addRecord(save,timeOfDay==='night'?'night':'day','got',v.slug);
   fileTicket(save,tk);
   let recorded=true;
   try{localStorage.setItem(saveKey,JSON.stringify(save));}catch{recorded=false;}
@@ -155,10 +161,22 @@ function ticket(ev) {
 }
 function hud(){
   const route=trip.route, v=Math.round(trip.speed), next=trip.next, change=trip.nextLimit, inside=trip.tunnel;
+  const bridge=route.r.id==='3' && trip.position>=386038 && trip.position<=386554;
   text('road',nameOf(route.r)+' '+route.dir+'向');
-  text('km',km(Math.round(trip.position/10)*10)+(inside?'　'+inside[3]+'隧道':''));
+  text('km',km(Math.round(trip.position/10)*10)+(inside?'　'+inside[3]+'隧道':bridge?'　高屏溪斜張橋':''));
   $('progress').value=trip.s/route.length;
+  if($('speed').textContent!==String(v))$('dial').style.setProperty('--rev',Math.min(1,v/168)*260+'deg');
   text('speed',v);text('limit',trip.limit);
+  $('l').classList.toggle('blind',!!trip.neighbour(-1));
+  $('r').classList.toggle('blind',!!trip.neighbour(1));
+  const lanes=$('lanes');
+  if(lanes.childElementCount!==trip.lanes)lanes.replaceChildren(...Array.from({length:trip.lanes},()=>document.createElement('i')));
+  const offset=(trip.x/(trip.lanes*LANE)+.5)*100;
+  if(lanes.dataset.position!==offset.toFixed(1)){
+    lanes.dataset.position=offset.toFixed(1);
+    lanes.style.setProperty('--car',offset.toFixed(1)+'%');
+  }
+  if(trip.elapsed>=turnUntil)text('turn','');
   $('speed').classList.toggle('excess',v>trip.limit);
   const lower=change && change.limit<trip.limit && change.s-trip.s<130*trip.scale+240;
   text('next',lower?'前方限速 '+change.limit:next?.label.split('・')[0]||'行程終點');
@@ -174,7 +192,7 @@ function hud(){
   $('join').hidden=!show;
   if(trip.elapsed>=radarTime){radar();radarTime=trip.elapsed+.14;}
 }
-function release(){keys.gas=keys.brake=false;for(const id of ['gas','brake'])$(id).classList.remove('held');}
+function release(){controls.release();turnUntil=0;text('turn','');}
 function enableSound(){
   try{sound.init();}catch{muted=true;}
 }
@@ -214,6 +232,11 @@ function pause(){
   if(!active||paused)return;
   const options=[['繼續駕駛',resume]];
   if(trip.join)options.push(['預選轉接 · '+trip.join.label,chooseJoin]);
+  const periods=['day','dusk','night'],labels=['日間','黃昏','夜間'];
+  const next=(periods.indexOf(timeOfDay)+1)%3;
+  options.push(['切換至'+labels[next],()=>{
+    timeOfDay=periods[next];$('form').elements.period.value=timeOfDay;resume();
+  }]);
   options.push([muted?'開啟音效':'關閉音效',()=>{muted=!muted;if(!muted)enableSound();resume();}],['結束並回到選線',exit]);
   menu('行程暫停',summary(),options);
 }
@@ -264,7 +287,7 @@ function frame(now) {
     else tell('通過 '+km(ev.m)+'　車速 '+ev.actual+' ／ 限速 '+ev.limit,1.9);
   }
   if(!muted)sound.engine(trip.speed/3.6,keys.gas);
-  hud();view.draw(trip,sceneLine,dt,bonnet);
+  hud();view.draw(trip,sceneLine,dt,bonnet,timeOfDay,keys.brake);
   if(events.length)captureFrame(canvas);
   if(pending && trip.s>=pending.j.s)return connect(pending.to);
   if(!trip.remaining)return finish();
@@ -274,6 +297,7 @@ function begin(course,points,scale){
   trip=new Drive(course,scale);sceneLine=points;
   records=[];total=visited=good=amount=notice=radarTime=travelTime=0;
   active=true;done=false;pending=null;
+  timeOfDay=$('form').elements.period.value;
   game.hidden=false;
   document.body.classList.add('driving');
   for(const el of document.querySelectorAll('body > main,body > header,body > footer'))el.inert=true;
@@ -299,14 +323,13 @@ $('form').onsubmit=async e=>{
     console.error(error);text('msg','無法載入 3D 畫面，請確認網路與 WebGL 支援再試。');
   }finally{$('start').disabled=false;text('start','開始駕駛　→');}
 };
-for(const action of ['brake','gas']){
-  const b=$(action);
-  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[action]=true;b.classList.add('held');};
-  b.onlostpointercapture=b.onpointerup=b.onpointercancel=()=>{keys[action]=false;b.classList.remove('held');};
-  b.oncontextmenu=e=>e.preventDefault();
+function move(dx){
+  const reason=trip.change(dx);
+  text('turn',reason || ((dx<0?'← 左換道':'右換道 →')+'　'+(trip.lane+1)+' / '+trip.lanes));
+  turnUntil=trip.elapsed+(reason?1.65:1.25);
 }
-function move(dx){const msg=trip.change(dx);if(msg)tell(msg);}
-$('l').onclick=()=>move(-1);$('r').onclick=()=>move(1);
+const controls=bindControls({gas:$('gas'),brake:$('brake'),l:$('l'),r:$('r')},()=>active&&!paused,move);
+const {keys}=controls;
 $('view').onclick=()=>{bonnet=!bonnet;};
 $('cruise').onclick=()=>{trip.cruise=!trip.cruise;tell(trip.cruise?'巡航跟車 · 踩踏板即可解除':'已解除巡航',1.5);};
 $('pause').onclick=pause;
@@ -315,17 +338,11 @@ window.addEventListener('keydown',e=>{
   if(!active)return;
   if(e.code==='Escape'){if(!paused)pause();else if(!done&&$('sheet').querySelector('button'))resume();return;}
   if(paused)return;
-  if(['KeyW','ArrowUp','KeyS','ArrowDown','Space'].includes(e.code)){
-    e.preventDefault();keys[['KeyW','ArrowUp'].includes(e.code)?'gas':'brake']=true;
-  }else if(!e.repeat) {
-    const id={KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r',KeyC:'cruise',KeyV:'view',KeyP:'pause'}[e.code];
-    if(id){e.preventDefault();$(id).click();}
-  }
+  if(controls.down(e)||e.repeat)return;
+  const id={KeyC:'cruise',KeyV:'view',KeyP:'pause'}[e.code];
+  if(id){e.preventDefault();$(id).click();}
 });
-window.addEventListener('keyup',e=>{
-  if(['KeyW','ArrowUp'].includes(e.code))keys.gas=false;
-  if(['KeyS','ArrowDown','Space'].includes(e.code))keys.brake=false;
-});
+window.addEventListener('keyup',controls.up);
 window.addEventListener('blur',pause);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
 canvas.addEventListener('webglcontextlost',()=>{if(active)menu('畫面已中斷','<p>請重新載入頁面。</p>',[['重新載入',()=>location.reload()]]);});

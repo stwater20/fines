@@ -77,14 +77,22 @@ export function point(line,m) {
     p[3]==null || q[3]==null ? null : p[3]+(q[3]-p[3])*t];
 }
 
+export const LANE=3.65;
+export const laneX=(lane,count)=>(lane-(count-1)/2)*LANE;
 export class Drive {
   constructor(route,scale=10) {
     this.route=route; this.scale=scale; this.s=0; this.speed=0; this.index=0;
-    this.lane=1; this.x=1.8; this.signal=0; this.cruise=false; this.follow=false;
+    this.lanes=route.r.section.lanes;
+    this.lane=Math.floor(this.lanes/2);
+    this.x=laneX(this.lane,this.lanes);
+    this.turn=0; this.nudge=0; this.nudgeTime=0; this.signal=0; this.cruise=false; this.follow=false;
     this.elapsed=0;this.blocked=0;this.guard=0;this.safe=0;
-    this.cars=Array.from({length:7},(_,i)=>({
-      lane:i%2, z:85+i*68, pace:i%2?.86:.99,color:i
-    }));
+    this.cars=Array.from({length:4*this.lanes},(_,i)=>{
+      const lane=i%this.lanes,row=Math.floor(i/this.lanes);
+      return {lane,z:61+[0,92,41,66][lane]+row*108,
+        pace:.995-.135*lane/(this.lanes-1),color:i,
+        truck:lane===this.lanes-1 && (row===0 || row===3)};
+    });
   }
   get limit(){return this.route.limit(this.s);}
   get tunnel(){return this.route.tunnel(this.s);}
@@ -93,12 +101,23 @@ export class Drive {
   get next(){return this.route.nodes.find(n=>n.s>this.s+1);}
   get join(){return this.route.joins.find(j=>j.s>this.s);}
   get nextLimit(){return this.route.limits.find(l=>l.s>this.s);}
+  neighbour(delta) {
+    return this.cars.find(c=>c.lane===this.lane+delta &&
+      c.z>-(c.truck?30:23) && c.z<(c.truck?39:30));
+  }
   change(delta) {
+    if(delta!==-1&&delta!==1)return;
     const lane=this.lane+delta;
-    if(lane<0||lane>1)return '旁邊是護欄，請留在車道內';
-    if(this.tunnel)return '隧道練習中保持車道';
-    if(this.cars.some(c=>c.lane===lane && c.z>-23 && c.z<30))return '鄰車太近，暫緩變換車道';
-    this.lane=lane; this.signal=1.8;
+    this.nudge=delta;this.nudgeTime=.26;
+    const soon=this.s+this.scale*this.speed/3.6*.92;
+    if(this.tunnel || this.route.tunnel(soon))return '隧道雙白線 · 限車道內微調';
+    if(lane<0||lane>=this.lanes)return '已到'+(delta<0?'最內':'最外')+'側 · 車道內微調';
+    if(Math.abs(laneX(this.lane,this.lanes)-this.x)>1.65 && delta===this.turn)
+      return '換道中，請稍候';
+    const near=this.neighbour(delta);
+    if(near)return (delta<0?'左':'右')+(near.z<0?'後':'前')+'有車 · 暫緩換道';
+    this.lane=lane; this.signal=1.55; this.turn=delta;
+    this.nudgeTime=0;this.nudge=0;
   }
   step(dt,keys,stopAt=this.route.length) {
     dt=clamp(dt,0,.08);
@@ -106,7 +125,16 @@ export class Drive {
     this.elapsed+=dt;
     this.signal=Math.max(0,this.signal-dt);
     this.guard=Math.max(0,this.guard-dt);
-    this.x+=(this.lane*3.6-1.8-this.x)*(1-Math.exp(-3.5*dt));
+    this.nudgeTime=Math.max(0,this.nudgeTime-dt);
+    const held=Number(!!keys.r)-Number(!!keys.l);
+    // Held or short taps can still steer within a marked lane, even where
+    // crossing the line is disallowed. Re-centre when the player lets go.
+    const steer=held || (this.nudgeTime>0?this.nudge:0);
+    const target=laneX(this.lane,this.lanes)+steer*.53;
+    const step=(target-this.x)*(1-Math.exp(-6*dt));
+    this.x+=clamp(step,-5.4*dt,5.4*dt);
+    // Keep the departure lane clear while a player is learning the controls.
+    if(this.s===0 && this.speed===0 && !this.cruise && !keys.gas)return [];
     const old=this.speed,oldS=this.s;
     if(keys.brake||keys.gas)this.cruise=false;
     let acceleration=keys.brake?-8:keys.gas?4.5-old*.015:-.48-old*.004;
@@ -119,7 +147,7 @@ export class Drive {
     let lead;
     for(const c of this.cars) {
       if(c.z<=0 || (lead && c.z>=lead.z))continue;
-      if(c.lane===this.lane || Math.abs(c.lane*3.6-1.8-this.x)<1.8)lead=c;
+      if(c.lane===this.lane || Math.abs(laneX(c.lane,this.lanes)-this.x)<2.35)lead=c;
     }
     this.follow=false;
     if(lead) {
@@ -137,7 +165,7 @@ export class Drive {
     const cap=this.limit;
     // Brake assistance has a hard clearance even on a long frame at top speed.
     if(lead) {
-      const clearance=lead.z+lead.pace*cap/3.6*dt-7;
+      const clearance=lead.z+lead.pace*cap/3.6*dt-(lead.truck?10:7);
       if(advance>clearance) {
         advance=Math.max(0,clearance);
         this.speed=Math.min(this.speed,lead.pace*cap);
@@ -148,8 +176,8 @@ export class Drive {
       const next=c.z+c.pace*cap/3.6*dt-advance;
       // Queue behind a stopped driver outside the chase camera, without
       // stacking all the following vehicles at the same position.
-      const behind=c.z<0 && Math.abs(c.lane*3.6-1.8-this.x)<1.8;
-      c.next=behind?Math.min(-12,next):next;
+      const behind=c.z<0 && Math.abs(laneX(c.lane,this.lanes)-this.x)<2.35;
+      c.next=behind?Math.min(-32,next):next;
     }
     for(const c of this.cars) {
       if(c.z<0) {

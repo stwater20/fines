@@ -1,7 +1,9 @@
 """Refresh the offline game data. python3 tools/freeway_data.py <download-cache> [--fetch]
 The website build only reads the committed snapshot, never calls the APIs.
 """
+from collections import Counter
 import csv
+import xml.etree.ElementTree as ET
 import html
 import json
 import re
@@ -91,6 +93,7 @@ def download(root):
     get(F+"Publish.aspx?cnid=1290",root/"tunnels.html")
     get(F+"publish.aspx?cnid=183&p=6",root/"limits.html")
     get(COAST,root/"coast.json")
+    get("https://tisvcloud.freeway.gov.tw/history/motc20/VD.xml",root/"VD.xml")
     print("Review limits.html, ramp exceptions and junctions against the updated tables before publishing.")
 
 
@@ -194,15 +197,34 @@ def write(path, obj):
     path.write_text(json.dumps(obj,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf8')
 
 
+def lane_counts(root):
+    # A representative, stable number of lanes for the whole course. A VD
+    # measures a single cross section and is not a survey of merge locations.
+    source=ET.parse(root/'VD.xml').getroot()
+    counts={k:Counter() for k in ROADS}
+    for vd in source.find('{*}VDs'):
+        ident=vd.findtext('{*}VDID')
+        match=re.match(r'VD-N(\d+[AH]?)-[NSEW]-[\d.]+-M-',ident)
+        if not match: continue
+        k=match[1].lower()
+        if '高架' in vd.findtext('{*}RoadName') and k=='1': k='1h'
+        if k not in counts: continue
+        lanes=int(vd.findtext('.//{*}ActualLaneNum'))
+        counts[k][lanes]+=1
+    return {k:dict(lanes=min(c,key=lambda v:(-c[v],v)),sampleCount=sum(c.values()),
+                   date=source.findtext('{*}UpdateTime')[:10]) for k,c in counts.items()}
+
+
 def build(root):
     tracks, bores, links = lines(root), tunnels(root), junctions()
+    section=lane_counts(root)
     roads={}
     for k,(page,table,name,dirs) in ROADS.items():
         points=[[m,*p] for m,p in sorted(tracks[k].items())]
         assert points and (k=="1h" or all(0<b[0]-a[0]<=100 for a,b in zip(points,points[1:])))
         write(DEST/(k+'.json'),points)
         stops=facilities(root,page,table)
-        roads[k]=dict(id=k,name=name,number=k.replace('h','高架').replace('a','甲'),dirs=dirs,
+        roads[k]=dict(id=k,name=name,section=section[k],number=k.replace('h','高架').replace('a','甲'),dirs=dirs,
                       first=points[0][0],last=points[-1][0],page=page,stops=stops,
                       limits=LIMITS[k],special=SPECIAL.get(k,[]),tunnels=bores[k],
                       cameras=[],notes=[],links=sorted(links[k]))

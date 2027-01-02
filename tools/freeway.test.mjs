@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Drive, places, point, plan, limitAt, boreAt, transfer, inspect, km} from '../assets/js/freeway/drive.js';
+import {bindControls} from '../assets/js/freeway/controls.js';
+import {laneX} from '../assets/js/freeway/drive.js';
 import {BY_SLUG} from '../assets/js/violations-data.js';
 
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
@@ -181,4 +183,94 @@ test('總覽與十一個路線頁都有獨立標題、canonical、結構化資�
     assert.ok(html.includes('data.gov.tw/dataset/95016'));
   }
   assert.equal(titles.size,12);
+});
+
+function inputRig(){
+  const turns=[],buttons={};
+  let hit;
+  const doc={elementFromPoint:()=>hit};
+  for(const id of ['l','r','brake','gas']){
+    const captured=new Set();
+    buttons[id]={ownerDocument:doc,closest:()=>buttons[id],classList:{toggle(){}},
+      setPointerCapture:pointer=>captured.add(pointer),
+      hasPointerCapture:pointer=>captured.has(pointer)};
+  }
+  const controls=bindControls(buttons,()=>true,d=>turns.push(d));
+  function touch(id,action,pointer,over=id){
+    hit=buttons[over];
+    buttons[id]['on'+action]({pointerId:pointer,button:0,isPrimary:pointer===1,preventDefault(){}});
+  }
+  return {turns,buttons,controls,keys:controls.keys,touch};
+}
+
+test('按著油門，第二指按下立即轉向，放開、滑動與合成 click 不重複換道',()=>{
+  const {turns,buttons,keys,touch}=inputRig();
+  touch('gas','pointerdown',1);touch('l','pointerdown',2);
+  assert.ok(keys.gas && keys.l);
+  assert.deepEqual(turns,[-1]);
+  touch('l','pointermove',2,'r');touch('l','pointermove',2,'r');
+  assert.ok(keys.gas && keys.r && !keys.l);
+  touch('l','pointerup',2);touch('l','lostpointercapture',2);
+  buttons.l.onclick({detail:1});
+  assert.deepEqual(turns,[-1,1]);
+  assert.ok(keys.gas && !keys.r);
+  touch('r','pointerdown',3);touch('r','pointercancel',3);
+  assert.deepEqual(turns,[-1,1,1]);
+  assert.ok(keys.gas && !keys.r);
+  touch('gas','pointerup',1);
+  assert.ok(!keys.gas);
+});
+
+test('A、D、方向鍵與觸控可並用，暫停、取消時解除所有按鍵',()=>{
+  const {controls,turns,keys,touch,buttons}=inputRig();
+  const press=(code,repeat=false)=>controls.down({code,repeat,preventDefault(){}});
+  press('KeyW');press('ArrowLeft');press('ArrowLeft',true);controls.up({code:'ArrowLeft'});
+  press('KeyD');controls.up({code:'KeyD'});press('KeyA');controls.up({code:'KeyA'});
+  press('ArrowRight');touch('gas','pointerdown',1);controls.up({code:'KeyW'});
+  assert.ok(keys.r && keys.gas);
+  controls.release();assert.ok(!Object.values(keys).some(Boolean));
+  buttons.l.onclick({detail:0});
+  assert.deepEqual(turns,[-1,1,-1,1,-1]);
+});
+
+test('圓山起步等待後可向兩側換道，按一下只移一格並自動回正',()=>{
+  for(const dir of [-1,1]){
+    const t=new Drive(plan(roads[1],23000,41000));
+    assert.equal(t.lanes,3);assert.equal(t.lane,1);
+    for(let i=0;i<400;i++)t.step(.08,{});
+    assert.equal(t.change(dir),undefined);
+    t.step(.016,{});assert.ok(t.x*dir>0);
+    for(let i=0;i<24;i++)t.step(.08,{});
+    assert.ok(Math.abs(t.x-laneX(1+dir,3))<.001);
+    assert.equal(t.turn,dir);
+    assert.equal(t.change(-dir),undefined);
+    for(let i=0;i<24;i++)t.step(.08,{});
+    assert.ok(Math.abs(t.x)<.001);
+  }
+});
+
+test('雪隧、護欄和鄰車受限時能微調車身，不跨線也不延遲換道',()=>{
+  const t=new Drive(plan(roads[5],14000,30000));
+  const x=t.x;
+  assert.match(t.change(1),/最外/);
+  t.step(.08,{r:true});assert.ok(t.x>x);
+  t.cars=[{lane:0,z:-7,pace:1}];
+  assert.match(t.change(-1),/左後有車/);
+  t.s=2000;assert.match(t.change(-1),/隧道/);
+  for(let i=0;i<20;i++)t.step(.08,{l:true});
+  assert.equal(t.lane,1);assert.ok(x-t.x>.48 && x-t.x<.56);
+  for(let i=0;i<20;i++)t.step(.08,{});
+  assert.ok(Math.abs(t.x-x)<.001);
+  assert.equal(t.signal,0);
+});
+
+test('各路線使用高公局主線代表車道數，所有車流均在車道內',()=>{
+  for(const r of lines) {
+    const t=new Drive(plan(r,r.first,r.last));
+    assert.ok(r.section.sampleCount>0 && [2,3,4].includes(r.section.lanes));
+    assert.ok(t.cars.every(c=>c.lane>=0&&c.lane<t.lanes));
+  }
+  assert.equal(roads[2].section.lanes,4);
+  assert.equal(roads[5].section.lanes,2);
+  assert.ok(read('freeway/index.html').includes('data.gov.tw/dataset/37661'));
 });

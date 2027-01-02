@@ -329,7 +329,7 @@ def build_home():
     ld = [{
         "@context": "https://schema.org", "@type": "WebSite", "name": SITE_NAME, "alternateName": SITE_EN,
         "url": BASE_URL + "/", "inLanguage": "zh-TW", "description": desc,
-        "publisher": PUBLISHER, "author": AUTHOR, "datePublished": PUBLISHED, "dateModified": max(REVIEWED, distance.CHECKED, ONLINE_RELEASE, freeway.UPDATED),
+        "publisher": PUBLISHER, "author": AUTHOR, "datePublished": PUBLISHED, "dateModified": max(REVIEWED, distance.CHECKED, ONLINE_RELEASE, freeway.PUBLISHED),
     }, dict(PUBLISHER, **{"@context": "https://schema.org"}), {
         "@context": "https://schema.org", "@type": "VideoGame", "name": SITE_NAME, "url": BASE_URL + "/play/",
         "genre": ["Driving", "Open world", "Educational"], "gamePlatform": "Web browser", "playMode": ["SinglePlayer", "MultiPlayer"],
@@ -1056,7 +1056,7 @@ def build_404():
 
 def build_notices():
     for slug, (name, kicker, intro, sections) in NOTICES.items():
-        updated = max(REVIEWED, ONLINE_RELEASE, freeway.UPDATED) if slug in ('game-rules', 'privacy') else REVIEWED
+        updated = max(REVIEWED, ONLINE_RELEASE, freeway.PUBLISHED) if slug in ('game-rules', 'privacy') else REVIEWED
         path = f"/{slug}/"
         related = "".join(f'<a href="../{key}/">{info[0]}</a>' for key, info in NOTICES.items() if key != slug)
         copy = "".join(f'<section><h2>{e(heading)}</h2><p>{text}</p></section>' for heading, text in sections)
@@ -1090,7 +1090,9 @@ def build_sitemap():
     stamps = {u: f"<lastmod>{distance.CHECKED}</lastmod>" for u in changed}
     for u in ("/", "/play/", "/privacy/", "/game-rules/"):
         stamps[u] = f"<lastmod>{ONLINE_RELEASE}</lastmod>"
-    for u in [*freeway.PATHS, "/", "/game-rules/", "/privacy/", "/violations/highway-speed/", "/violations/severe-speeding/", "/violations/following-distance/", "/violations/highway-lane-change/"]:
+    for u in ["/", "/game-rules/", "/privacy/", "/violations/highway-speed/", "/violations/severe-speeding/", "/violations/following-distance/", "/violations/highway-lane-change/"]:
+        stamps[u] = f"<lastmod>{freeway.PUBLISHED}</lastmod>"
+    for u in freeway.PATHS:
         stamps[u] = f"<lastmod>{freeway.UPDATED}</lastmod>"
     items = "\n".join(f"  <url><loc>{BASE_URL}{u}</loc>{stamps.get(u, '')}</url>" for u in urls)
     write("sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{items}\n</urlset>\n')
