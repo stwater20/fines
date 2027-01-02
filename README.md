@@ -320,7 +320,7 @@ node --test tools/*.test.mjs
 
 ## 致謝
 
-- [three.js](https://threejs.org/)（MIT）
+- [three.js](https://threejs.org/) r160 的 ES module 壓縮版及遊戲使用的附加模組由本站提供，依 [MIT 授權](assets/vendor/three-0.160.0/LICENSE.txt) 隨附。更新版本時請一併更新版本目錄和 `tools/freeway.py` 的 `THREE_PATH`。
 - 信義區地圖資料 © [OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)，`assets/data/xinyi.json` 以 [ODbL](https://opendatacommons.org/licenses/odbl/) 授權
 - [jf 粉圓 Huninn](https://fonts.google.com/specimen/Huninn) 與 [Noto Sans TC](https://fonts.google.com/noto/specimen/Noto+Sans+TC)（SIL Open Font License）
 - [Shields.io](https://shields.io/) 徽章

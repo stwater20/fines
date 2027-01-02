@@ -838,8 +838,8 @@ def game_head(folder="game"):
     """Import map and styles shared by the pages that run the game."""
     # A new entry URL alone would leave relative imports (including the HUD and car)
     # cached independently. Map their fully resolved local URLs as well.
-    three = "https://cdn.jsdelivr.net/npm/three@0.160.0/"
-    imports = {"three": three + "build/three.module.js", "three/addons/": three + "examples/jsm/"}
+    three = "../" + freeway.THREE_PATH
+    imports = {"three": three + "three.module.min.js", "three/addons/": three + "addons/"}
     modules = sorted((Path(ROOT) / "assets/js" / folder).glob("*.js"))
     paths = [f"assets/js/{folder}/{m.name}" for m in modules]
     css = f'<link rel="stylesheet" href="../{asset("assets/css/street.css")}">' if folder == "game" else ""
@@ -850,7 +850,7 @@ def game_head(folder="game"):
     for path in paths:
         imports["../" + path] = "../" + asset(path)
     return f"""<script type="importmap">{json.dumps({"imports": imports}, separators=(",", ":"))}</script>
-<link rel="modulepreload" href="{three}build/three.module.js" crossorigin>
+<link rel="modulepreload" href="{three}three.module.min.js" crossorigin>
 <link rel="modulepreload" href="../{asset(f"assets/js/{folder}/main.js")}">
 <link rel="stylesheet" href="../{asset(f"assets/css/{folder}.css")}">
 {css}

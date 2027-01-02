@@ -11,6 +11,7 @@ PATHS=['/freeway/']+['/freeway/'+k+'/' for k in ROADS]
 CAMERAS=sum(len(r['cameras']) for r in ROADS.values())
 MAIN='https://www.freeway.gov.tw/Publish.aspx?cnid='
 DATASET='https://data.gov.tw/dataset/'
+THREE_PATH='assets/vendor/three-0.160.0/'
 GAME_LIBS='sky audio vehicles models kit fleet vehicle-finish env toon trim street-protocol quality casebook street-data share conditions'.split()
 
 
@@ -134,7 +135,7 @@ def build(head,nav,footer,write,asset,crumbs,breadcrumb,base):
             docs.append({"@context":"https://schema.org","@type":"ItemList","itemListElement":[
                 {"@type":"ListItem","position":i,"name":name(q),"url":base+'/freeway/'+k+'/'} for i,(k,q) in enumerate(ROADS.items(),1)]})
         modules=['game/'+f for f in GAME_LIBS]+['violations-data','freeway/main','freeway/scene','freeway/drive','freeway/controls','freeway/surface','freeway/scenery','freeway/signs','freeway/architecture','freeway/traffic','freeway/cabin','freeway/weather','freeway/tunnel','freeway/rearview']
-        imports={'three':'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'}
+        imports={'three':prefix+THREE_PATH+'three.module.min.js'}
         for m in modules:
             url='assets/js/'+m+'.js'
             imports[prefix+url]=prefix+asset(url)
