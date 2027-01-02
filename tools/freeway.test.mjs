@@ -3,12 +3,32 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Drive, places, point, plan, limitAt, boreAt, transfer, inspect, km} from '../assets/js/freeway/drive.js';
 import {bindControls} from '../assets/js/freeway/controls.js';
-import {laneX} from '../assets/js/freeway/drive.js';
+import {laneX, guidanceDistance, decodeJourney, journeyLink} from '../assets/js/freeway/drive.js';
 import {BY_SLUG} from '../assets/js/violations-data.js';
 
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const load=k=>JSON.parse(read('assets/data/freeway/'+k+'.json'));
 const roads=load('roads'), lines=Object.values(roads);
+test('行程連結在各國道與反方向還原相同起訖點、畫面和比例',()=>{
+  for(const r of lines)for(const course of twoWays(r)){
+    const href=journeyLink('https://example.org/site/freeway/1/',course,1,'cabin','rain');
+    const url=new URL(href);
+    assert.equal(url.pathname,'/site/freeway/'+r.id+'/');
+    assert.equal(url.hash,'#fw-form');
+    assert.deepEqual(decodeJourney(url.search),{section:[course.start,course.end],scale:1,period:'rain',view:'cabin'});
+  }
+  for(const query of ['', '?from=&to=3', '?to=10&scale=100', '?from=1&to=-5&view=constructor&period=foo']){
+    assert.deepEqual(decodeJourney(query),{section:null,scale:10,view:'chase',period:'day'});
+  }
+});
+
+test('座艙與路線指示共用顯示精度，接近交流道不顯示零米',()=>{
+  assert.equal(guidanceDistance(852.01),'860 m');
+  assert.equal(guidanceDistance(990),'990 m');
+  assert.equal(guidanceDistance(999),'1.0 km');
+  assert.equal(guidanceDistance(1.23),'10 m');
+});
+
 const twoWays=r=>[plan(r,r.first,r.last),plan(r,r.last,r.first)];
 
 test('十條國道與國一高架的樁位、練習地標、隧道均在該線里程範圍內',()=>{

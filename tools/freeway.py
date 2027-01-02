@@ -92,8 +92,11 @@ def dashboard():
     return """<section id="fw-game" aria-label="國道駕駛" hidden>
     <canvas id="road" aria-label="國道三維駕駛畫面"></canvas>
     <div class="fw-hud">
-      <div class="fw-course"><b id="fw-road"></b><span id="fw-km"></span><progress id="fw-progress" max="1"></progress></div>
-      <div class="fw-guide"><b id="fw-next"></b><span id="fw-distance"></span></div>
+      <div class="fw-nav">
+        <div class="fw-course"><b id="fw-road"></b><span id="fw-km"></span></div>
+        <div class="fw-guide"><b id="fw-next"></b><span id="fw-distance"></span></div>
+        <progress id="fw-progress" max="1" aria-label="行程進度"></progress>
+      </div>
       <button id="fw-pause" aria-label="暫停與行程">Ⅱ</button>
       <div id="fw-alert" role="status"></div>
       <button id="fw-join" hidden></button>
@@ -103,7 +106,7 @@ def dashboard():
       <div id="fw-turn" role="status"></div><div id="fw-lanes" aria-hidden="true"></div>
       <div class="fw-pads">
         <div><button id="fw-l" aria-label="向左換道">←</button><button id="fw-r" aria-label="向右換道">→</button></div>
-        <div class="fw-mid"><button id="fw-view">視角</button><button id="fw-cruise" aria-pressed="false">巡航</button></div>
+        <div class="fw-mid"><button id="fw-view" title="切換跟車、座艙、車頭視角（V）">視角</button><button id="fw-cruise" aria-pressed="false">巡航</button></div>
         <div><button id="fw-brake">煞車</button><button id="fw-gas">油門</button></div>
       </div>
     </div><div id="fw-sheet" hidden><div role="dialog" aria-modal="true" aria-labelledby="fw-caption"></div></div>
@@ -119,8 +122,8 @@ def build(head,nav,footer,write,asset,crumbs,breadcrumb,base):
         line=name(r)
         path='/freeway/'+(key+'/' if key else '')
         title=(line+' '+r['name']+'｜速限、交流道里程與固定測速照相' if key else '台灣高速公路地圖｜全台國道速限、交流道與測速照相模擬')+'｜罰單物語'
-        desc=(f"{long_name(r)}從{r['stops'][0][1]}到{terminal(r)}，查看{r['name']}各路段速限、交流道里程與固定式測速資料。選擇行駛方向，開車練習遵守速限。"
-              if key else f"全台高速公路 3D 駕駛遊戲。從台灣國道地圖選起訖點，沿高公局里程樁路線行駛，練習通過雪山隧道和 {CAMERAS} 筆分向固定測速點。可查各國道速限、交流道與服務區。")
+        desc=(f"{long_name(r)}從{r['stops'][0][1]}到{terminal(r)}，查看{r['name']}各路段速限、交流道里程與固定式測速資料。選擇行駛方向和時段，在 3D 座艙中練習跟車與遵守速限。"
+              if key else f"全台高速公路 3D 駕駛遊戲。從台灣國道地圖選起訖點，以跟車或座艙視角體驗日間與雨夜駕駛，沿高公局里程樁路線行駛，練習通過雪山隧道和 {CAMERAS} 筆分向固定測速點。可查各國道速限、交流道與服務區。")
         chain=[('首頁','/'),('全台高速公路','/freeway/')]
         if key:chain.append((line,path))
         docs=[breadcrumb(chain),{"@context":"https://schema.org","@type":"VideoGame","name":"罰單物語・"+(line if key else '全台高速公路'),
@@ -130,7 +133,7 @@ def build(head,nav,footer,write,asset,crumbs,breadcrumb,base):
         if not key:
             docs.append({"@context":"https://schema.org","@type":"ItemList","itemListElement":[
                 {"@type":"ListItem","position":i,"name":name(q),"url":base+'/freeway/'+k+'/'} for i,(k,q) in enumerate(ROADS.items(),1)]})
-        modules=['game/'+f for f in GAME_LIBS]+['violations-data','freeway/main','freeway/scene','freeway/drive','freeway/controls','freeway/surface','freeway/scenery','freeway/signs']
+        modules=['game/'+f for f in GAME_LIBS]+['violations-data','freeway/main','freeway/scene','freeway/drive','freeway/controls','freeway/surface','freeway/scenery','freeway/signs','freeway/architecture','freeway/traffic','freeway/cabin','freeway/weather','freeway/tunnel','freeway/rearview']
         imports={'three':'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'}
         for m in modules:
             url='assets/js/'+m+'.js'
@@ -171,18 +174,25 @@ def build(head,nav,footer,write,asset,crumbs,breadcrumb,base):
 </div>
 <div class="fw-zoom"><span id="fw-summary" aria-live="polite"></span>
 <label><select id="fw-scale" aria-label="里程比例"><option value="10">縮程 ×10</option><option value="1">原里程 ×1</option></select></label></div>
-<fieldset class="fw-period"><legend>行駛時段</legend>
+<fieldset class="fw-period"><legend>時段與天候</legend>
 <label><input type="radio" name="period" value="day" checked><span>日間</span></label>
 <label><input type="radio" name="period" value="dusk"><span>黃昏</span></label>
-<label><input type="radio" name="period" value="night"><span>夜間</span></label></fieldset>
-<button id="fw-start" disabled>載入路線中…</button>
+<label><input type="radio" name="period" value="night"><span>夜間</span></label>
+<label><input type="radio" name="period" value="rain"><span>雨夜</span></label></fieldset>
+<fieldset class="fw-period fw-camera"><legend>駕駛視角</legend>
+<label><input type="radio" name="camera" value="chase" checked><span>跟車</span></label>
+<label><input type="radio" name="camera" value="cabin"><span>座艙</span></label>
+<label><input type="radio" name="camera" value="front"><span>車頭</span></label></fieldset>
+<div class="fw-depart"><button id="fw-start" disabled>載入路線中…</button>
+<button type="button" id="fw-copy" aria-label="複製行程連結" title="複製行程連結" disabled>
+<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 .5l3-3a5 5 0 0 0-7-7L11 5M14 11a5 5 0 0 0-7-.5l-3 3a5 5 0 0 0 7 7l2-1.5"/></svg>複製</button></div>
 </form>
 <p id="fw-msg" role="status">方向鍵或觸控駕駛，可開啟自動跟車巡航。</p>
 <noscript>請啟用 JavaScript 開車。各線里程與速限可直接閱讀。</noscript>
 </div></div>
 <div class="fw-info" id="fw-info">{total}
 <section><h2>怎麼玩國道駕駛？</h2>
-<p>選起點、終點，交換兩地即可反向。按住油門或 W 加速，煞車或 S 減速，按左右鍵或 A、D 換道，手機按住油門時可用另一指轉向。遇到雙白線、護欄或鄰車時可在車道內微調，放開回正。方向鍵的橘色圓點表示該側有車。C 巡航跟車，V 切換視角，Esc 暫停。接近可轉接的系統交流道時，按「轉接」選擇接續路線。</p>
+<p>選起點、終點，交換兩地即可反向。「複製」可分享相同路段、比例、天候和視角。按住油門或 W 加速，煞車或 S 減速，按左右鍵或 A、D 換道，手機按住油門時可用另一指轉向。遇到雙白線、護欄或鄰車時可在車道內微調，放開回正。方向鍵的橘色圓點表示該側有車，車道圖下緣的橘線表示後車接近。C 巡航跟車，V 或「視角」依序切換跟車、座艙與車頭。寬螢幕標準畫質下，座艙可從後視鏡觀察後車。按 Esc 或右上角暫停，可切換日間、黃昏、夜間與雨夜，或開啟流暢模式，減少遠景與倒影。接近可轉接的系統交流道時，按「轉接」選擇接續路線。</p>
 <p>縮程模式把道路距離縮成十分之一，速限和里程牌仍按原資料。每次通過同方向固定測速點，遊戲按儀表速度判定，超速會收到模擬罰單，金額取遊戲圖鑑的罰鍰區間下限。可在晴空市「互動」查看週報與證據。</p>
 <p><a href="{prefix}violations/highway-speed/">國道超速罰多少</a>　<a href="{prefix}violations/severe-speeding/">嚴重超速</a>　<a href="{prefix}guides/hsuehshan-tunnel/">雪山隧道速限</a>　<a href="{prefix}play/?mode=tunnel">雪隧車距挑戰</a></p></section>
 <section><h2>資料來源與模擬範圍</h2>
@@ -190,7 +200,7 @@ def build(head,nav,footer,write,asset,crumbs,breadcrumb,base):
 <p><a href="{DATASET}13940">國道公路警察局固定測速清冊</a>於 2026 年 7 月 20 日列出 177 筆，扣除台 2 己線 1 筆、匝道 3 筆與速限待核對 3 筆，採用 {CAMERAS} 筆。另比對<a href="{DATASET}7320">測速執法設置點</a>。速限依<a href="{MAIN}183&amp;p=6">主要路段表</a>，隧道分向依<a href="{MAIN}1290">隧道里程表</a>。</p>
 <p>車道數依<a href="{DATASET}37661">高速公路局車輛偵測器靜態資料</a>（{r['section']['date']}）整理。各線取雙向主線測站最常見的實際車道數，固定為遊戲中每一方向的車道數。{'本線共取 '+str(r['section']['sampleCount'])+' 筆，模擬單向 '+str(r['section']['lanes'])+' 車道。' if key else ''}遊戲統一以雙白線練習隧道內保持車道，實際依各隧道標線行駛。</p>
 <p>國道一號圓山段以<a href="https://authority.dila.edu.tw/place/search.php?code=PL000000059490">圓山飯店位置</a>安排地標。國道三號<a href="https://www.freeway.gov.tw/Southernarchives/publish.aspx?NID=3332&amp;P=12895">高屏溪斜張橋</a>採 386.038K 到 386.554K，按遊戲比例調整塔高與跨距。</p>
-<p>起訖地標供模擬定位，不代表可在該處上下國道。國道主線的彎道有平滑處理。沿線建築、橋梁、植被、車流、車道配置、時段光線、號誌和轉接過場為遊戲示意，未還原實際匝道線形或即時路況。請勿用於導航或預測執法。實際行車依現場標誌、管制和<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=K0040012">政府現行法規</a>。</p>
+<p>起訖地標供模擬定位，不代表可在該處上下國道。國道主線的彎道有平滑處理。沿線建築、橋梁、植被、車流、車道配置、天候、時段光線、號誌和轉接過場為遊戲示意，未還原實際匝道線形或即時路況。請勿用於導航或預測執法。實際行車依現場標誌、管制和<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=K0040012">政府現行法規</a>。</p>
 <p>交通部高速公路局、內政部警政署及國道公路警察局開放資料，依<a href="https://data.gov.tw/license">政府資料開放授權條款第 1 版</a>整理。台灣本島輪廓取自 <a href="https://www.naturalearthdata.com/">Natural Earth</a>。</p></section>
 </div></div></main>
 {footer(prefix)}

@@ -61,8 +61,16 @@ export function signs(scene){
     const spacing=100*scale;
     const m=(Math.floor(trip.position/spacing*route.sign)+1)*route.sign*spacing;
     const a=(m-trip.position)*route.sign/scale;
+    const change=trip.nextLimit;
+    const start=(trip.s/scale<36);
+    const ahead=start?36-trip.s/scale:change?(change.s-trip.s)/scale:Infinity;
     if(m>=r.first&&m<=r.last) {
-      const x=w+(route.tunnel(trip.s+a*scale)?.93:1.56);
+      // A blue kilometre post can sit at the same station as a regulatory
+      // sign or camera, especially at 10×. Put the post on the median then.
+      const median=Math.abs(route.along(m)/scale-36)<14 ||
+        route.limits.some(c=>Math.abs(c.s-route.along(m))<14*scale) ||
+        route.cameras.some(c=>Math.abs(c.m-m)<12*scale);
+      const x=median?-w-.85:w+(route.tunnel(trip.s+a*scale)?.93:1.56);
       marker(pos(a),x,1.98,1.42,1.11,r.id+':'+m,g=>{
         board(g,0,0,256,200,'#10538f');
         plum(g,68,56,45,number(r));
@@ -71,9 +79,6 @@ export function signs(scene){
       });
       box(pos(a+.11),x,1,.085,1.9,.09,0xd0d1cf);
     }else marker(null);
-    const change=trip.nextLimit;
-    const start=(trip.s/scale<36);
-    const ahead=start?36-trip.s/scale:change?(change.s-trip.s)/scale:Infinity;
     if(ahead<245 && ahead>1) {
       const limit=start?trip.limit:change.limit;
       speed(pos(ahead),w+1.48,2.44,1.36,1.36,limit,g=>speedMax(g,100,100,99,limit));
