@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 120">
+  <defs>
+    <path id="block" d="M0 88V63h6V51h18v21h7V43h6v-4h8v4h5v25h14V56h22v17h8v-9h14V47h20v18h8v-8h12v11h12v20Z"/>
+    <path id="lamp" d="M0 89V52l5-4h13" fill="none" stroke="#242632" stroke-width="2.5"/>
+    <g id="tier">
+      <path fill="#363b4b" d="M-12 0h24l-2 7h-20Z"/>
+      <path fill="#606675" d="M-12 0h7v7h-5Z"/>
+      <path stroke="#1c1f2a" stroke-width="1.6" d="M-12 0h24"/>
+    </g>
+    <g id="wheel">
+      <circle r="10" fill="#090a0e"/>
+      <circle r="6.8" fill="#2d303c" stroke="#d8dae1" stroke-width="1.4"/>
+      <path d="M0 0v-6m0 6 5.8-2M0 0l3.5 5M0 0l-3.5 5M0 0l-5.8-2" stroke="#b2b8c5" stroke-width="1.7"/>
+      <circle r="2" fill="#15151a"/>
+    </g>
+    <linearGradient id="beam">
+      <stop stop-color="#fffbc5" stop-opacity=".72"/>
+      <stop offset="1" stop-color="#fffbc5" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="asphalt" x2="0" y2="1">
+      <stop stop-color="#242631"/>
+      <stop offset="1" stop-color="#111117"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Distant hills and rooftops -->
+  <path fill="#d7d9de" d="M0 46 48 33l90 19 63-10 77 14 77-25 25 3 65-16 51 18 20-3 84 21 66-14 54 18 103-11 71 20 108-25 64 9 88-17 26 3 46-13 95 28 60-10 106 10 86-21 77 15v42H0Z"/>
+  <g fill="#a5aab5">
+    <use href="#block" x="0"/>
+    <use href="#block" transform="translate(160 -9) scale(1 1.2)"/>
+    <use href="#block" transform="translate(320 -32) scale(1.5 1.4)"/>
+    <use href="#block" x="560"/>
+    <use href="#block" transform="translate(720 16) scale(1 .85)"/>
+    <use href="#block" x="880"/>
+    <use href="#block" transform="translate(1040 -25) scale(1 1.3)"/>
+    <use href="#block" x="1200"/>
+    <use href="#block" transform="translate(1360 -20) scale(1.5 1.3)"/>
+  </g>
+
+  <!-- Taipei 101 -->
+  <g transform="translate(896)">
+    <path fill="#363b4b" d="M-1 4h2v9h4v6h3v4H-8v-4h3v-6h4ZM-9 74H9l5 14h-28Z"/>
+    <circle cy="4" r="1.8" fill="#ee4646"/>
+    <use href="#tier" y="22"/><use href="#tier" y="29"/>
+    <use href="#tier" y="36"/><use href="#tier" y="43"/>
+    <use href="#tier" y="50"/><use href="#tier" y="57"/>
+    <use href="#tier" y="64"/><use href="#tier" y="71"/>
+    <path stroke="#ffe17d" stroke-width="1.5" d="M-2 25h5m-5 14h8m-8 7h4m-4 14h6m-6 7h8"/>
+  </g>
+  <path fill="#414555" d="M0 61H28V43H59V72H76V57H115V75H170V57H200V66H232V36H240V30H255V36H264V70H285V59H312V80H362V68H388V51H413V61H427V36H449V66H488V55H506V70H552V43H574V65H592V55H620V68H638V77H683V63H704V36H718V32H724V36H733V74H784V62H811V73H824V53H850V70H862V78H925V59H942V44H964V76H1005V64H1043V51H1062V39H1086V69H1124V52H1150V72H1210V61H1236V43H1254V39H1262V43H1267V70H1306V58H1325V76H1343V49H1391V62H1404V37H1415V31H1424V37H1437V71H1490V58H1528V66H1557V46H1581V61H1600V88H0Z"/>
+  <path stroke="#ffdb81" stroke-width="2.5" d="M34 51h6m4 0h9M34 59h6M95 63h12M179 66h8M238 43h19M238 50h7m4 0h8M248 63h9M397 58h10M432 46h6M432 53h12M496 63h5M556 52h12M556 59h5M600 64h8M710 45h6m4 0h6M710 52h9M828 61h7m4 0h7M828 68h7M947 53h12M947 60h6M1069 47h8M1130 59h12M1243 51h7M1243 58h13M1350 57h6M1410 45h10M1410 53h20M1562 53h8"/>
+  <path fill="#262834" d="M0 75H97V65H129V81H193V72H236V81H370V75H435V64H466V73H582V79H641V68H664V76H744V71H780V77H837V73H861V80H915V72H960V60H969V76H1081V65H1116V74H1235V81H1322V64H1345V73H1389V79H1447V71H1475V63H1522V75H1600V90H0Z"/>
+  <use href="#lamp" x="139"/><use href="#lamp" x="337"/>
+  <use href="#lamp" x="644"/><use href="#lamp" x="979"/>
+  <use href="#lamp" x="1162"/><use href="#lamp" x="1470"/>
+
+  <!-- Road and coupe -->
+  <path fill="url(#asphalt)" d="M0 86h1600v34H0Z"/>
+  <path stroke="#686977" stroke-width="2" d="M0 86h1600"/>
+  <path stroke="#9698a3" stroke-width="2" stroke-dasharray="25 39" d="M0 106h1600"/>
+  <g transform="translate(679 59)">
+    <ellipse cx="60" cy="41" rx="69" ry="3" fill="#090a0e"/>
+    <path fill="url(#beam)" d="M113 24 194 13v29l-81-14Z"/>
+    <path stroke="#ff5447" stroke-width="2" d="M-32 19H7"/>
+    <path stroke="#ffd42b" d="M-56 25h51m-23 5h25"/>
+    <path fill="#0d0e14" d="M3 15 0 9h17v3h-7l3 4 63 2 41 9v8l-10 3H14L2 34Z"/>
+    <path fill="#ffda19" stroke="#191916" stroke-width="1.5" d="M4 16 21 13 40 4Q46 1 65 3L88 15l24 5 6 6-2 4 3 4-10 1Q110 19 97 19T85 35H37Q38 19 25 19T13 35L1 32l-1-6 3-4Z"/>
+    <path fill="#1f2432" d="M27 14 44 6l6-.5-4 9Zm24 .5 3-9H64L82 15Z"/>
+    <path fill="#818b9c" d="M64 5.5 82 15h-7ZM41 13l4-6 4-1-3 7Z"/>
+    <path fill="#e89800" d="M35 19 81 21 44 25l38 3-1 4H39Z"/>
+    <path fill="#17181d" d="m36 19 13 1-7 7ZM73 12h8l-3 5h-5Zm38 17 7-2-2 5h-4Z"/>
+    <path fill="#fffdf2" d="M103 21 113 22l4 4h-7Z"/>
+    <path fill="#ff4137" d="m3 17 14 1-7 4H3Z"/>
+    <use href="#wheel" x="25" y="31"/><use href="#wheel" x="97" y="31"/>
+  </g>
+</svg>

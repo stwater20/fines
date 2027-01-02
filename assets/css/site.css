@@ -126,9 +126,9 @@ html:has(> body.site) {
 }
 .site :is(p, dd, td) > a:not([class]):hover,
 .site .q-act > a:not([class]):hover { color: var(--link-deep); text-decoration-color: currentColor; }
-/* text links on washi / tinted panels (footer, note, ticket stub) use the deeper tone for AA */
-.site :is(.foot p, .note, .ticket-r dd) > a:not([class]) { color: var(--link-deep); text-decoration-color: rgba(26, 74, 158, .42); }
-.site :is(.foot p, .note, .ticket-r dd) > a:not([class]):hover { color: #1B315E; text-decoration-color: currentColor; }
+/* Text links on tinted panels use the deeper tone for AA. */
+.site :is(.note, .ticket-r dd) > a:not([class]) { color: var(--link-deep); text-decoration-color: rgba(26, 74, 158, .42); }
+.site :is(.note, .ticket-r dd) > a:not([class]):hover { color: #1B315E; text-decoration-color: currentColor; }
 .site :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
 .site main { display: block; }
 .site .center { text-align: center; }
@@ -667,45 +667,117 @@ html:has(> body.site) {
 .site .notfound .cta { margin: 0; }
 
 /* =====================================================================
-   Footer — asphalt edge with a zebra crossing and signal heads
+   Footer
    ===================================================================== */
 .site .foot {
-  position: relative; isolation: isolate;
-  margin-top: 112px; padding: 92px 20px calc(40px + env(safe-area-inset-bottom));
-  text-align: center; font-size: 15px; line-height: 1.9; color: var(--ink-2);
-  background: linear-gradient(180deg, var(--paper-2), var(--washi));
-  border-top: 0;
+  --rule: #ffffff24;
+  --accent: #ffe137;
+  --scene-height: clamp(84px, 8vw, 120px);
+  position: relative; margin-top: calc(var(--scene-height) + 32px);
+  padding: 36px max(5vw, env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(5vw, env(safe-area-inset-left));
+  color: #b6b6c3; background: #111117;
+  font-size: 14px; line-height: 1.6; letter-spacing: .015em;
 }
-.site .foot::before {   /* road edge: asphalt strip with a double yellow centre line */
-  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 40px; z-index: -1; pointer-events: none;
-  background: linear-gradient(180deg, transparent 17px, #FFC21A 17px 19px, transparent 19px 21px, #FFC21A 21px 23px, transparent 23px), #2B3345;
+.site .foot::before {
+  content: ""; position: absolute; inset: auto 0 100%; height: var(--scene-height);
+  background: url("../img/footer-road.svg") center bottom / auto 100% repeat-x;
+  pointer-events: none;
 }
-.site .foot::after {   /* zebra crossing in the middle */
-  content: ""; position: absolute; left: 50%; top: 6px; width: 260px; height: 28px; margin-left: -130px; z-index: -1; pointer-events: none;
-  background: repeating-linear-gradient(90deg, #F4F6FA 0 18px, #2B3345 18px 36px);
+.site .foot-inner { max-width: 1280px; margin: auto; }
+.site .foot-main {
+  display: grid; grid-template-columns: 1.08fr .88fr 1.04fr;
+  gap: clamp(28px, 5vw, 84px); padding-bottom: 30px;
 }
-.site .foot-lts { position: absolute; top: 40px; left: 50%; display: flex; align-items: flex-start; gap: 300px; transform: translateX(-50%); }
-.site .f-lt { display: block; width: 26px; }
-.site .f-lt:nth-child(2) { display: none; }
-.site .foot-brand { display: inline-flex; align-items: center; gap: 12px; color: var(--ink); }
-.site .foot-brand svg { width: 42px; height: 42px; transform: rotate(-7deg); filter: drop-shadow(0 2px 4px rgba(255, 183, 0, .2)); }
-.site .foot-brand span { font: 400 26px/1 var(--head); letter-spacing: .1em; }
-.site .foot-brand small { font: 700 11px/1 var(--sans); letter-spacing: .34em; color: var(--ink-2); }
-.site .foot p { max-width: 40em; margin: 18px auto 0; }
-.site .foot-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 24px auto 0; }
-.site .foot-links a {
-  display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px;
-  font-weight: 500; color: var(--ink);
-  background: var(--glass);
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-edge); box-shadow: var(--glass-hi), 0 4px 12px rgba(35, 61, 116, .1);
-  transition: transform .2s var(--ease), background-color .2s;
+.site .foot-brand { display: grid; align-content: start; justify-items: start; }
+.site .foot .brand { --acid: var(--accent); font-size: 24px; margin: 0; }
+.site .foot .brand small { display: block; }
+.site .foot-st, .site .foot-actions a, .site .foot-links a, .site .foot-copy a {
+  display: inline-flex; gap: 8px; align-items: center; min-height: 44px; color: inherit;
 }
-.site .foot-links a:hover { transform: translateY(-1px); background: rgba(255, 255, 255, .85); }
-.site .foot-links a:focus-visible { outline: none; box-shadow: var(--ring); }
-.site .foot p.foot-copy { margin-top: 20px; max-width: none; font-size: 14px; letter-spacing: .06em; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 4px; }
-.site .foot-copy > span { white-space: nowrap; }
-.site .foot-copy > span + span::before { content: "·"; margin: 0 8px 0 4px; opacity: .6; }
+.site .foot-st { gap: 5px; }
+.site .foot-st .i { width: 18px; height: 18px; }
+.site .foot-actions { display: flex; gap: 10px; margin-top: 19px; }
+.site .foot-actions a {
+  justify-content: center; padding: 6px 12px; background: #ffffff0c; border: 1px solid #ffffff38;
+  border-radius: 6px; color: #f2f2f6; font-weight: 700; white-space: nowrap;
+}
+.site .foot-actions svg { width: 18px; height: 18px; flex: none; }
+.site .gh-n:not([hidden]) {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--accent);
+}
+.site .gh-n svg { width: 14px; height: 14px; fill: currentColor; }
+.site .foot-links {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px; align-content: start; color: #e1e1eb;
+}
+.site .foot-head {
+  grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 0 8px; margin-bottom: 6px;
+}
+.site .foot-head h2 {
+  display: flex; align-items: center; gap: 10px; margin: 0;
+  font-size: 18px; letter-spacing: .025em; color: white;
+}
+.site .foot-head h2::before {
+  content: ""; width: 4px; height: 1em; transform: skew(-12deg); background: var(--accent);
+}
+.site .foot-head a { gap: 4px; font-weight: 700; color: var(--accent); }
+.site .foot-head .i, .site .foot-copy .i { width: 16px; height: 16px; }
+.site .foot :is(.foot-head, .foot-copy) a[target] .i { margin-right: 2px; transform: rotate(-45deg); }
+.site .foot-links > a { font-size: 15px; font-weight: 500; }
+.site .foot-links > a svg { width: 18px; height: 18px; flex: none; color: #a3a5b7; }
+.site .foot-info, .site .foot-copy {
+  display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--rule);
+}
+.site .foot-info { padding-block: 20px; gap: 32px; }
+.site .foot-info p { margin: 0; max-width: 45em; line-height: 1.8; text-wrap: balance; }
+.site .foot-law { white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; color: inherit; }
+.site .foot-policy { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 22px; flex: none; }
+.site .foot-policy a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; color: #e1e1eb; }
+.site .foot-copy { padding-top: 10px; font-size: 13px; }
+.site .foot-copy a { gap: 2px; }
+.site .foot a:hover, .site .foot a:hover svg { color: var(--accent); border-color: currentColor; }
+.site .foot-head a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.site .foot :focus-visible { outline-color: var(--accent); }
+@media (max-width: 1120px) {
+  .site .foot-main { grid-template-columns: 1fr 1fr; gap: 24px 8vw; }
+  .site .foot-brand { grid-column: 1 / -1; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; }
+  .site .foot-actions { margin: 0; }
+  .site .foot-info { display: block; padding-block: 18px 8px; }
+  .site .foot-info p { max-width: none; }
+  .site .foot-policy { justify-content: start; margin-top: 6px; }
+}
+@media (min-width: 741px) and (max-width: 840px) {
+  .site .foot .brand small { display: none; }
+  .site .foot-actions a { padding-inline: 8px; }
+}
+@media (max-width: 740px) {
+  .site .foot { padding-top: 18px; margin-top: calc(var(--scene-height) + 16px); }
+  .site .foot-inner { max-width: 490px; }
+  .site .foot-main { grid-template-columns: 1fr; gap: 16px; padding-bottom: 14px; }
+  .site .foot-brand { grid-template-columns: 1fr auto; gap: 14px 4px; }
+  .site .foot .brand { font-size: 21px; gap: 6px; }
+  .site .foot .brand small { font-size: 13px; }
+  .site .foot-st { font-size: 13px; }
+  .site .foot-actions { grid-column: 1 / -1; width: 100%; margin-bottom: 4px; }
+  .site .foot-actions a { flex: auto; padding-inline: 6px; gap: 6px; }
+  .site .foot-links { padding-top: 12px; border-top: 1px solid var(--rule); }
+  .site .foot-head { margin-bottom: 0; }
+  .site .foot-head h2 { font-size: 17px; }
+  .site .foot-policy { justify-content: space-between; column-gap: 4px; }
+  .site .foot-info p { font-size: 13px; }
+  .site .foot-copy { padding-top: 6px; }
+}
+@media (max-width: 374px) {
+  .site .foot .brand small { display: none; }
+  .site .foot-links > a { font-size: 14px; gap: 6px; }
+  .site .foot-policy, .site .foot-actions { font-size: 13px; }
+}
+@media print {
+  .site .foot { margin-top: 0; padding: 0; color: black; background: none; }
+  .site .foot::before, .site .foot-main { display: none; }
+  .site .foot-policy a { color: inherit; }
+}
 
 /* =====================================================================
    交通學院 /learn/
@@ -978,8 +1050,6 @@ html:has(> body.site) {
   .site .pager a { min-height: 70px; font-size: 18px; }
   .site .guide > .block:has(> p):not(.game-block) { padding: 22px 20px 24px; border-radius: 24px; }
 
-  .site .foot { padding-top: 84px; margin-top: 88px; }
-  .site .foot-lts { gap: min(290px, 78vw); }
   .site .more .btn-ghost { max-width: 100%; padding: 8px 15px; font-size: 15px; white-space: normal; line-height: 1.4; }
 
   /* learn */
@@ -1027,64 +1097,6 @@ html:has(> body.site) {
   html:has(> body.site) { scroll-behavior: auto; }
   .site *, .site *::before, .site *::after { animation: none !important; transition-duration: .01ms !important; }
 }
-
-/* =====================================================================
-   Footer — SecTools.tw 維護 & GitHub 按星星
-   ===================================================================== */
-.site .foot-made { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin: 28px auto 0; }
-.site .foot-st, .gh-star {
-  display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 18px 6px 8px; border-radius: 999px;
-  color: var(--ink); text-decoration: none;
-  background: var(--glass-strong);
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-edge); box-shadow: var(--glass-hi), 0 6px 18px rgba(35, 61, 116, .12);
-  transition: transform .2s var(--ease), box-shadow .2s, background-color .2s;
-}
-.site .foot-st:hover, .gh-star:hover { transform: translateY(-2px); box-shadow: var(--glass-hi), 0 10px 24px rgba(35, 61, 116, .18); }
-.site .foot-st:focus-visible, .gh-star:focus-visible { outline: none; box-shadow: var(--ring); }
-.site .st-mark {
-  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; flex: none;
-  color: #fff; background: linear-gradient(160deg, #3E5F86, var(--indigo)); box-shadow: inset 0 1px 0 rgba(255,255,255,.35);
-}
-.site .st-mark .i { width: 19px; height: 19px; }
-.site .st-txt { display: grid; text-align: left; line-height: 1.25; }
-.site .st-txt > span { font-size: 15px; }
-.site .st-txt b { font-weight: 700; letter-spacing: .02em; }
-.site .st-txt small { font-size: 12px; color: var(--ink-2); letter-spacing: .04em; }
-.gh-star, .site .gh-star { padding: 6px 8px 6px 16px; font: 500 15px/1 var(--sans); color: var(--ink); }
-.gh-star > .i { width: 20px; height: 20px; flex: none; color: #24292F; }
-.gh-star .gh-n {
-  display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 12px 0 10px; border-radius: 999px;
-  font: 700 14px/1 var(--sans); color: #1D3565; font-variant-numeric: tabular-nums;
-  background: var(--glass-lantern); box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 2px 6px rgba(255, 190, 27,.3);
-}
-.gh-star .gh-n[hidden] { display: none; }
-.gh-star .gh-n svg { width: 13px; height: 13px; fill: currentColor; }
-.gh-star:not(:has(.gh-n:not([hidden]))) { padding-right: 18px; }
-.gh-star:hover .gh-n svg { animation: gh-twinkle .6s var(--ease); }
-@keyframes gh-twinkle { 0% { transform: scale(1) rotate(0); } 50% { transform: scale(1.35) rotate(18deg); } 100% { transform: scale(1) rotate(0); } }
-.site .foot-copy a { color: inherit; text-decoration: underline; text-decoration-color: rgba(37, 55, 91, .35); text-underline-offset: 3px; }
-.site .foot-copy a:hover { color: var(--link-deep); text-decoration-color: currentColor; }
-@media (max-width: 520px) {
-  .site .foot-made { flex-direction: column; }
-  .site .foot p.foot-copy { line-height: 2; }
-}
-@media (prefers-reduced-motion: reduce) { .gh-star:hover .gh-n svg { animation: none; } }
-
-/* 小額贊助（SecTools.tw 共用元件）：頁尾最後一個、最不搶眼的連結；手機排成獨立一列 */
-.st-support { display: flex; justify-content: center; align-items: center; box-sizing: border-box; width: auto; padding: 0; }
-.st-support a.st-coffee {
-  display: inline-flex; align-items: center; justify-content: center;
-  box-sizing: border-box; max-width: 100%; width: fit-content; min-height: 44px;
-  padding: 8px; gap: 6px; border: 0; border-radius: 4px;
-  background: transparent; color: inherit; text-decoration: none; text-transform: none;
-  font: 500 14px/1.4 system-ui, sans-serif; letter-spacing: normal; white-space: nowrap;
-}
-.st-support a.st-coffee svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; }
-.st-support a.st-coffee span { font: inherit; color: inherit; letter-spacing: inherit; }
-.st-support a.st-coffee:hover { background: transparent; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-.st-support a.st-coffee:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-@media print { .st-support, a.st-coffee { display: none; } }
 
 /* =====================================================================
    交通數據 /stats/ — charts on solid paper, warm glass chrome
@@ -1242,18 +1254,10 @@ html:has(> body.site) {
 .site .st-go .i { width: 18px; height: 18px; }
 .site .stcard:hover .st-go { color: var(--link); transform: translate(2px, -2px); }
 .site .st-aside h2 { margin-bottom: 14px; }
-.site .foot-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; max-width: 60em; margin: 22px auto 0; font-size: 14px; }
-.site .foot-more .fm-h { font-weight: 700; letter-spacing: .08em; color: var(--ink-2); }
-.site .foot-more a { color: var(--link-deep); text-decoration: none; border-bottom: 1px dashed rgba(255, 183, 0, .35); padding: 4px 0; }
-.site .foot-more a:hover { color: var(--link); border-bottom-style: solid; }
-.site .foot-more a:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 4px; }
-.site .foot-more .all { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
-.site .foot-more .all .i { width: 14px; height: 14px; }
 @media (max-width: 720px) {
   .site .st-lead { margin-top: -4px; font-size: 15px; }
   .site .stcard { padding: 15px 14px; gap: 12px; }
   .site .st-seal { width: 42px; height: 42px; font-size: 23px; border-radius: 11px; }
-  .site .foot-more .fm-h { flex-basis: 100%; text-align: center; }
 }
 @media (prefers-reduced-motion: reduce) {
   .site .stcard, .site .stcard:hover .st-seal, .site .st-go { transition: none; }

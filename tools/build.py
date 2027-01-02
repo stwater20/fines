@@ -44,11 +44,10 @@ PUBLISHED = "2026-12-08"                     # 網站首次上線日（JSON-LD d
 GITHUB_REPO = "stwater20/fines"
 GITHUB_URL = f"https://github.com/{GITHUB_REPO}"
 SECTOOLS_URL = "https://sectools.tw/"
-AUTHOR_URL = "https://sectools.tw/about/sean"
 # 所有 Article / WebSite 的 author、publisher：由 SecTools.tw 維護
 PUBLISHER = {"@type": "Organization", "name": "SecTools.tw", "url": SECTOOLS_URL,
              "description": "第一個繁體中文開源資安推廣網站", "sameAs": ["https://github.com/stwater20"]}
-AUTHOR = {"@type": "Person", "name": "Sean S. Chen", "url": AUTHOR_URL}
+AUTHOR = PUBLISHER
 # Google Search Console 驗證：用「網域」資源（DNS TXT）驗證 sectools.tw 就不需要；
 # 若改用「網址前置字元」資源的 HTML 標記驗證，把 content 值填在這裡（或設環境變數 GOOGLE_SITE_VERIFICATION）。
 GOOGLE_SITE_VERIFICATION = os.environ.get("GOOGLE_SITE_VERIFICATION", "")
@@ -102,6 +101,13 @@ def write(rel, content):
 
 
 ICONS = {
+    "book": '<path d="M2.5 5Q7 3 12 6q5-3 9.5-1v14q-4.5-2-9.5 1-5-3-9.5-1zM12 6v14"/>',
+    "news": '<path d="M5 20h13.5a2 2 0 0 0 0-4H7V4h12v9M5 20a2 2 0 0 1-2-2V8h4m4 0h4m-4 4h3"/>',
+    "train": '<rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14M8 18l-3 3m11-3 3 3M9 6h6M8.5 14.5h.1m6.8 0h.1"/>',
+    "airplane": '<path d="m3 13 7-5V4a2 2 0 0 1 4 0v4l7 5v2l-7-2v5l2.5 2v1.5L12 20l-4.5 1.5V20l2.5-2v-5l-7 2z"/>',
+    "taxi": '<path d="m5 11 2-5h10l2 5M9 6l1-3h4l1 3M3 18v-4l2-3h14l2 3v4zM5 18v2m14-2v2M6 14.5h2m8 0h2"/>',
+    "oil-price": '<path d="M3 21h12M5 21V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v17M5 10h8m0 4h2a2 2 0 0 1 2 2v1a2 2 0 0 0 4 0V8l-4-4m2 2v4h2"/>',
+    "password": '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14v3"/>',
     "scooter": '<circle cx="5" cy="17" r="3"/><circle cx="19" cy="17" r="3"/><path d="M4 11h6l2 5h3l3-6-2-5h-3M5 14l2-3m11-1 1 4"/>',
     "signal": '<rect x="8" y="2" width="8" height="20" rx="3"/><circle cx="12" cy="7" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="17" r="1.6"/>',
     "speed": '<path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/><circle cx="12" cy="16" r="1.2"/>',
@@ -194,7 +200,7 @@ def head(*, title, desc, path, prefix, jsonld=None, extra_head="", robots="index
 <meta name="twitter:image" content="{BASE_URL}/assets/img/{image}">
 <meta name="twitter:image:alt" content="{image_alt}">
 <meta name="author" content="SecTools.tw">
-{f'<meta name="google-site-verification" content="{e(GOOGLE_SITE_VERIFICATION)}">' + chr(10) if GOOGLE_SITE_VERIFICATION and path == "/" else ""}<link rel="author" href="{AUTHOR_URL}">
+{f'<meta name="google-site-verification" content="{e(GOOGLE_SITE_VERIFICATION)}">' + chr(10) if GOOGLE_SITE_VERIFICATION and path == "/" else ""}<link rel="author" href="{SECTOOLS_URL}">
 <link rel="icon" href="{prefix}assets/img/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="{prefix}assets/img/favicon-48.png" type="image/png" sizes="48x48">
 <link rel="apple-touch-icon" href="{prefix}assets/img/apple-touch-icon.png">
@@ -237,45 +243,67 @@ def nav(prefix, active="", play_href=None, play_label="開始遊戲"):
 </header>"""
 
 
-# SecTools.tw 共用的小額贊助連結，樣式在 site.css（.st-support）
-SUPPORT = ('<div class="st-support"><a class="st-coffee" href="https://sectools.tw/support" target="_blank" rel="noopener noreferrer">'
+SUPPORT = ('<a class="st-coffee" href="https://sectools.tw/support" target="_blank" rel="noopener noreferrer">'
            '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h14v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 10h2a3 3 0 0 1 0 6h-2M6 5V3m4 2V2m4 3V3"/></svg>'
-           '<span>小額贊助</span></a></div>')
+           '小額贊助</a>')
 
 
 def footer(prefix):
-    lts = "".join(f'<span class="f-lt" style="--d:{d}s">{lantern()}</span>' for d in (-1.1, -2.6, -0.4))
     return f"""<footer class="foot">
-  <div class="foot-lts" aria-hidden="true">{lts}</div>
-  <a class="foot-brand" href="{prefix}./"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#seal"/></svg><span>{SITE_NAME}</span><small>{SITE_EN}</small></a>
-  <p>本站內容依《道路交通管理處罰條例》整理，僅供交通安全教育與遊戲參考，不構成法律意見。
-  實際處罰以<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" rel="noopener" target="_blank">全國法規資料庫</a>適用法規與主管機關裁決為準。</p>
-  <nav class="notice-links" aria-label="網站說明">{"".join(f'<a href="{prefix}{slug}/">{info[0]}</a>' for slug, info in NOTICES.items())}</nav>
-  <nav class="foot-links" aria-label="頁尾選單"><a href="{prefix}./">首頁</a><a href="{prefix}violations/">違規圖鑑</a><a href="{prefix}learn/">交通學院</a><a href="{prefix}stats/">交通數據</a><a href="{prefix}ranking/">排行榜</a><a href="{prefix}guides/">專題</a><a href="{prefix}taipei/">真實台北</a><a href="{prefix}play/">開始遊戲</a></nav>
-  <div class="foot-made">
-    <a class="foot-st" href="{SECTOOLS_URL}" target="_blank" rel="noopener">
-      <span class="st-mark" aria-hidden="true">{use("i-shield")}</span>
-      <span class="st-txt"><span>由 <b>SecTools.tw</b> 維護</span><small>第一個繁體中文開源資安推廣網站</small></span>
-    </a>
-    {gh_star()}{SUPPORT}
+  <div class="foot-inner">
+    <div class="foot-main">
+      <div class="foot-brand">
+        <a class="brand" href="{prefix}./" aria-label="{SITE_NAME} 首頁">
+          <svg class="brand-stamp" width="34" height="34" aria-hidden="true"><use href="#seal"/></svg>
+          <span>{SITE_NAME}</span><small>{SITE_EN}</small>
+        </a>
+        <a class="foot-st" href="{SECTOOLS_URL}" title="{PUBLISHER['description']}" target="_blank" rel="noopener">{use("i-shield")}由 SecTools.tw 維護</a>
+        <div class="foot-actions">{gh_star()}{SUPPORT}</div>
+      </div>
+      <nav class="foot-links" aria-label="頁尾選單">
+        <div class="foot-head"><h2>站內導覽</h2><a href="{prefix}play/">開始遊戲{use("i-arrow")}</a></div>
+        <a href="{prefix}violations/">{use("i-cards")}違規圖鑑</a>
+        <a href="{prefix}learn/">{icon("book", 18)}交通學院</a>
+        <a href="{prefix}stats/">{use("i-chart")}交通數據</a>
+        <a href="{prefix}ranking/">{use("i-rank")}排行榜</a>
+        <a href="{prefix}guides/">{icon("news", 18)}交通專題</a>
+        <a href="{prefix}taipei/">{use("i-city")}真實台北</a>
+      </nav>
+      <nav class="foot-links" aria-label="SecTools.tw 其他作品">
+        <div class="foot-head"><h2>SecTools 其他作品</h2><a href="{SECTOOLS_ALL}" target="_blank" rel="noopener">全部作品{use("i-arrow")}</a></div>
+        {foot_more()}
+      </nav>
+    </div>
+    <div class="foot-info">
+      <p>本站內容依《道路交通管理處罰條例》整理，僅供交通安全教育與遊戲參考，不構成法律意見。
+      實際處罰以<a class="foot-law" href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" rel="noopener" target="_blank">全國法規資料庫</a>適用法規與主管機關裁決為準。</p>
+      <nav class="foot-policy" aria-label="網站說明">{"".join(f'<a href="{prefix}{slug}/">{info[0]}</a>' for slug, info in NOTICES.items())}</nav>
+    </div>
+    <div class="foot-copy">
+      <span>© {YEAR} <a href="{SECTOOLS_URL}" target="_blank" rel="noopener">SecTools.tw</a></span>
+      <a href="{GITHUB_URL}/blob/main/LICENSE" target="_blank" rel="noopener">MIT License{use("i-arrow")}</a>
+    </div>
   </div>
-  {foot_more()}
-  <p class="foot-copy"><span>© {YEAR} <a href="{SECTOOLS_URL}" target="_blank" rel="noopener">SecTools.tw</a></span><span>{SITE_NAME} {SITE_EN}</span><span>Coded by <a href="{AUTHOR_URL}" target="_blank" rel="noopener">Sean S. Chen</a></span><span><a href="{GITHUB_URL}/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a></span></p>
 </footer>
 <script src="{prefix}{asset('assets/js/site.js')}" defer></script>"""
 
 
 def foot_more():
     """頁尾的 SecTools 其他作品連結列。"""
-    links = "".join(f'<a href="{SECTOOLS_BY_ID[k]["url"]}" target="_blank" rel="noopener">{e(SECTOOLS_BY_ID[k].get("sign", SECTOOLS_BY_ID[k]["name"]))}</a>' for k in SECTOOLS_FOOTER)
-    return (f'<nav class="foot-more" aria-label="SecTools.tw 其他作品"><span class="fm-h">SecTools 其他作品</span>{links}'
-            f'<a class="all" href="{SECTOOLS_ALL}" target="_blank" rel="noopener">全部作品{use("i-arrow")}</a></nav>')
+    links = []
+    for key in SECTOOLS_FOOTER:
+        project = SECTOOLS_BY_ID[key]
+        label = e(project.get("sign", project["name"]))
+        glyph = "parking" if key == "car" else key
+        mark = icon(glyph, 18) if glyph in ICONS else use("i-arrow")
+        links.append(f'<a href="{project["url"]}" target="_blank" rel="noopener">{mark}{label}</a>')
+    return "\n        ".join(links)
 
 
-def gh_star(cls=""):
-    """GitHub 按星星：玻璃膠囊按鈕，site.js 會從 GitHub API 補上星星數（有星星才顯示）。"""
-    return (f'<a class="gh-star{(" " + cls) if cls else ""}" href="{GITHUB_URL}" target="_blank" rel="noopener" data-gh-repo="{GITHUB_REPO}" '
-            f'aria-label="到 GitHub 為罰單物語按星星">{use("i-github")}<span class="gh-l">在 GitHub 按星星</span>'
+def gh_star():
+    """site.js 會從 GitHub API 補上星星數（有星星才顯示）。"""
+    return (f'<a class="gh-star" href="{GITHUB_URL}" target="_blank" rel="noopener" data-gh-repo="{GITHUB_REPO}" '
+            f'aria-label="到 GitHub 為罰單物語按星星">{use("i-github")}GitHub 按星星'
             f'<span class="gh-n" hidden><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 .9l2.2 4.5 4.9.7-3.6 3.5.9 4.9L8 12.2l-4.4 2.3.9-4.9L.9 6.1l4.9-.7z"/></svg><b></b></span></a>')
 
 
