@@ -1056,7 +1056,9 @@ body.fast #ui::before {
   #ui .agrid, #ui .ggrid2 { grid-template-columns: 1fr; }
   #ui .sh-foot { padding: 8px 12px 10px 16px; font-size: 14px; }
   /* 車庫（精簡版）：標題收起，分段控制與關閉鈕同一列，頁尾隱藏，空間留給車子與造型卡 */
-  #ui .codex-modal.garage .sh-title, #ui .codex-modal.garage .sh-foot, #ui .codex-modal.garage .menu-sum { display: none; }
+  #ui .codex-modal.garage .sh-title, #ui .codex-modal.garage .sh-foot { display: none; }
+  #ui .codex-modal.garage .menu-sum{font-size:14px;margin:0 0 6px}
+  #ui .codex-modal.garage .menu-sum a{display:inline-flex;align-items:center;min-height:42px;font-weight:800;color:var(--link)}
   #ui .codex-modal.garage .sh-head { flex-wrap: nowrap; gap: 8px; padding: 8px 8px 8px 10px; }
   #ui .codex-modal.garage .seg { order: 0; flex: 1; width: auto; min-width: 0; }
   #ui .codex-modal.garage .seg button b { display: none; }
@@ -1782,3 +1784,5 @@ body.is-touch #ui .view-btn span { display: none; }
 #ui .integrity i { display: block; height: 100%; background: var(--acid); transform-origin: left; transition: transform .23s ease; }
 #ui .integrity.critical i { background: #ff7752; }
 #ui .integrity:not([hidden]) + .wanted { border-top: 0; padding-top: 0; margin-top: 3px; }
+
+#ui .codex-modal.garage .gk .sw small { align-self:center; font-weight:800; }

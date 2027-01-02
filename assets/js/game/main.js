@@ -88,10 +88,19 @@ const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, 
 composer.addPass(new RenderPass(scene, camera));
 const cockpit = walking ? null : new Cockpit(role, document.createElement('canvas')); // the driver's-seat view
 if (cockpit) { cockpit.from = camera; composer.addPass(cockpit); }
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.6, 0.5, 1.35);
-const bloomSize = bloom.setSize.bind(bloom);
-bloom.setSize = (w, h) => { const k = TIERS[tier]?.bloom || 0.5; bloomSize(w * k, h * k); };
-composer.addPass(bloom);
+let bloom;
+function setBloom(enabled) {
+  if (enabled && !bloom) {
+    bloom = new UnrealBloomPass(new THREE.Vector2(4,4), .6, .5, 1.35);
+    const setSize = bloom.setSize.bind(bloom);
+    bloom.setSize = (w,h) => setSize(w*TIERS[tier].bloom,h*TIERS[tier].bloom);
+    composer.insertPass(bloom,composer.passes.length-1);
+  } else if (!enabled && bloom) {
+    composer.removePass(bloom);
+    bloom.dispose();
+    bloom = null;
+  }
+}
 const output = cityOutput();
 composer.addPass(output);
 const pulseCenter = new THREE.Vector3();
@@ -109,7 +118,7 @@ function applyTier(n) {
   sunL.castShadow=!light;
   for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== T.samples) { t.samples = T.samples; t.dispose(); }
   if (sunL.shadow.mapSize.x !== T.shadow) { sunL.shadow.mapSize.set(T.shadow, T.shadow); sunL.shadow.map?.dispose(); sunL.shadow.map = null; }
-  bloom.enabled = T.bloom > 0;
+  setBloom(T.bloom > 0);
   resize();
 }
 function resize() {
@@ -264,7 +273,9 @@ const police = { mesh: makeCar(0xffffff, { police: true }), active: false, state
 police.mesh.visible = false;
 scene.add(police.mesh);
 
+let profiling=false;
 function selectMode(mode) {
+  profiling=mode==='profile';
   challenge.active = tour.active = false;
   if (mode !== 'tunnel') assist = false;
   if (mode === 'challenge') challenge.start();
@@ -878,7 +889,7 @@ async function issueTickets(mailed, here = false, list = state.pending.splice(0)
   state.paused = true;
   input.release();
   if (!mailed) { player.vf = 0; player.vl = 0; }
-  for (const t of list) sound.reveal(t.v.rarity);
+  for (const t of list) { sound.reveal(t.v.rarity); window.journey?.ticket(t.charge); }
   await ui.showTickets(list, mailed);
   sound.tick();
   state.paused = state.menu;
@@ -1250,6 +1261,10 @@ const nearDrink = () => world.drinkSpot && Math.hypot(player.x - world.drinkSpot
 function track(dt, res) {
   const s = stats(), d = player.speed * dt;
   s.drive += d; state.sessionDrive += d;
+  if (!document.hidden && !damage.wrecked && player.speed > .1) {
+    window.finesStats?.play(dt);
+    if (!officer) window.journey?.drive(site?'taipei':'city', dt, d, player.kmh<=res.zone.limit);
+  }
   s.maxKmh = Math.max(s.maxKmh, player.kmh);
   if (cur.night > 0.7) { s.nightDrive += d; if (player.lights) s.nightLit += d; }
   if (cur.wet > 0.6 && player.lights) s.rainLit += d;
@@ -1348,6 +1363,8 @@ function driveTunnel(info) {
     lastCrossing = progress.result;
     if (!lastCrossing.mistake) {
       stats().tunnelTrips++;
+      window.journey?.stamp("tunnel");
+      window.finesStats?.finish();
       ui.info('平安通過雪山隧道！');
       sound.blip([523, 659, 784], .15, 'triangle', .1);
       checkAchievements();
@@ -1486,6 +1503,7 @@ street=streetSession({
 
 /* ---------------- loop ---------------- */
 let last = performance.now(), blinkT = 0, blinkOn = false, mmT = 0, frames = 0;
+let rendered=false;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
@@ -1517,6 +1535,7 @@ function frame(now) {
     street.follow();traffic.update(dt,world.time,street.park?[street.park]:[],player);
   } else if (street.foot && driving) {
     updateWalker(dt, keys);
+    if (player.speed>.1) window.finesStats?.play(dt);
     traffic.update(dt, world.time, street.park?[street.park]:[player, ...parked], player);
     sound.engine(0,false);
   } else if (driving) {
@@ -1537,7 +1556,12 @@ function frame(now) {
     if (res.zone.id !== state.zoneId) {
       if (state.zoneCand !== res.zone.id) { state.zoneCand = res.zone.id; state.zoneCandT = 0; }
       state.zoneCandT += dt;
-      if (state.zoneCandT > 1.5 || state.zoneId == null) { state.zoneId = res.zone.id; state.zoneCand = null; ui.zoneBanner(res.zone); }
+      if (state.zoneCandT > 1.5 || state.zoneId == null) {
+        // On portrait screens the zone and mission notes use the same slot.
+        if (state.zoneId != null || (!profiling && !officer)) ui.zoneBanner(res.zone);
+        state.zoneId = res.zone.id;
+        state.zoneCand = null;
+      }
     } else state.zoneCand = null;
     updateStreet(dt);
     if (site) guide(dt, res);
@@ -1545,7 +1569,7 @@ function frame(now) {
     ui.setSpeed(player.kmh, res.zone);
     state.clean += (player.speed * dt / 1000) || 0;
     if (state.clean > (save().best || 0)) save().best = state.clean;
-    ui.setClean(state.clean);
+    ui.setClean(state.clean, profiling ? window.journey?.seconds : null);
     track(dt, res);
     if (damage.wrecked) {
       ui.prompt('車輛損毀', '修復中 · ' + Math.ceil(damage.remaining) + ' 秒', 1 - damage.remaining / REPAIR_TIME, 'repair');
@@ -1623,6 +1647,7 @@ function frame(now) {
   if (state.inside && !state.garageCam) cockpit.rearView(renderer, scene, car, lightMode ? (tier ? 5 : 7) : [4, 3, 2, 2][tier]);
   reflectStreet(renderer, camera, state.garageCam ? 0 : tier);
   composer.render();
+  if (!rendered) { rendered=true; window.finesStats?.ready(); }
   captureFrame(canvas);
 }
 const viewDir = new THREE.Vector3();
@@ -1670,6 +1695,14 @@ if (officer) {
   ui.info(online?.enforce ? '警察巡邏・靠近紅標車友，40 公尺內可開單。每班 3 件。'
     : '警察巡邏開始！每班開 3 張模擬罰單，警車也要守法。');
 } else if (role === 'car' && !site) selectMode(params.get('mode'));
+if (params.get('mode')==='profile') {
+  const secs=Math.floor(window.journey?.data.sample.seconds||0);
+  ui.info('駕駛人格 · 再行駛 '+(180-secs)+' 秒，先繫好安全帶。');
+}
+document.addEventListener('fines:style',event=>{
+  profiling=false;
+  ui.info(event.detail+'！在選單的「更多」查看環島護照。');
+});
 if (site) site.nav.set(0, player);
 if (cockpit && (params.get('view') === 'seat' || ((site || save().view === 'seat') && !params.has('view')))) setView(SEAT, false);
 

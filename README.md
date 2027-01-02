@@ -156,6 +156,10 @@
 | 頁面 | 內容 |
 |---|---|
 | [違規圖鑑](https://fines.sectools.tw/violations/) | <!-- n:site -->34<!-- /n --> 種違規，各自一頁：法條、罰鍰範圍、記點與吊扣、真實情境、常見問題 |
+| [罰鍰試算](https://fines.sectools.tw/calculator/) | 車種、超速級距、記點、檢舉條件與新制。請以政府現行法規及實際裁決為準 |
+| [全台測速地圖](https://fines.sectools.tw/cameras/) | 快照搜尋、交流道里程、分享地點、預選國道練習行程 |
+| [情境練習](https://fines.sectools.tw/practice/) | 圖鑑逐項練習、汽機車十題自測、事故處理觀念與錯題複習 |
+| [環島護照](https://fines.sectools.tw/passport/) | 每日國道、限定車漆、行駛風格、等級、集章與年度 PNG 卡 |
 | [交通學院](https://fines.sectools.tw/learn/) | 一張罰單的旅程、罰鍰 vs 罰金、迷思破解翻牌卡、「罰多少？」快問快答 |
 | [交通數據](https://fines.sectools.tw/stats/) | 歷年交通事故、死亡、行人與酒駕、取締件數的互動圖表與分析，每張圖都附數據表與出處 |
 | [排行榜](https://fines.sectools.tw/ranking/) | 白天、夜晚、雨天各自最常見的肇事原因、全年罰單排行，以及這台裝置上的遊戲紀錄排行 |
@@ -190,6 +194,12 @@ python3 -m http.server 8000     # 打開 http://localhost:8000/
 啟動上面的靜態網站後，另開終端機執行 `npx wrangler dev --local --config multiplayer/wrangler.toml --ip 127.0.0.1 --port 8794`，再開 http://127.0.0.1:8000/play/?mode=online 。本機頁面只連本機的 Worker。用 Node 26 執行 `node multiplayer/smoke.mjs`，可驗證全站 16 人上限、跨圖補位、最近 8 人、即時排行與跨地圖隔離。
 
 正式站的 Worker 獨立部署，使用 `npx wrangler deploy --config multiplayer/wrangler.toml`。在發布前、地圖無人時可用 `node multiplayer/smoke.mjs --live` 做連線測試。兩張地圖共用一個支援休眠的 Durable Object，統一管理名額，按地圖分別傳送位置與計算排行，最近狀態附在連線上，無須資料庫寫入。多人服務受 Workers 免費額度限制，連線失敗時原本的單機入口仍可使用。
+
+### 護照與彙總報表
+
+每日國道採台灣時間，每天輪替路段與天候，週一更換車色。挑戰連結可跨日練習。每次實際移動才會累計駕駛人格和年度里程，資料存在這台瀏覽器。查詢資料更新指令見 `tools/cameras_data.py`，調整違規資料時也請核對 `tools/calculator.py` 與 `tools/practice.py`。
+
+使用統計與多人連線分開部署。管理者可執行 `python3 metrics/report.py` 檢視彙總，詳見[報表說明與限制](metrics/README.md)。
 
 ## 專案結構
 
@@ -271,13 +281,13 @@ fines/
 | `progress.js` / `daily.js` | 成就與塗裝、今日任務 |
 | `radio.js` / `audio.js` | 廣播跑馬燈、合成音效 |
 
-首頁使用遊戲中星燈夜市旁的實景，詳見[取景方式與車輛來源](docs/key-art.md)。`?mode=stars` 直接進入晴空集星，`?mode=challenge` 直接進入守法挑戰，`?mode=tunnel` 從雪山隧道前出發。其他值或省略參數都會進入自由探索。
+首頁使用遊戲中星燈夜市旁的實景，詳見[取景方式與車輛來源](docs/key-art.md)。`?mode=stars` 直接進入晴空集星，`?mode=challenge` 直接進入守法挑戰，`?mode=tunnel` 從雪山隧道前出發。`?mode=profile` 顯示三分鐘行駛分析。其他值或省略參數都會進入自由探索。
 
 修改遊戲模組、首頁樣式或網站腳本後，請執行 `python3 tools/build.py`。產生器會依檔案內容更新資源網址，包含遊戲透過 import map 載入的相依模組。
 
 ## 測試與 CI
 
-有 Node.js 22.7 以上版本就能測試遊戲規則，不用安裝套件：
+測試環境採用 Node.js 24 或更新版本與 Python 3，不需要額外套件。
 
 ```bash
 node --test tools/*.test.mjs

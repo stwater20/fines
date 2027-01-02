@@ -248,9 +248,14 @@ $('scene').addEventListener('webglcontextlost', e => {
 $('scene').addEventListener('webglcontextrestored', () => { dirty = true; });
 
 function advance(dt) {
+  const before=trip.s;
   const tap = dt > 0 && resetPad.takeTap();
   const gas = gasHeld() || tap === 'gas', brake = brakeHeld() || tap === 'brake';
   for (let left=dt;left>0;left-=1/90) trip.step(Math.min(left,1/90),gas,brake);
+  if (trip.s>before) {
+    window.finesStats?.play(dt);
+    window.journey?.drive('ride',dt,trip.s-before,trip.kmh<=trip.limit);
+  }
   for (const [kind,text] of trip.events.splice(0)) {
     if (kind !== 'warn' && kind !== 'miss') sound.cue(kind);
     if (text) notice(text, kind !== 'gate');
@@ -258,6 +263,8 @@ function advance(dt) {
       dots[trip.checked-1].className = kind === 'gate' ? 'pass' : 'miss';
     }
     if (kind === 'finish') {
+      window.finesStats?.finish();
+      window.journey?.stamp('ride');
       best = Math.max(best,trip.score);
       save('.best',String(best));
       menu('finished');

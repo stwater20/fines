@@ -38,7 +38,7 @@ config.onchange=()=>{
 function restoreConfig(){
   if(config.parentNode!==$('options'))$('options').append(config);
 }
-let turnUntil=0, timeOfDay='day';
+let drawn=false, turnUntil=0, timeOfDay='day';
 let roads,line,preview,view,trip,records,sceneLine,camera=0,active=false,paused=false,done=false;
 let pending=null,visited,total,good,amount,last,notice=0,radarTime=0,frameId=0,travelTime=0,muted=false;
 const saveKey='fines.save.v1';
@@ -46,9 +46,52 @@ function saveData() {
   try {const data=JSON.parse(localStorage.getItem(saveKey));if(data?.collected)return data;}catch{}
   return {collected:{},total:0,tickets:0,best:0};
 }
+const challengeDate=new URLSearchParams(location.search).get('daily');
+let dailyRun=null;
+function challenge(course,scale,period){
+  const book=window.journey;
+  if(!book||!challengeDate)return null;
+  const today=book.daily();
+  return today.date===challengeDate && book.matches(today,course,scale,period)?today:null;
+}
+function labelChallenge(){
+  if(!challengeDate||!window.journey)return;
+  const box=$('daily');
+  box.hidden=false;
+  const target=challenge(preview,Number($('scale').value),$('form').elements.period.value);
+  box.textContent=target?'每日挑戰 · '+target.weather+'　零罰單且遵守速限里程達 90%。中途不轉接、不換天候。':
+    (challengeDate===window.journey.daily().date?'行程已更改':'挑戰已過期')+'，本趟為一般練習。';
+  if(!target){
+    const link=document.createElement('a');
+    const daily=window.journey.daily();
+    link.href=daily.href;
+    link.onclick=e=>{
+      if(e.ctrlKey||e.shiftKey||e.metaKey||e.altKey||daily.id!==$('select').value||daily.date!==challengeDate)return;
+      e.preventDefault();
+      $('form').elements.period.value=daily.period;
+      $('scale').value='10';
+      $('from').value=daily.from;
+      $('to').value=daily.to;
+      readPlan();
+      $('start').focus({preventScroll:true});
+      $('start').scrollIntoView({block:'nearest'});
+    };
+    link.textContent='回今日挑戰';
+    box.append(link);
+  }
+}
+$('form').addEventListener('change',labelChallenge);
+if(challengeDate){
+  let shown=window.journey?.daily().date;
+  setInterval(()=>{
+    const date=window.journey?.daily().date;
+    if(shown!==date){shown=date;labelChallenge();}
+  },15000);
+}
 function readPlan(){
   const start=Number($('from').value),end=Number($('to').value);
   preview=null;
+  text('pair','');
   $('span').replaceChildren();
   $('detail').replaceChildren();
   $('inset').hidden=true;
@@ -56,7 +99,10 @@ function readPlan(){
   if(start===end){text('summary','請選不同地標');text('msg','起點與終點不可相同');return;}
   const r=roads[$('select').value];
   const course=preview=plan(r,start,end);
+  const ends=[course.nodes[0],course.nodes.at(-1)];
+  text('pair',ends.map(n=>n.label.split('・')[0]+' '+n.number+'K').join(' → '));
   text('summary',course.dir+'向　'+distance(course.length)+'　·　測速 '+course.cameras.length+' 筆');
+  labelChallenge();
   text('start','開始駕駛　→');
   $('start').disabled=$('copy').disabled=false;
   const svg=(tag,attrs,target='span')=>{
@@ -142,15 +188,18 @@ choose(shared.section);
 $('copy').onclick=async()=>{
   if(!preview)return;
   const form=$('form').elements;
-  const link=journeyLink(document.querySelector('.fw-tabs a').href,preview,$('scale').value,form.camera.value,form.period.value);
+  const target=challenge(preview,Number($('scale').value),form.period.value);
+  const link=target?new URL(target.href,location.origin).href:journeyLink(document.querySelector('.fw-tabs a').href,preview,$('scale').value,form.camera.value,form.period.value);
   try{
     await navigator.clipboard.writeText(link);
-    text('msg','已複製行程連結，包含路段、比例、天候和視角。');
+    window.finesStats?.shared();
+    text('msg',target?'已複製今日挑戰連結。':'已複製行程連結，包含路段、比例、天候和視角。');
   }catch{
     const field=document.createElement('input');
     field.value=link;field.readOnly=true;field.setAttribute('aria-label','行程連結');
     $('msg').replaceChildren('請複製行程連結　',field);field.select();
   }
+  $('msg').scrollIntoView({block:'nearest'});
 };
 
 // Heading-up route preview. Use the survey polyline for bends and the
@@ -226,6 +275,7 @@ function ticket(ev) {
   let recorded=true;
   try{localStorage.setItem(saveKey,JSON.stringify(save));}catch{recorded=false;}
   amount+=tk.charge;
+  window.journey?.ticket(tk.charge);
   records.push({...ev,place,charge:tk.charge,recorded});
   tell('測速 '+ev.actual+' ／ 限速 '+ev.limit+'　模擬罰單 NT$ '+num(tk.charge),4);
   if(!muted)sound.shutter();
@@ -272,7 +322,7 @@ function hud(){
     text('alert',trip.caution||(trip.guard?'保持車距 · 輔助減速':trip.speed===0?startHint:''));
   }
   const j=trip.join;
-  const show=!!j && j.s-trip.s<=Math.max(1200,trip.scale*380);
+  const show=!dailyRun && !!j && j.s-trip.s<=Math.max(1200,trip.scale*380);
   if(show) text('join',(pending?'已選轉接 · ':'轉接 ↗ ')+j.label+'　'+distance(j.s-trip.s));
   if($('join').hidden===show)$('join').hidden=!show;
   if(trip.elapsed>=radarTime){radar();radarTime=trip.elapsed+.14;}
@@ -309,7 +359,7 @@ function menu(title,body,actions){
   panel.querySelector('button').focus({preventScroll:true});
 }
 function summary(){
-  const n=total+trip.s, ratio=n?Math.round((good+trip.safe)*100/n):0;
+  const n=total+trip.s, ratio=n?Math.floor((good+trip.safe)*100/n):0;
   const sec=Math.floor(travelTime+trip.elapsed);
   return '<p>'+nameOf(trip.route.r)+' '+trip.route.dir+'向　'+km(trip.position)+' · '+trip.scale+' 倍里程</p>'+
     '<p>累計 '+distance(n)+'　'+Math.floor(sec/60)+' 分 '+sec%60+' 秒<br>遵守速限里程 '+ratio+'%　經過測速 '+visited+' 筆</p>'+
@@ -320,21 +370,21 @@ function summary(){
 function pause(){
   if(!active||paused)return;
   const options=[['繼續駕駛',resume]];
-  if(trip.join)options.push(['預選轉接 · '+trip.join.label,chooseJoin]);
+  if(!dailyRun&&trip.join)options.push(['預選轉接 · '+trip.join.label,chooseJoin]);
   const labels=['日間','黃昏','夜間','雨夜'];
   const next=(conditions.indexOf(timeOfDay)+1)%conditions.length;
-  options.push(['切換至'+labels[next],()=>{
+  if(!dailyRun)options.push(['切換至'+labels[next],()=>{
     timeOfDay=conditions[next];$('form').elements.period.value=timeOfDay;resume();
   }]);
   options.push([view.manual?'恢復自動畫質':'切換至流暢模式',()=>{view.toggleQuality();resume();}]);
   options.push([muted?'開啟音效':'關閉音效',()=>{muted=!muted;if(!muted)enableSound();resume();}],['結束並回到選線',exit]);
   const status=(view.low?'流暢':'標準')+'畫質　'+canvas.width+' × '+canvas.height+(fps?'　'+fps+' FPS':'');
-  menu('行程暫停',summary()+'<small>'+status+'</small>',options);
+  menu(dailyRun?'每日挑戰暫停':'行程暫停',summary()+'<small>'+status+'</small>',options);
   $('sheet').querySelector('button').after(config);
 }
 function chooseJoin(){
   const j=trip.join;
-  if(!j)return;
+  if(!j||dailyRun)return;
   const choices=[...j.dirs].map(d=>{
     const to=transfer(roads,j,d);
     return [nameOf(to.r)+' '+d+'向 · 往'+to.nodes.at(-1).label.split('・')[0],()=>{pending={j,to};resume();}];
@@ -344,14 +394,24 @@ function chooseJoin(){
 }
 function finish() {
   done=true;
+  window.finesStats?.finish();
+  const book=window.journey;
+  const today=dailyRun && dailyRun.date===book.daily().date;
+  const win=today&&book.passed(trip.safe,trip.s,records.length);
+  const score=Math.floor(trip.safe*100/trip.s);
+  book?.finish(trip.route.r.id,win?dailyRun.date:null,score);
+  let verdict=dailyRun ? (!today?'已跨日，本次為練習。':win?'通關成功！本週車漆已解鎖，前往晴空市車庫換裝。':'再試一次！需零罰單且遵守速限里程達 90%。'):'';
+  if(book)verdict+=book.available?'　已收集 '+nameOf(trip.route.r)+' 印章。':'　本機儲存受限，離開後無法保留進度。';
   const choices=[];
+  if(today&&!win)choices.push(['再挑戰一次',()=>begin(trip.route,sceneLine,trip.scale)]);
+  choices.push(['查看環島護照',()=>location.assign('/passport/')]);
   const j=trip.route.joins.find(o=>o.s===trip.s);
   if(j) for(const d of j.dirs){
     const to=transfer(roads,j,d);
     choices.push(['接續 '+nameOf(to.r)+' '+d+'向',()=>connect(to)]);
   }
   choices.push(['回到選線',exit],['反向再開一趟',()=>begin(plan(trip.route.r,trip.route.end,trip.route.start),sceneLine,trip.scale)]);
-  menu('抵達'+trip.route.nodes.at(-1).label.split('・')[0],summary(),choices);
+  menu('抵達'+trip.route.nodes.at(-1).label.split('・')[0],'<p>'+verdict+'</p>'+summary(),choices);
 }
 async function connect(to) {
   freeze();
@@ -361,6 +421,7 @@ async function connect(to) {
     if(!active)return;
     total+=trip.s;good+=trip.safe;travelTime+=trip.elapsed;
     const prev=trip;
+    dailyRun=null;
     trip=new Drive(to,prev.scale);sceneLine=data;
     trip.speed=Math.min(prev.speed,trip.limit-4);trip.cruise=prev.cruise;
     pending=null;done=false;radarTime=turnUntil=0;
@@ -374,7 +435,12 @@ function frame(now) {
   const dt=(now-last)/1000; last=now;
   const keys=controls.sample(dt);
   const cruising=trip.cruise;
+  const before=trip.s;
   const events=trip.step(dt,keys,pending?.j.s);
+  if(trip.s>before&&!document.hidden){
+    window.finesStats?.play(dt);
+    window.journey?.drive('freeway',Math.min(dt,.08),(trip.s-before)/trip.scale,trip.speed<=trip.limit);
+  }
   if(cruising&&!trip.cruise&&(keys.brake||keys.gas))tell('已解除巡航',1.2);
   for(const ev of events) {
     visited++;
@@ -392,6 +458,7 @@ function frame(now) {
     sound.cabin(trip.speed/3.6*(sound.inside?1:.53),timeOfDay==='rain'&&!trip.tunnel?1:0);
   }
   hud();view.draw(trip,sceneLine,dt,camera,timeOfDay,keys.brake);
+  if(!drawn){drawn=true;window.finesStats?.ready();}
   if(events.length)captureFrame(canvas);
   if(pending && trip.s>=pending.j.s)return connect(pending.to);
   if(!trip.remaining)return finish();
@@ -402,12 +469,14 @@ function begin(course,points,scale){
   records=[];total=visited=good=amount=notice=radarTime=travelTime=0;
   active=true;done=false;pending=null;fps=0;
   timeOfDay=$('form').elements.period.value;
+  dailyRun=challenge(course,scale,timeOfDay);
   game.dataset.view=$('form').elements.camera.value;
   camera=views.indexOf(game.dataset.view);
   game.hidden=false;
   document.body.classList.add('driving');
   for(const el of document.querySelectorAll('body > main,body > header,body > footer'))el.inert=true;
   resume();
+  if(dailyRun)tell('每日挑戰 · 零罰單，遵守速限里程達 90%',3.2);
   $('pause').focus({preventScroll:true});
 }
 function exit(){
@@ -419,6 +488,7 @@ function exit(){
 $('form').onsubmit=async e=>{
   e.preventDefault();
   if(!preview)return choose();
+  window.finesStats?.attempt();
   $('copy').disabled=true;
   $('start').disabled=true;text('start','準備車輛中…');
   try {
@@ -426,6 +496,7 @@ $('form').onsubmit=async e=>{
     if(!view)view=(await import('./scene.js')).createView(canvas,saveData());
     begin(preview,line,Number($('scale').value));
   } catch(error) {
+    window.finesStats?.fail();
     if(active)exit();
     console.error(error);text('msg','無法載入 3D 畫面，請確認網路與 WebGL 支援再試。');
   }finally{$('copy').disabled=$('start').disabled=false;text('start','開始駕駛　→');}

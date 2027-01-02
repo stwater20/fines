@@ -35,7 +35,8 @@
 #fw-form #fw-start{font-size:20px;font-weight:900;min-height:57px;box-shadow:0 4px 0 #bc8e13}
 #fw-form button:disabled{opacity:.55;cursor:default}
 #fw-form button:active{transform:translateY(2px)}
-#fw-msg{margin-top:16px;font-size:14px;text-align:center}
+#fw-msg{margin-top:16px;font-size:14px;text-align:center;scroll-margin-bottom:calc(20px + env(safe-area-inset-bottom))}
+#fw-msg input{display:block;box-sizing:border-box;width:100%;min-height:46px;font-size:16px;padding:8px;color:#14213d;background:#fff}
 .fw-info{max-width:900px;margin:auto;scroll-margin-top:84px}
 .fw-info section{margin-top:50px}
 .fw-info h2{font:900 clamp(23px,3vw,31px)/1.4 var(--sans);letter-spacing:0}
@@ -279,4 +280,13 @@ body.freeway.driving{overflow:hidden;overscroll-behavior:none}
 @media(max-height:520px) and (min-width:681px){
   #fw-game .fw-pads>div:not(.fw-mid) button{width:clamp(66px,10vw,92px)}
   .fw-pads div{gap:8px}
+}
+
+#fw-daily:not([hidden]){padding:9px 12px;background:#102425;color:#ffeb92;border-left:4px solid #ffdf37;font-size:15px;font-weight:700}
+#fw-daily a{color:white;text-decoration:underline}
+
+#fw-pair{display:none}
+@media(max-width:760px){
+  #fw-form{scroll-margin-top:210px}
+  #fw-pair:not(:empty){display:block;font:700 14px/1.6 var(--sans);color:#e2f5ee}
 }

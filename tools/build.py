@@ -23,6 +23,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 import freeway
+import calculator, practice, cameras, passport
+FEATURES = (calculator, practice, cameras, passport)
 from notices import NOTICES, ONLINE_RELEASE, REVIEWED, TABLE
 from violations_data import VIOLATIONS, PLAYABLE, CATEGORIES, LAW_PCODE, SEARCH_ALIASES, REAL_LIFE, rarity  # noqa: E402
 import distance
@@ -37,7 +39,7 @@ BASE_URL = "https://fines.sectools.tw"
 SITE_NAME = "罰單物語"
 SAFETY_SLOGAN = "罰單留在遊戲裡，現實上路請守法。"
 SITE_EN = "FINES"
-MOBILE_RELEASE = "2027-01-02"
+MOBILE_RELEASE = "2027-01-03"
 YEAR = REVIEWED[:4]                          # 不用今天的年份，否則跨年時輸出會無故改變
 THEME_COLOR = "#0c0e10"
 PUBLISHED = "2026-12-08"                     # 網站首次上線日（JSON-LD datePublished；較晚新增的頁面用各自的 published）
@@ -209,7 +211,10 @@ def head(*, title, desc, path, prefix, jsonld=None, extra_head="", robots="index
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{prefix}{asset('assets/css/site.css')}">
-{ld}{extra_head}</head>
+{ld}{extra_head}
+<script type="module" src="{prefix}{asset('assets/js/usage.js')}"></script>
+{f'<script type="module" src="{prefix}{asset("assets/js/journey.js")}"></script>' if path in ["/", "/play/", "/ride/", "/taipei/", "/practice/", "/passport/"] or path.startswith("/freeway/") else ""}
+</head>
 """
 
 
@@ -219,7 +224,7 @@ GAMEPAD = """<svg viewBox="0 0 28 24" width="25" height="22" aria-hidden="true" 
 
 def nav(prefix, active="", play_href=None, play_label="開始遊戲"):
     def a(href, label, key):
-        attrs = ' aria-current="page"' if key == active else ""
+        attrs = (' aria-current="location"' if key == "tools" else ' aria-current="page"') if key == active else ""
         return f'<a href="{prefix}{href}"{attrs}>{label}</a>'
     return f"""{SPRITE}
 <a class="skip" href="#main">跳到主要內容</a>
@@ -234,6 +239,7 @@ def nav(prefix, active="", play_href=None, play_label="開始遊戲"):
   <nav id="main-nav" class="nav" aria-label="主選單">
     {a('./', '首頁', 'home')}
     {a('violations/', '違規圖鑑', 'violations')}
+    {a('./#tools', '查詢與練習', 'tools')}
     {a('learn/', '交通學院', 'learn')}
     {a('stats/', '交通數據', 'stats')}
     {a('ranking/', '排行榜', 'ranking')}
@@ -274,6 +280,7 @@ def footer(prefix):
         {foot_more()}
       </nav>
     </div>
+    <nav class="foot-policy" aria-label="交通工具與遊戲"><a href="{prefix}calculator/">罰鍰試算</a><a href="{prefix}cameras/">測速地圖</a><a href="{prefix}practice/">情境練習</a><a href="{prefix}passport/">環島護照</a><a href="{prefix}freeway/">全台國道</a></nav>
     <div class="foot-info">
       <p>本站內容依《道路交通管理處罰條例》整理，僅供交通安全教育與遊戲參考，不構成法律意見。
       實際處罰以<a class="foot-law" href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={LAW_PCODE}" rel="noopener" target="_blank">全國法規資料庫</a>適用法規與主管機關裁決為準。</p>
@@ -414,7 +421,7 @@ def build_home():
         f'<svg viewBox="0 0 24 24" aria-hidden="true">{shape}</svg>{caption}</button>'
         for time, caption, photo, shape in skies)
     body = f"""<body class="site home">
-{nav(prefix, "home")}
+{nav(prefix, "home", play_href="play/?mode=free", play_label="快速開始")}
 <main id="main">
 <section class="hero" aria-labelledby="game-name">
   <div class="scene">
@@ -466,12 +473,29 @@ def build_home():
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20"/></svg>玩法說明
       </a>
       <a href="#in-game" class="scene-link">{use("i-cam")}遊戲實景</a>
-      <a href="#gap-lab">車距試算 ↓</a>
+      <a href="#tools">查罰單與練習 ↓</a>
     </div>
     <a class="game-note" href="game-rules/">本遊戲不鼓勵違規或犯罪。<span>實際處罰以政府法規為準。<b>看說明 →</b></span></a>
   </div>
 </section>
 
+<section class="pit" id="tools" aria-label="每日挑戰與交通工具">
+  <div class="pit-inner">
+    <div class="pit-day">
+      <div><span class="pit-tag">DAILY　/　每日國道挑戰</span>
+        <h2 data-course>今天開哪一段？</h2>
+        <p data-forecast>同路線、同天候，挑戰零罰單。</p></div>
+      <a class="btn-primary sm" href="passport/" data-daily>挑戰今日路段　→</a>
+    </div>
+    <div class="pit-grid">
+      <a href="calculator/"><b>01</b><strong>罰鍰試算</strong><span>超速、記點與檢舉</span></a>
+      <a href="cameras/"><b>02</b><strong>全台測速地圖</strong><span>找測速點與交流道</span></a>
+      <a href="practice/"><b>03</b><strong>情境練習</strong><span>汽機車模擬考與事故題</span></a>
+      <a href="passport/"><b>04</b><strong>我的環島護照</strong><span data-progress>駕駛人格與年度報告</span></a>
+    </div>
+    <div class="pit-more"><a href="#gap-lab">國道車距試算</a><a href="calculator/#report">檢舉資格</a><a href="practice/?exam=car">汽車模擬考</a><a href="practice/?exam=scooter">機車模擬考</a></div>
+  </div>
+</section>
 <section class="band gameplay" id="in-game">
   <div class="gameplay-inner">
     <div>
@@ -665,7 +689,7 @@ def game_block(v):
       <p>{e(v['game'])}</p>
       <p>以上是遊戲判定，實際執法以政府法規為準。<a href="../../game-rules/">看完整說明</a></p>
       <a class="btn-primary sm" href="../../play/{'?role=scooter' if is_scooter else ''}">{use("i-play")}<span>{'進入機車模式' if is_scooter else '進入城市試試看'}</span></a>"""
-    return f"""<h2>{ORN}{phr('這一項只收錄在圖鑑')}</h2>
+    return f"""<h2>{ORN}{phr('這一項未納入 3D 遊戲判定')}</h2>
       <p>{e(v['site_note'])}</p>
       <a class="btn-primary sm" href="../../play/">{use("i-play")}<span>到晴空市練習守法</span></a>"""
 
@@ -765,6 +789,8 @@ def build_violation(v, idx):
     <section class="block quick-answer" aria-labelledby="qa-h">
       <h2 id="qa-h">{ORN}{'汽車與機車各罰多少？' if is_yield else phr(q0) + '罰多少？'}</h2>
       {quick}
+      <div class="case-actions"><a class="btn-primary sm" href="../../practice/?case={v['slug']}">練習這個情境　→</a>
+        <a class="btn-ghost sm" href="../../calculator/?case={v['slug']}">查罰鍰、記點與檢舉</a></div>
     </section>
 
     <section class="block">
@@ -824,6 +850,8 @@ def game_head(folder="game"):
     for path in paths:
         imports["../" + path] = "../" + asset(path)
     return f"""<script type="importmap">{json.dumps({"imports": imports}, separators=(",", ":"))}</script>
+<link rel="modulepreload" href="{three}build/three.module.js" crossorigin>
+<link rel="modulepreload" href="../{asset(f"assets/js/{folder}/main.js")}">
 <link rel="stylesheet" href="../{asset(f"assets/css/{folder}.css")}">
 {css}
 """
@@ -878,6 +906,7 @@ def build_play():
 <script type="module">
 const loading = document.getElementById("loading");
 let online;
+window.finesStats?.attempt();
 try {{
   if (new URLSearchParams(location.search).get("mode") === "online") {{
     const {{ joinMap }} = await import("../assets/js/game/online.js");
@@ -886,6 +915,7 @@ try {{
   await import("../assets/js/game/main.js");
   loading.remove();
 }} catch (error) {{
+  window.finesStats?.fail();
   online?.leave();
   console.error(error);
   loading.querySelector("p").textContent = "遊戲載入失敗，請檢查網路連線和瀏覽器的 WebGL 支援。";
@@ -941,6 +971,7 @@ const start = async (role) => {{
   const url = new URL(location.href);
   if (role === "scooter" || role === "police") url.searchParams.set("role", role); else url.searchParams.delete("role");
   history.replaceState(null, "", url);
+  window.finesStats?.attempt();
   go.hidden = true;
   status.textContent = "正在鋪設信義區的街道…";
   try {{
@@ -950,6 +981,7 @@ const start = async (role) => {{
     await Promise.race([new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))), new Promise(done => setTimeout(done, 5000))]);
     loading.remove();
   }} catch (error) {{
+    window.finesStats?.fail();
     console.error(error);
     status.textContent = "遊戲載入失敗，請檢查網路連線和瀏覽器的 WebGL 支援。";
     const retry = document.createElement("a");
@@ -1089,7 +1121,7 @@ def build_404():
 def build_notices():
     for slug, (name, kicker, intro, sections) in NOTICES.items():
         updated = max(REVIEWED, ONLINE_RELEASE, freeway.PUBLISHED) if slug in ('game-rules', 'privacy') else REVIEWED
-        if slug == 'privacy':
+        if slug in ('game-rules','privacy'):
             updated = max(updated, MOBILE_RELEASE)
         path = f"/{slug}/"
         related = "".join(f'<a href="../{key}/">{info[0]}</a>' for key, info in NOTICES.items() if key != slug)
@@ -1116,7 +1148,7 @@ def build_notices():
 
 def build_sitemap():
     urls = ["/", "/play/", "/taipei/", "/ride/", "/violations/", "/learn/", "/stats/", "/ranking/", "/guides/"] + [f"/violations/{v['slug']}/" for v in VIOLATIONS] + [f"/guides/{g['slug']}/" for g in GUIDES]
-    urls += freeway.PATHS
+    urls += freeway.PATHS + [path for feature in FEATURES for path in feature.PATHS]
     urls += [f"/{slug}/" for slug in NOTICES]
     # Only emit dates for URLs with a recorded substantive update.
     changed = {"/", "/play/", "/guides/", "/game-rules/", "/violations/following-distance/"}
@@ -1126,10 +1158,13 @@ def build_sitemap():
         stamps[u] = f"<lastmod>{ONLINE_RELEASE}</lastmod>"
     for u in ["/", "/game-rules/", "/privacy/", "/violations/highway-speed/", "/violations/severe-speeding/", "/violations/following-distance/", "/violations/highway-lane-change/"]:
         stamps[u] = f"<lastmod>{freeway.PUBLISHED}</lastmod>"
-    for u in ("/", "/play/", "/ride/", "/taipei/", "/privacy/"):
+    for u in ("/", "/play/", "/ride/", "/taipei/", "/privacy/", "/game-rules/"):
         stamps[u] = f"<lastmod>{MOBILE_RELEASE}</lastmod>"
     for u in freeway.PATHS:
         stamps[u] = f"<lastmod>{freeway.UPDATED}</lastmod>"
+    for u in urls:
+        if u.startswith(("/violations/", "/freeway/")) or any(u in feature.PATHS for feature in FEATURES):
+            stamps[u] = f"<lastmod>{MOBILE_RELEASE}</lastmod>"
     items = "\n".join(f"  <url><loc>{BASE_URL}{u}</loc>{stamps.get(u, '')}</url>" for u in urls)
     write("sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{items}\n</urlset>\n')
     write("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {BASE_URL}/sitemap.xml\n")
@@ -1665,6 +1700,8 @@ if __name__ == "__main__":
     build_taipei()
     build_ride()
     freeway.build(head,nav,footer,write,asset,crumbs,breadcrumb,BASE_URL)
+    for feature in FEATURES:
+        feature.build(head=head,nav=nav,footer=footer,write=write,asset=asset,base=BASE_URL)
     build_guides()
     build_learn()
     build_stats()

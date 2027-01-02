@@ -65,10 +65,13 @@
 </div>
 <script type="module">
 try {
+  window.finesStats?.attempt();
   await import("../assets/js/ride/main.js");
+  window.finesStats?.ready();
   document.querySelector('#loading').remove();
 } catch (error) {
   console.error(error);
+  window.finesStats?.fail();
   document.querySelector('#loading p').textContent = '無法載入夜騎，請檢查網路連線及 WebGL 支援。';
   document.querySelector('#loading a[hidden]').hidden = false;
 }

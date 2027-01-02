@@ -6,7 +6,7 @@ from pathlib import Path
 DATA=Path(__file__).resolve().parents[1]/'assets/data/freeway'
 ROADS=json.loads((DATA/'roads.json').read_text(encoding='utf8'))
 PUBLISHED='2027-01-01'
-UPDATED='2027-01-02'
+UPDATED='2027-01-03'
 PATHS=['/freeway/']+['/freeway/'+k+'/' for k in ROADS]
 CAMERAS=sum(len(r['cameras']) for r in ROADS.values())
 MAIN='https://www.freeway.gov.tw/Publish.aspx?cnid='
@@ -165,13 +165,14 @@ def build(head,nav,footer,write,asset,crumbs,breadcrumb,base):
 <h1>{intro}</h1>
 <p>{'10 條國道＋國一高架　' if not key else '選區間練習駕駛　'}<a href="#fw-info">查速限與測速資料 ↓</a></p>
 <nav class="fw-tabs" aria-label="各國道資料頁">{tabs}</nav>
-<form id="fw-form">{presets}
+<form id="fw-form"><div id="fw-daily" role="status" hidden></div>{presets}
 <label>國道路線<select id="fw-select">{choices}</select></label>
 <div class="fw-ends">
 <label>從<select id="fw-from" aria-label="起點地標"></select></label>
 <button type="button" id="fw-switch" aria-label="交換起點和終點">⇄</button>
 <label>到<select id="fw-to" aria-label="終點地標"></select></label>
 </div>
+<div id="fw-pair"></div>
 <div class="fw-zoom"><span id="fw-summary" aria-live="polite"></span>
 <label><select id="fw-scale" aria-label="里程比例"><option value="10">縮程 ×10</option><option value="1">原里程 ×1</option></select></label></div>
 <fieldset class="fw-period"><legend>時段與天候</legend>
@@ -197,7 +198,7 @@ def build(head,nav,footer,write,asset,crumbs,breadcrumb,base):
 <p id="fw-msg" role="status">方向鍵或觸控駕駛，可開啟自動跟車巡航。</p>
 <noscript>請啟用 JavaScript 開車。各線里程與速限可直接閱讀。</noscript>
 </div></div>
-<div class="fw-info" id="fw-info">{total}
+<div class="fw-info" id="fw-info"><p><a href="{prefix}cameras/{'?road='+key if key else ''}">查測速地圖與交流道 →</a>　<a href="{prefix}passport/">環島護照與每日挑戰 →</a></p>{total}
 <section><h2>怎麼玩國道駕駛？</h2>
 <p>選起點、終點，交換兩地即可反向。「複製」可分享相同路段、比例、天候和視角。按住油門或 W 加速，煞車或 S 減速，行進中用左右鍵或 A、D 自由轉向。輕點微調，按住持續轉，放開後車身逐漸沿路直行，保留你選的位置。手機可一指踩油門，另一指按方向鍵，或改用滑桿控制轉向幅度。滑得越遠，轉得越多。按住踏板可直接滑到另一個踏板，滑出兩個踏板即鬆開。選線時和暫停後都能切換左右手。遇到護欄或鄰車時會限制位移。隧道雙白線會提醒你保持車道。方向鍵的橘色圓點表示該側有車，車道圖下緣的橘線表示後車接近。按 C 巡航跟車時仍可自行轉向，V 或「視角」依序切換跟車、座艙與車頭。寬螢幕標準畫質下，座艙可從後視鏡觀察後車。按 Esc 或右上角暫停，可切換日間、黃昏、夜間與雨夜，或開啟流暢模式，減少遠景與倒影。接近可轉接的系統交流道時，按「轉接」選擇接續路線。</p>
 <p>縮程模式把道路距離縮成十分之一，速限和里程牌仍按原資料。每次通過同方向固定測速點，遊戲按儀表速度判定，超速會收到模擬罰單，金額取遊戲圖鑑的罰鍰區間下限。可在晴空市「互動」查看週報與證據。</p>

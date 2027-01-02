@@ -449,8 +449,14 @@ export class UI {
     this.el.codexBar.style.transform = 'scaleX(' + (count%3)/3 + ')';
   }
 
-  setClean(km) {
-    const t = km.toFixed(2) + ' km';
+  setClean(km,profileSeconds=null) {
+    const analyzing=profileSeconds!=null;
+    if (analyzing!==!!this._profiling) {
+      this.el.clean.previousElementSibling.textContent=analyzing?'駕駛人格分析':'守法連續里程';
+      this.el.cleanC.previousElementSibling.textContent=analyzing?'分析':'守法';
+      this._profiling=analyzing;
+    }
+    const t = analyzing ? Math.floor(profileSeconds)+' / 180 秒' : km.toFixed(2) + ' km';
     if (t === this._clean) return;
     this._clean = t;
     this.el.clean.textContent = t;
@@ -1059,7 +1065,7 @@ export class UI {
           <button type="button" data-hand="left" aria-pressed="${s.steerHand !== 'right'}">左手</button>
           <button type="button" data-hand="right" aria-pressed="${s.steerHand === 'right'}">右手</button>
         </div>`;
-      body = handControls + `<h3 class="mh">時段與天氣<small>切換後從原地繼續</small></h3>
+      body = handControls + `<p class="menu-sum"><a href="../passport/">環島護照 · 駕駛人格與年度報告 →</a></p><h3 class="mh">時段與天氣<small>切換後從原地繼續</small></h3>
         <div class="qset" role="group" aria-label="切換時段與天氣">${times.map((name, i) => `<button type="button" data-sky="${i}" aria-pressed="${i === active}">${name}</button>`).join('')}</div>
         <h3 class="mh">畫面品質<small>${quality === 'auto' ? '依裝置速度自動調整' : '固定使用這個設定'}</small></h3><div class="qset" role="group" aria-label="畫面品質">${CHOICES.map(([id, name]) => `<button type="button" data-q="${id}" aria-pressed="${id === quality}">${name}</button>`).join('')}</div>
         <h3 class="mh">遊戲音效</h3>
@@ -1067,13 +1073,22 @@ export class UI {
         <h3 class="mh">SecTools 其他作品</h3><p class="menu-sum">罰單物語由 <a href="https://sectools.tw/" target="_blank" rel="noopener">SecTools.tw</a> 製作。開完車還沒玩夠？下面這些也是我們做的，會在新分頁打開，遊戲先幫你暫停。</p>${SECTOOLS_CATS.map(c => `<h3 class="stc-h">${c.name}</h3><div class="stg">${SECTOOLS.filter(t => t.cat === c.id).map(t => `<a class="stc c-${t.cat}" href="${t.url}" target="_blank" rel="noopener" data-st="${t.id}"><span class="st-seal" aria-hidden="true">${t.seal}</span><span class="st-m"><b>${t.name}</b><small>${t.host}</small><em>${t.desc}</em></span></a>`).join('')}</div>`).join('')}<p class="st-all"><a class="gbtn sm" href="${SECTOOLS_ALL}" target="_blank" rel="noopener" data-st="all">看 SecTools.tw 全部作品</a></p>
         <h3 class="mh">本機遊戲紀錄</h3><button type="button" class="gbtn danger sm reset">清除紀錄</button>`;
     } else {
-      body = `<p class="menu-sum">選擇你的座駕　·　達成成就解鎖更多造型</p><div class="ggrid2">
+      body = `<p class="menu-sum">選擇座駕　·　<a href="../passport/">每週限定車漆與護照 →</a></p><div class="ggrid2">
         <div class="gk"><b>巡邏警車</b><small>切換警察身分，重新出發。多人排名會重算。</small><a class="gbtn sm primary" href="${online ? publicMap + '&role=police' : '?role=police'}">出勤巡邏</a></div>
         ${SKINS.map(k => {
         const ok = isUnlocked(s, k);
         const ach = k.unlock ? ACHIEVEMENTS.find(a => a.id === k.unlock) : null;
         const sel = s.skin === k.id;
-        const sw = k.colors && ok ? `<div class="sw">${k.colors.map(c => `<button type="button" data-color="${c}" style="--sw:#${c.toString(16).padStart(6, '0')}" class="${sel && s.color === c ? 'on' : ''}" aria-label="車身顏色 #${c.toString(16).padStart(6, '0')}"></button>`).join('')}</div>` : '';
+        const extras=k.id==='sakura'?window.journey?.colors()||[]:[];
+        const weekly=window.journey?.weekly(window.journey.dayNumber());
+        const swatch=c=>{
+          const hex='#'+c.toString(16).padStart(6,'0');
+          const paint=window.journey?.paints.find(p=>p[1]===c);
+          const label=paint?(weekly[1]===c?'本週限定 · ':'已收藏 · ')+paint[0]:'車身顏色 '+hex;
+          return `<button type="button" data-color="${c}" style="--sw:${hex}" class="${sel && s.color === c ? 'on' : ''}" aria-label="${label}" title="${label}"></button>`;
+        };
+        const sw=k.colors && ok ? `<div class="sw">${k.colors.map(swatch).join('')}</div>`+
+          extras.map(c=>`<div class="sw">${swatch(c)}<small>${weekly[1]===c?'本週限定':'已收藏'} · ${window.journey.paints.find(p=>p[1]===c)[0]}</small></div>`).join('') : '';
         return `<div class="gk ${ok ? '' : 'locked'} ${sel ? 'sel' : ''}" data-skin="${k.id}"><b>${k.name}</b><small>${ok ? k.desc : `🔒 達成「${ach.name}」解鎖：${ach.desc}`}</small>${sw}${ok ? (sel ? '<span class="using">✓ 使用中</span>' : '<button type="button" class="gbtn primary sm use">駕駛這台</button>') : ''}</div>`;
       }).join('')}</div>`;
     }
