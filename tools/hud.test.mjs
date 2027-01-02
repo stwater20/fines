@@ -39,3 +39,39 @@ test('Taipei navigation uses game styles without painting a page background over
     assert.ok([...taipei].some(name => !city.has(name) && hud.has(name)), 'missing Taipei HUD styles');
   }
 });
+
+test('right-hand steering swaps the controls, keeping turn signals on their physical sides', () => {
+  const prevDocument = globalThis.document, prevFrame = globalThis.requestAnimationFrame;
+  const classes = new Set(), signals = { left:null, right:null };
+  const touch = Object.assign(new EventTarget(), {
+    classList:{ toggle:(name,on) => on ? classes.add(name) : classes.delete(name) },
+    querySelectorAll:() => [],
+    querySelector(selector) {
+      if (selector === '.t-left .t-acts') return { prepend:el => { signals.left = el; } };
+      if (selector === '.t-right .t-acts') return { append:el => { signals.right = el; } };
+      return selector;
+    },
+  });
+  let measured = 0;
+  globalThis.document = { body:{ classList:classes } };
+  globalThis.requestAnimationFrame = fn => fn();
+  try {
+    for (const role of ['car','scooter','walk']) {
+      const ui = { input:{ touch:true, keys:{} }, root:{ querySelector:() => touch }, role, save:{ steerHand:'right' } };
+      signals.left = signals.right = null;
+      UI.prototype.setupTouch.call(ui, () => measured++);
+      assert.ok(classes.has('right-steer'));
+      assert.equal(signals.left, role === 'walk' ? null : '[data-tap="KeyE"]');
+      assert.equal(signals.right, role === 'walk' ? null : '[data-tap="KeyQ"]');
+      ui.save.steerHand = 'left';
+      ui.syncHand();
+      assert.equal(classes.has('right-steer'),false);
+      assert.equal(signals.left, role === 'walk' ? null : '[data-tap="KeyQ"]');
+      assert.equal(signals.right, role === 'walk' ? null : '[data-tap="KeyE"]');
+    }
+    assert.equal(measured,6);
+  } finally {
+    globalThis.document = prevDocument;
+    globalThis.requestAnimationFrame = prevFrame;
+  }
+});

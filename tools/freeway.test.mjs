@@ -203,7 +203,7 @@ test('總覽與十一個路線頁都有獨立標題、canonical、結構化資�
   assert.equal(titles.size,12);
 });
 
-function inputRig(){
+function inputRig(rail){
   const buttons={};
   let hit;
   const doc={elementFromPoint:()=>hit};
@@ -214,15 +214,84 @@ function inputRig(){
       setPointerCapture:pointer=>captured.add(pointer),
       hasPointerCapture:pointer=>captured.has(pointer)};
   }
-  const controls=bindControls(buttons,()=>true);
-  function touch(id,action,pointer,over=id){
+  const controls=bindControls(buttons,()=>true,rail);
+  function touch(id,action,pointer,over=id,x=0,y=0){
     hit=buttons[over];
-    buttons[id]['on'+action]({pointerId:pointer,button:0,isPrimary:pointer===1,preventDefault(){}});
+    buttons[id]['on'+action]({pointerId:pointer,clientX:x,clientY:y,button:0,isPrimary:pointer===1,preventDefault(){}});
   }
   const press=(code,other={})=>controls.down({code,preventDefault(){},...other});
   const lift=code=>controls.up({code});
   return {buttons,controls,keys:controls.keys,sample:controls.sample,touch,press,lift};
 }
+
+test('手指滑離踏板即鬆開，跨區不轉向，滑回可直接煞車，短按不漏掉',()=>{
+  const {sample,touch,buttons}=inputRig();
+  const empty={l:0,r:0,brake:false,gas:false};
+  touch('gas','pointerdown',1);touch('gas','pointermove',1,'l');
+  assert.deepEqual(sample(.016),empty);
+  assert.ok(!buttons.gas.held);
+  touch('gas','pointermove',1,'brake');
+  assert.deepEqual(sample(.016),{...empty,brake:true});
+  touch('gas','pointermove',1,null);
+  assert.deepEqual(sample(.016),empty);
+  touch('gas','pointerup',1);
+  touch('brake','pointerdown',2);touch('brake','pointerup',2);
+  assert.ok(sample(.016).brake);
+  assert.deepEqual(sample(.016),empty);
+  touch('r','pointerdown',3);touch('r','pointermove',3,'gas');
+  assert.deepEqual(sample(.016),empty);
+});
+
+function sliderRig(){
+  const rail={dataset:{method:'slide'},getBoundingClientRect:()=>({left:10,width:160,top:40,bottom:100}),
+    style:{setProperty(name,value){rail.thumb=value;},removeProperty(){delete rail.thumb;}}};
+  const rig=inputRig(rail);
+  const slide=(x,y=80)=>rig.touch('l','pointermove',2,'l',x,y);
+  rig.touch('gas','pointerdown',1);
+  rig.touch('l','pointerdown',2,'l',90,80);
+  return {...rig,rail,slide};
+}
+
+test('轉向滑桿有中央死區、雙向漸進控制與邊界，轉向時仍可換踏板',()=>{
+  const {sample,slide,rail,touch,controls}=sliderRig();
+  const step=()=>sample(1/60);
+  slide(84);
+  assert.deepEqual(step(),{l:0,r:0,gas:true,brake:false});
+  slide(65);
+  const gentle=step().l;
+  slide(49);
+  const medium=step().l;
+  assert.ok(0<gentle&&gentle<medium&&medium<1);
+  slide(18);assert.equal(step().l,1);
+  touch('r','pointerdown',3,'r',165,80);
+  assert.equal(step().l,1);
+  slide(162);touch('gas','pointermove',1,'brake');
+  assert.deepEqual(step(),{l:0,r:1,gas:false,brake:true});
+  slide(150,15);assert.equal(step().r,0);
+  slide(156);assert.equal(step().r,1);
+  controls.release();slide(22);
+  assert.deepEqual(step(),{l:0,r:0,gas:false,brake:false});
+  assert.equal(rail.thumb,undefined);
+});
+
+test('滑桿短點依力道保留，取消觸碰不殘留，車身放手後維持原位',()=>{
+  const {sample,slide,touch}=sliderRig();
+  slide(60);touch('l','pointerup',2);
+  const tap=sample(.05);
+  assert.ok(tap.l>0&&tap.l<.5);
+  assert.equal(sample(.016).l,0);
+  touch('l','pointerdown',2,'l',10,80);touch('l','pointercancel',2);
+  assert.equal(sample(.016).l,0);
+  const t=straight();
+  touch('l','pointerdown',2,'l',60,80);
+  for(let i=0;i<25;i++)t.step(1/60,sample(1/60));
+  touch('l','pointerup',2);
+  for(let i=0;i<50;i++)t.step(1/60,sample(1/60));
+  const x=t.x;
+  assert.ok(x<-.1&&x>-LANE/2);
+  for(let i=0;i<20;i++)t.step(1/60,sample(1/60));
+  assert.equal(t.x,x);
+});
 
 test('踩油門時第二指可持續轉向，滑向另一側立即反向，取消或放手不重複觸發',()=>{
   const {sample,buttons,keys,touch}=inputRig();

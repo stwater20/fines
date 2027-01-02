@@ -105,7 +105,7 @@ def dashboard():
       <div class="fw-strip"><b id="fw-score"></b><span id="fw-left"></span></div>
       <div id="fw-turn" role="status"></div><div id="fw-lanes" aria-hidden="true"></div>
       <div class="fw-pads">
-        <div><button id="fw-l" aria-label="向左轉向">←</button><button id="fw-r" aria-label="向右轉向">→</button></div>
+        <div id="fw-steering"><button id="fw-l" aria-label="向左轉向">←</button><button id="fw-r" aria-label="向右轉向">→</button><span class="fw-stick" aria-hidden="true"></span></div>
         <div class="fw-mid"><button id="fw-view" title="切換跟車、座艙、車頭視角（V）">視角</button><button id="fw-cruise" aria-pressed="false">巡航</button></div>
         <div><button id="fw-brake">煞車</button><button id="fw-gas">油門</button></div>
       </div>
@@ -183,6 +183,13 @@ def build(head,nav,footer,write,asset,crumbs,breadcrumb,base):
 <label><input type="radio" name="camera" value="chase" checked><span>跟車</span></label>
 <label><input type="radio" name="camera" value="cabin"><span>座艙</span></label>
 <label><input type="radio" name="camera" value="front"><span>車頭</span></label></fieldset>
+<div id="fw-options">
+<div id="fw-config">
+<label>手機轉向<select id="fw-method"><option value="buttons">左右按鍵</option><option value="slide">滑桿微調</option></select></label>
+<label>按鍵位置<select id="fw-hand"><option value="left">左手轉向</option><option value="right">右手轉向</option></select></label>
+<p id="fw-help" aria-live="polite"></p>
+</div>
+</div>
 <div class="fw-depart"><button id="fw-start" disabled>載入路線中…</button>
 <button type="button" id="fw-copy" aria-label="複製行程連結" title="複製行程連結" disabled>
 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 .5l3-3a5 5 0 0 0-7-7L11 5M14 11a5 5 0 0 0-7-.5l-3 3a5 5 0 0 0 7 7l2-1.5"/></svg>複製</button></div>
@@ -192,7 +199,7 @@ def build(head,nav,footer,write,asset,crumbs,breadcrumb,base):
 </div></div>
 <div class="fw-info" id="fw-info">{total}
 <section><h2>怎麼玩國道駕駛？</h2>
-<p>選起點、終點，交換兩地即可反向。「複製」可分享相同路段、比例、天候和視角。按住油門或 W 加速，煞車或 S 減速，行進中用左右鍵或 A、D 自由轉向。輕點微調，按住持續轉，放開後車身逐漸沿路直行，保留你選的位置。手機可一指踩油門，另一指按住方向鍵或滑到另一側。遇到護欄或鄰車時會限制位移。隧道雙白線會提醒你保持車道。方向鍵的橘色圓點表示該側有車，車道圖下緣的橘線表示後車接近。按 C 巡航跟車時仍可自行轉向，V 或「視角」依序切換跟車、座艙與車頭。寬螢幕標準畫質下，座艙可從後視鏡觀察後車。按 Esc 或右上角暫停，可切換日間、黃昏、夜間與雨夜，或開啟流暢模式，減少遠景與倒影。接近可轉接的系統交流道時，按「轉接」選擇接續路線。</p>
+<p>選起點、終點，交換兩地即可反向。「複製」可分享相同路段、比例、天候和視角。按住油門或 W 加速，煞車或 S 減速，行進中用左右鍵或 A、D 自由轉向。輕點微調，按住持續轉，放開後車身逐漸沿路直行，保留你選的位置。手機可一指踩油門，另一指按方向鍵，或改用滑桿控制轉向幅度。滑得越遠，轉得越多。按住踏板可直接滑到另一個踏板，滑出兩個踏板即鬆開。選線時和暫停後都能切換左右手。遇到護欄或鄰車時會限制位移。隧道雙白線會提醒你保持車道。方向鍵的橘色圓點表示該側有車，車道圖下緣的橘線表示後車接近。按 C 巡航跟車時仍可自行轉向，V 或「視角」依序切換跟車、座艙與車頭。寬螢幕標準畫質下，座艙可從後視鏡觀察後車。按 Esc 或右上角暫停，可切換日間、黃昏、夜間與雨夜，或開啟流暢模式，減少遠景與倒影。接近可轉接的系統交流道時，按「轉接」選擇接續路線。</p>
 <p>縮程模式把道路距離縮成十分之一，速限和里程牌仍按原資料。每次通過同方向固定測速點，遊戲按儀表速度判定，超速會收到模擬罰單，金額取遊戲圖鑑的罰鍰區間下限。可在晴空市「互動」查看週報與證據。</p>
 <p><a href="{prefix}violations/highway-speed/">國道超速罰多少</a>　<a href="{prefix}violations/severe-speeding/">嚴重超速</a>　<a href="{prefix}guides/hsuehshan-tunnel/">雪山隧道速限</a>　<a href="{prefix}play/?mode=tunnel">雪隧車距挑戰</a></p></section>
 <section><h2>資料來源與模擬範圍</h2>

@@ -117,33 +117,37 @@ function panel(ui, input) {
   const identity = ui.officer ? 'police' : online.role;
   const modes = Object.entries({...ROLES,police:'警察'}).filter(([r]) => r !== 'walk' || !taipei)
     .map(([r,label]) => r === identity ? '<strong>'+label+'</strong>' : '<a href="'+path+'&role='+r+'">'+label+'</a>').join('');
-  dialog.innerHTML = `
+  dialog.innerHTML = `<header>
     <button class="crew-close" aria-label="關閉排行">×</button>
     <small class="where"></small>
     <h2 id="crew-title">即時<span>罰單排行</span></h2>
+    </header><div class="crew-scroll">
     <p class="my-rank" role="status"></p>
     <div class="board-head"><span>名次</span><span>玩家</span><span>張數</span><span>模擬罰鍰</span></div>
     <ol></ol><p class="no-fines"></p>
     <button class="crew-retry" hidden>重新連線</button>
     <p class="rules">本次上線累計金額由高到低，金額相同再比張數，兩者相同並列。顯示同地圖前 10 位，離線即下榜。零罰單也能盡情探索。</p>
     <nav aria-label="變更地圖或身分">${modes}<a href="./?mode=online&map=${taipei ? 'city' : 'taipei'}&role=${identity === 'walk' ? 'car' : identity}">去${taipei ? '晴空市' : '真實台北'} ↗</a></nav>
-    <p class="rules">換地圖或身分會重新計算。警察可在 40 公尺內開單，晴空市的行人須在 16 公尺內面向車輛檢舉。靠近紅標車友按 R 或點觸控鍵。同一筆違規只計一次。</p>
-    <footer><a href="${solo}?role=${identity}">切換單機版</a><a href="../privacy/" target="_blank" rel="noopener">隱私權政策 ↗</a></footer>`;
-  document.body.append(dialog);
+    <p class="rules">換地圖或身分會重新計算。警察可在 40 公尺內開單，晴空市的行人須在 16 公尺內面向車輛檢舉。靠近紅標車友${input.touch?'點「開單」或「檢舉」':'按 R'}。同一筆違規只計一次。</p>
+    <footer><a href="${solo}?role=${identity}">切換單機版</a><a href="../privacy/" target="_blank" rel="noopener">隱私權政策 ↗</a></footer>
+    </div>`;
   if (taipei) {
-    dialog.insertAdjacentHTML('beforeend', '<p class="attribution">街道與建物 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 貢獻者</a>（ODbL）</p>');
+    dialog.querySelector('.crew-scroll').insertAdjacentHTML('beforeend', '<p class="attribution">街道與建物 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 貢獻者</a>（ODbL）</p>');
   }
+  document.body.append(dialog);
   const q = s => dialog.querySelector(s);
   button.onclick = () => {
     input.release();
     dialog.showModal();
+    board.update();
+    q('.crew-scroll').scrollTop = 0;
   };
   q('.crew-close').onclick = () => dialog.close();
-  dialog.onclose = () => button.blur();
+  dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
+  dialog.onclose = () => { input.release(); button.blur(); };
   q('.crew-retry').onclick = () => { online.attempt = 0; online.connect(); };
-  if (location.hash === '#rank') button.click();
 
-  return {
+  const board = {
     get open() { return dialog.open; },
     update() {
       const b = online.board;
@@ -156,6 +160,8 @@ function panel(ui, input) {
       const lead = button.querySelector('small');
       lead.hidden = !b?.top.length;
       if (!lead.hidden) lead.textContent = '1　' + playerName(b.top[0].id) + '　' + cash(b.top[0].total);
+      // Leave the full ranking out of the frame budget while driving.
+      if (!dialog.open) return;
       q('.where').textContent = mapName(online.map) + '　' + total + (b ? '　全站 ' + b.siteCount + '/' + MAX_ONLINE : '');
       q('.crew-retry').hidden = !full && online.status !== 'offline';
       q('.my-rank').textContent = b
@@ -164,9 +170,7 @@ function panel(ui, input) {
         : '連線恢復前仍可單機遊玩，期間的罰單不列入排行。';
       q('.no-fines').hidden = !!b?.top.length;
       q('.no-fines').textContent = b ? '目前大家都是零罰單' : full ? '單機罰單不列入排行' : '等待同步排行';
-      const list = q('ol');
-      list.replaceChildren();
-      for (const row of b?.top || []) {
+      const rows = (b?.top || []).map(row => {
         const li = document.createElement('li');
         li.classList.toggle('is-me', row.id === online.id);
         li.style.setProperty('--badge', tint(row.id));
@@ -175,10 +179,13 @@ function panel(ui, input) {
           cell.textContent = text;
           li.append(cell);
         }
-        list.append(li);
-      }
+        return li;
+      });
+      q('ol').replaceChildren(...rows);
     }
   };
+  if (location.hash === '#rank') button.click();
+  return board;
 }
 
 export function connectWorld(scene, ui, player, sound, input, burst) {

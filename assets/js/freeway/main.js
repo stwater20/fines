@@ -18,6 +18,26 @@ async function load(id) {
 }
 const canvas=document.getElementById('road'), game=$('game');
 const sound=new Sound();
+const config=$('config'), rail=$('steering'), method=$('method'), hand=$('hand');
+const preferences='fines.freeway.controls.v1';
+function configure(){
+  rail.dataset.method=method.value;
+  game.dataset.hand=hand.value;
+  text('help',method.value==='slide'?'從中間往左右滑，越遠轉得越多，放開就回正。':'輕點微調，按住持續轉向。油門和煞車可滑動切換。');
+}
+try{
+  const choice=JSON.parse(localStorage.getItem(preferences));
+  if(choice?.method==='slide')method.value='slide';
+  if(choice?.hand==='right')hand.value='right';
+}catch{}
+configure();
+config.onchange=()=>{
+  configure();
+  try{localStorage.setItem(preferences,JSON.stringify({method:method.value,hand:hand.value}));}catch{}
+};
+function restoreConfig(){
+  if(config.parentNode!==$('options'))$('options').append(config);
+}
 let turnUntil=0, timeOfDay='day';
 let roads,line,preview,view,trip,records,sceneLine,camera=0,active=false,paused=false,done=false;
 let pending=null,visited,total,good,amount,last,notice=0,radarTime=0,frameId=0,travelTime=0,muted=false;
@@ -247,7 +267,10 @@ function hud(){
   text('left','剩 '+guidanceDistance(trip.remaining));
   text('cruise',trip.cruise?(trip.follow?'跟車':'巡航中'):'巡航');
   if($('cruise').getAttribute('aria-pressed')!==String(trip.cruise))$('cruise').setAttribute('aria-pressed',String(trip.cruise));
-  if(trip.elapsed>=notice)text('alert',trip.caution||(trip.guard?'保持車距 · 輔助減速':trip.speed===0?'按住油門或點巡航，左右鍵控制方向':''));
+  if(trip.elapsed>=notice){
+    const startHint=method.value==='slide'?'按住油門或點巡航，滑動轉向':'按住油門或點巡航，按左右鍵轉向';
+    text('alert',trip.caution||(trip.guard?'保持車距 · 輔助減速':trip.speed===0?startHint:''));
+  }
   const j=trip.join;
   const show=!!j && j.s-trip.s<=Math.max(1200,trip.scale*380);
   if(show) text('join',(pending?'已選轉接 · ':'轉接 ↗ ')+j.label+'　'+distance(j.s-trip.s));
@@ -267,6 +290,7 @@ let fps=0,samples=0,elapsed=0;
 function resume(){
   samples=elapsed=0;
   if(!active||done)return;
+  restoreConfig();
   $('sheet').hidden=true;paused=false;
   game.querySelector('.fw-hud').inert=false;
   if(!muted)sound.ctx?.resume();
@@ -274,6 +298,7 @@ function resume(){
 }
 function menu(title,body,actions){
   freeze();
+  restoreConfig();
   const panel=$('sheet').firstElementChild;
   panel.innerHTML='<h2 id="fw-caption">'+title+'</h2>'+body;
   for(const [label,fn] of actions) {
@@ -305,6 +330,7 @@ function pause(){
   options.push([muted?'開啟音效':'關閉音效',()=>{muted=!muted;if(!muted)enableSound();resume();}],['結束並回到選線',exit]);
   const status=(view.low?'流暢':'標準')+'畫質　'+canvas.width+' × '+canvas.height+(fps?'　'+fps+' FPS':'');
   menu('行程暫停',summary()+'<small>'+status+'</small>',options);
+  $('sheet').querySelector('button').after(config);
 }
 function chooseJoin(){
   const j=trip.join;
@@ -347,7 +373,9 @@ function frame(now) {
   if(!active||paused)return;
   const dt=(now-last)/1000; last=now;
   const keys=controls.sample(dt);
+  const cruising=trip.cruise;
   const events=trip.step(dt,keys,pending?.j.s);
+  if(cruising&&!trip.cruise&&(keys.brake||keys.gas))tell('已解除巡航',1.2);
   for(const ev of events) {
     visited++;
     if(ev.slug)ticket(ev);
@@ -383,7 +411,7 @@ function begin(course,points,scale){
   $('pause').focus({preventScroll:true});
 }
 function exit(){
-  freeze();active=false;game.hidden=true;
+  freeze();restoreConfig();active=false;game.hidden=true;
   document.body.classList.remove('driving');
   for(const el of document.querySelectorAll('body > main,body > header,body > footer,.fw-hud'))el.inert=false;
   $('start').focus({preventScroll:true});
@@ -402,13 +430,17 @@ $('form').onsubmit=async e=>{
     console.error(error);text('msg','無法載入 3D 畫面，請確認網路與 WebGL 支援再試。');
   }finally{$('copy').disabled=$('start').disabled=false;text('start','開始駕駛　→');}
 };
-const controls=bindControls({gas:$('gas'),brake:$('brake'),l:$('l'),r:$('r')},()=>active&&!paused);
+const controls=bindControls({gas:$('gas'),brake:$('brake'),l:$('l'),r:$('r')},()=>active&&!paused,rail);
 $('view').onclick=()=>{
   camera=(camera+1)%views.length;
   game.dataset.view=$('form').elements.camera.value=views[camera];
   text('turn',['跟車視角','座艙視角','車頭視角'][camera]);turnUntil=trip.elapsed+1.25;
 };
-$('cruise').onclick=()=>{trip.cruise=!trip.cruise;tell(trip.cruise?'巡航跟車 · 踩踏板即可解除':'已解除巡航',1.5);};
+$('cruise').onclick=()=>{
+  if(!trip.cruise&&(controls.keys.gas||controls.keys.brake))return tell('請先放開油門與煞車',1.5);
+  trip.cruise=!trip.cruise;
+  tell(trip.cruise?'巡航跟車 · 踩踏板即可解除':'已解除巡航',1.5);
+};
 $('pause').onclick=pause;
 $('join').onclick=chooseJoin;
 window.addEventListener('keydown',e=>{
@@ -421,5 +453,7 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',controls.up);
 window.addEventListener('blur',pause);
+window.addEventListener('pagehide',pause);
+matchMedia('(orientation: portrait)').addEventListener('change',()=>{if(active&&!paused)release();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
 canvas.addEventListener('webglcontextlost',()=>{if(active)menu('畫面已中斷','<p>請重新載入頁面。</p>',[['重新載入',()=>location.reload()]]);});

@@ -75,7 +75,7 @@
   close.addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   const open = () => {
-    select(matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard');
+    select(matchMedia('(any-pointer: coarse), (max-width: 760px)').matches ? 'touch' : 'keyboard');
     dialog.showModal();
     dialog.scrollTop = 0;
   };
@@ -138,6 +138,12 @@
 
   finder.hidden = false;
   field.addEventListener('input', update);
+  field.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    field.blur();
+    finder.scrollIntoView({ block: 'start' });
+  });
   filter.addEventListener('click', () => {
     filter.setAttribute('aria-pressed', filter.getAttribute('aria-pressed') !== 'true');
     update();

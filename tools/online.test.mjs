@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { register } from 'node:module';
 import { ranking, nearest, recordTicket } from '../multiplayer/scores.js';
 import relay, { PublicMap } from '../multiplayer/worker.js';
 import { pose, moveToward, validPose, spawnOffset } from '../assets/js/game/online-protocol.js';
@@ -107,4 +108,59 @@ test('maps share capacity but never poses or ticket rankings, even at matching c
   }
   assert.equal(a.sent[1].top.length,1);
   assert.equal(b.sent[1].top.length,0);
+});
+
+test('the mobile ranking opens with current data and never rebuilds a hidden list', async t => {
+  // Exercise the real HUD without mounting a renderer or making a public connection.
+  register('data:text/javascript,' + encodeURIComponent(`
+    export function resolve(specifier, context, next) {
+      if (!context.parentURL?.endsWith('/game/convoy.js')) return next(specifier, context);
+      const stubs = {
+        './vehicles.js':'HEAD,TAIL,makeSkin,makeRider,makeLabel,patrolLights,setIndicators',
+        './people.js':'animateWalker,makeWalker', './impact.js':'samplePeer',
+        './blast.js':'scorched', './trim.js':'trim,releaseTrim'
+      };
+      if (specifier === './online.js') return {url:'data:text/javascript,export const online=globalThis.testOnline',shortCircuit:true};
+      if (!stubs[specifier]) return next(specifier, context);
+      return {url:'data:text/javascript,export let '+stubs[specifier],shortCircuit:true};
+    }
+  `));
+  const online = globalThis.testOnline = { map:'city', role:'car', status:'live', count:2, id:0,
+    board:{siteCount:5, tickets:1, total:1500, rank:1, top:[{id:0,tickets:1,total:1500,rank:1}]} };
+  const cells = {}, elements = {};
+  globalThis.matchMedia = () => ({matches:false});
+  globalThis.location = {hash:''};
+  globalThis.document = {body:{append(){}}, createElement:tag => elements[tag] = {
+    setAttribute(){}, classList:{toggle(){}}, style:{setProperty(){}}, append(){},
+    querySelector:key=>cells[key]??={}, showModal(){this.open=true;}, blur(){},
+    close(){this.open=false;this.onclose();}
+  }};
+  t.after(() => {
+    delete globalThis.document; delete globalThis.location;
+    delete globalThis.matchMedia; delete globalThis.testOnline;
+  });
+  const {connectWorld} = await import('../assets/js/game/convoy.js');
+  let releases=0, builds=0;
+  cells.ol={replaceChildren(...rows){builds++;this.rows=rows;}};
+  const world=connectWorld(null,{root:{querySelector:()=>document.body},info(){}},null,null,
+    {touch:true,release(){releases++;}});
+  assert.equal(cells.span.textContent,'2 人在線');
+  assert.equal(builds,0);
+  elements.button.onclick();
+  assert.ok(world.open);
+  assert.equal(cells.ol.rows.length,1);
+  assert.match(cells['.my-rank'].textContent,/1,500/);
+  assert.equal(cells['.crew-scroll'].scrollTop,0);
+  cells['.crew-scroll'].scrollTop=110;
+  online.changed();
+  assert.equal(cells['.crew-scroll'].scrollTop,110);
+  cells['.crew-close'].onclick();
+  assert.equal(releases,2);
+  assert.ok(!world.open);
+  online.status='full'; online.board=null; online.changed();
+  assert.equal(builds,2);
+  elements.button.onclick();
+  assert.equal(cells.ol.rows.length,0);
+  assert.equal(cells['.crew-retry'].hidden,false);
+  assert.match(cells['.my-rank'].textContent,/16 人已滿/);
 });

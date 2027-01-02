@@ -8,7 +8,7 @@ import { GOAL } from './challenge.js';
 import { STOPS } from './tour.js';
 import { ACHIEVEMENTS, SKINS, defaultStats, isUnlocked } from './progress.js';
 import { Sound } from './audio.js';
-import { bindDrivingPads } from './touch.js';
+import { bindActions, bindDrivingPads } from './touch.js';
 import { dailyList } from './daily.js';
 import { CHOICES } from './quality.js';
 import { REAL } from '../rank-data.js';
@@ -304,27 +304,46 @@ export class UI {
       this._gvo = null;
       if (this.isMenuOpen()) this._segThumb(false);
     });
-    // The rank leader, destination and quest can all change the height of
-    // the left column. Measure only when it resizes, never in the frame loop.
+    // The leaderboard, route, camera mode and even the safe areas can
+    // change the free space. Only measure when a panel or viewport resizes.
     const left = $('.hud-tl', root), lower = $('.hud-bl', root), stack = $('#topstack', root);
+    const right = $('.hud-tr', root), gauge = $('.hud-br', root);
+    const steer = $('.t-left', root), pedals = $('.t-right', root);
     const fitNotes = () => {
-      const gap = lower.getBoundingClientRect().top - left.getBoundingClientRect().bottom;
-      stack.style.setProperty('--left-h', left.offsetHeight + 'px');
+      const tl = left.getBoundingClientRect(), bl = lower.getBoundingClientRect();
+      const gap = bl.top - tl.bottom;
+      const sizes = { 'left-h':tl.height };
+      if (input.touch) {
+        const tr = right.getBoundingClientRect(), br = gauge.getBoundingClientRect();
+        const steering = steer.getBoundingClientRect(), gas = pedals.getBoundingClientRect();
+        const [a,b] = steering.left <= gas.left ? [steering,gas] : [gas,steering];
+        const view = root.getBoundingClientRect();
+        sizes['top-left'] = tl.right - view.left;
+        sizes['top-right'] = tr.width ? view.right - tr.left : 0;
+        sizes['hud-left'] = bl.width ? bl.right - view.left : 0;
+        sizes['hud-right'] = br.width ? view.right - br.left : 0;
+        sizes['drive-left'] = a.width ? a.right - view.left : 0;
+        sizes['drive-right'] = b.width ? view.right - b.left : 0;
+        sizes['drive-bl'] = a.width ? view.bottom - a.top : 0;
+        sizes['drive-br'] = b.width ? view.bottom - b.top : 0;
+        sizes['drive-bottom'] = a.width ? view.bottom - Math.min(a.top, b.top) : 0;
+      }
+      for (const [key, value] of Object.entries(sizes)) root.style.setProperty('--' + key, Math.ceil(value) + 'px');
       // If the radar leaves too little space for the queue, share the free
       // centre column with the prompts. Never lay a notification over a button.
       stack.classList.toggle('tight-left', gap < 246);
     };
     if (typeof ResizeObserver === 'function') {
       const observer = new ResizeObserver(fitNotes);
-      for (const panel of [left, lower, root]) observer.observe(panel);
+      for (const panel of [left, lower, root, ...(input.touch ? [right, gauge, steer, pedals] : [])]) observer.observe(panel);
     } else { requestAnimationFrame(fitNotes); addEventListener('resize', fitNotes); }
     this.el.qChip.addEventListener('click', () => this._toggleQuest());
     this.refreshTotals();
     this.setupRole();
-    this.setupTouch();
+    this.setupTouch(fitNotes);
     const view = $('#view-btn', root);
     if (role === 'walk') view.remove(); else view.addEventListener('click', () => { input.tap('KeyC'); view.blur(); });
-    if (role === 'car' && isTouch()) $('#belt-tip span', root).innerHTML = '點「安全帶」繫上';
+    if (role === 'car' && isTouch()) $('#belt-tip span', root).textContent = '點「安全帶」';
   }
 
   setupRole() {
@@ -342,7 +361,7 @@ export class UI {
     }
     if (this.role === 'scooter') {
       $('.q-h strong', root).textContent = '機車上路';
-      $('#belt-tip span', root).innerHTML = this.input.touch ? '點「安全帽」戴好' : '按 <kbd>B</kbd> 戴好安全帽';
+      $('#belt-tip span', root).innerHTML = this.input.touch ? '點「安全帽」' : '按 <kbd>B</kbd> 戴好安全帽';
       this.st.belt.innerHTML = ICON.helmet;
       this.st.belt.title = '安全帽 B';
       button('[data-tap=KeyB]', '安全帽', ICON.helmet);
@@ -379,24 +398,32 @@ export class UI {
     this.el.codexBar.style.transform = 'scaleX(' + patrol.count / total + ')';
   }
 
-  setupTouch() {
+  setupTouch(fitNotes) {
     const t = $('#touch', this.root);
     if (!this.input.touch) { t.remove(); return; }
     document.body.classList.add('is-touch');
     t.addEventListener('contextmenu', (e) => e.preventDefault());
     this.input.releaseTouch = bindDrivingPads(t, this.input.keys);
-    // 互動可能會開新分頁：要在 click 裡直接執行，手機瀏覽器才不會擋
-    $('[data-tap=KeyF]', t)?.addEventListener('click', () => this.onInteract?.());
-    t.querySelectorAll('[data-tap]:not([data-tap=KeyF])').forEach(b => b.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); this.input.tap(b.dataset.tap);
-      b.classList.add('on'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('on'), 180);
-    }));
-    t.addEventListener('click', e => {
-      const b = e.target.closest('[data-tap]');
-      if (e.detail === 0 && b && b.dataset.tap !== 'KeyF') this.input.tap(b.dataset.tap);
+    this.input.releaseActions = bindActions(t, action => {
+      // Keep interactions that open a tab in the user's activation event.
+      if (action === 'KeyF') this.onInteract?.();
+      else this.input.tap(action);
     });
     // 觸控按鈕同步顯示方向燈／安全帶狀態
-    this._tbState = { L: $('[data-tap="KeyQ"]', t), R: $('[data-tap="KeyE"]', t), B: $('[data-tap="KeyB"]', t), H: $('[data-tap="KeyL"]', t) };
+    if (this.role !== 'walk') this._tbState = { L: $('[data-tap="KeyQ"]', t), R: $('[data-tap="KeyE"]', t), B: $('[data-tap="KeyB"]', t), H: $('[data-tap="KeyL"]', t), P: $('[data-tap="KeyP"]', t) };
+    this.syncHand = () => {
+      const right = this.save.steerHand === 'right';
+      t.classList.toggle('right-steer', right);
+      // The signals stay at the outside edges on their physical sides.
+      const tb = this._tbState;
+      if (tb) {
+        $('.t-left .t-acts', t).prepend(right ? tb.R : tb.L);
+        $('.t-right .t-acts', t).append(right ? tb.L : tb.R);
+      }
+      // Changing order alone does not trigger ResizeObserver.
+      requestAnimationFrame(fitNotes);
+    };
+    this.syncHand();
   }
 
   /* ------------------------------------------------------------ HUD values */
@@ -456,7 +483,10 @@ export class UI {
       this.el.drive.className = 'drive-ind' + (k ? ' on ' + k : '');
     }
     const lab = rev || stopped ? (this.role === 'scooter' ? '牽車' : '倒車') : '煞車';
-    if (lab !== this._brLab && this.el.brakeLab) { this._brLab = lab; this.el.brakeLab.textContent = lab; this.el.brakeLab.parentElement.setAttribute('aria-label', lab); }
+    if (this.input.touch && this.role !== 'walk' && this.el.brakeLab.textContent !== lab && !document.body.classList.contains('rd-foot')) {
+      this.el.brakeLab.textContent = lab;
+      this.el.brakeLab.parentElement.setAttribute('aria-label', lab);
+    }
   }
 
   setSpeed(kmh, zone) {
@@ -525,6 +555,7 @@ export class UI {
       tb.R.classList.toggle('armed', !!sigR); tb.R.classList.toggle('blink', !!(sigR && blink));
       tb.B.classList.toggle('warn', !belt); tb.B.classList.toggle('ok', !!belt);
       tb.H.classList.toggle('warn', !!dark && !lights); tb.H.classList.toggle('ok', !!lights);
+      tb.P?.setAttribute('aria-pressed', !!phone); tb.P?.classList.toggle('armed', !!phone);
     }
   }
 
@@ -925,7 +956,7 @@ export class UI {
       if (!confirm('確定要清除所有罰單、成就與車庫紀錄？')) return;
       this._reports = null;
       erasePhotos(this.save.files);
-      this.save = loadSaveFresh(); storeSave(this.save); this.refreshTotals(); this.onSkin?.('sakura', this.save.color); this.toggleMenu(this.menuTab, true);
+      this.save = loadSaveFresh(); this.syncHand?.(); storeSave(this.save); this.refreshTotals(); this.onSkin?.('sakura', this.save.color); this.toggleMenu(this.menuTab, true);
     };
     this._menuBuilt = true;
   }
@@ -999,7 +1030,7 @@ export class UI {
       const switchPlay = online
         ? '<a href="' + (this.site ? '../taipei/' : './') + '?role=' + identity + '">單機版</a>'
         : '<a href="' + multiplayer + '">多人連線</a>';
-      body = `<nav class="switch-role" aria-label="切換身分">${links}${destination}${switchPlay}<a href="../play/?mode=tunnel">雪山隧道</a><a href="../ride/">星港夜騎</a><small>${online ? '切換後即時排名重算，保留收藏' : '切換後重新出發，保留收藏'}</small></nav>
+      body = `<nav class="switch-role" aria-label="切換身分">${links}${destination}${switchPlay}<a href="../play/?mode=tunnel">雪山隧道</a><a href="../freeway/">全台高速公路</a><a href="../ride/">星港夜騎</a><small>${online ? '切換後即時排名重算，保留收藏' : '切換後重新出發，保留收藏'}</small></nav>
         <p class="menu-sum">收集進度 <b>${got}</b> / ${VIOLATIONS.length}　·　累計 NT$ ${fmt(s.total)}　·　${s.tickets} 張</p><div class="cgrid">${VIOLATIONS.map((v, k) => {
         const c = s.collected[v.slug];
         const no = `No.${String(k + 1).padStart(2, '0')} · ${v.categoryName}`;
@@ -1023,7 +1054,12 @@ export class UI {
       // 晴空市的鄰居：SecTools.tw 的其他作品（另開分頁；選單開著時遊戲是暫停的）
       const quality = s.quality || 'auto';
       const { times, active, muted } = this.getScene();
-      body = `<h3 class="mh">時段與天氣<small>切換後從原地繼續</small></h3>
+      const handControls = !this.input.touch ? '' : `<h3 class="mh">轉向慣用手<small>${this.role === 'walk' ? '另一手按住「快走」就能前進' : '另一手滑動切換油門與煞車'}</small></h3>
+        <div class="qset" role="group" aria-label="轉向慣用手">
+          <button type="button" data-hand="left" aria-pressed="${s.steerHand !== 'right'}">左手</button>
+          <button type="button" data-hand="right" aria-pressed="${s.steerHand === 'right'}">右手</button>
+        </div>`;
+      body = handControls + `<h3 class="mh">時段與天氣<small>切換後從原地繼續</small></h3>
         <div class="qset" role="group" aria-label="切換時段與天氣">${times.map((name, i) => `<button type="button" data-sky="${i}" aria-pressed="${i === active}">${name}</button>`).join('')}</div>
         <h3 class="mh">畫面品質<small>${quality === 'auto' ? '依裝置速度自動調整' : '固定使用這個設定'}</small></h3><div class="qset" role="group" aria-label="畫面品質">${CHOICES.map(([id, name]) => `<button type="button" data-q="${id}" aria-pressed="${id === quality}">${name}</button>`).join('')}</div>
         <h3 class="mh">遊戲音效</h3>
@@ -1065,6 +1101,14 @@ export class UI {
       for (const b of button.parentElement.children) b.setAttribute('aria-pressed', b === button);
     });
     m.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => { s.quality = b.dataset.q; storeSave(s); this.toggleMenu('more', true); this._refocus(`[data-q="${s.quality}"]`); }));
+    bodyEl.querySelectorAll('[data-hand]').forEach(b => b.addEventListener('click', () => {
+      if (b.getAttribute('aria-pressed') === 'true') return;
+      this.input.release();
+      s.steerHand = b.dataset.hand;
+      this.syncHand();
+      storeSave(s);
+      bodyEl.querySelectorAll('[data-hand]').forEach(option => option.setAttribute('aria-pressed', option === b));
+    }));
     m.querySelectorAll('.gk:not(.locked)').forEach(card => {
       const id = card.dataset.skin;
       card.querySelector('.use')?.addEventListener('click', () => { this.onSkin?.(id, s.color); this.toggleMenu('garage', true); this._refocus(`.gk[data-skin="${id}"] .using, .gk[data-skin="${id}"] [data-color].on`); });

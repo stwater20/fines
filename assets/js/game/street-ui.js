@@ -2,6 +2,7 @@ import { playerName } from './online-protocol.js';
 import { PHRASES, isPlate } from './street-protocol.js';
 import { PLACES, lengthTo, bearing } from './street-data.js';
 import { journal, judge, evidence } from './casebook.js';
+import { bindDrivingPads } from './touch.js';
 
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const btn=(op,text,on=false)=>'<button type="button" data-rd="'+op+'"'+(on?' class="rd-hot"':'')+'>'+esc(text)+'</button>';
@@ -9,14 +10,35 @@ const grid=items=>'<div class="rd-grid">'+items.join('')+'</div>';
 const create=(tag,name,html,parent=document.body)=>{
   const el=document.createElement(tag); el.className=name;el.innerHTML=html;parent.append(el);return el;
 };
-const short={mart:'進店',station:'進所',market:'逛夜市',lot:'停車',wash:'洗車',shop:'修車',fuel:'加油',fest:'廟會'};
+const short={mart:'進店',station:'進所',market:'夜市',lot:'停車',wash:'洗車',shop:'修車',fuel:'加油',fest:'廟會'};
 const plates=['原廠','亮銀','古銅','石墨'];
 const row=(b,text)=>'<article><strong>'+esc(b)+'</strong><p>'+esc(text)+'</p></article>';
+// The dock and the sheet should offer the same actions for the current vehicle.
+function canVisit(s,near,riding) {
+  if (!near || !s.atRest || s.guest!=null || s.seat) return false;
+  if (near.id==='lot' && riding) return false;
+  if (near.id==='fest') return s.foot;
+  return !s.foot || !['wash','shop','lot','fuel'].includes(near.id);
+}
+export function quickAction(s,ctx,peer) {
+  if (s.invite) return ['invite','邀請'];
+  if (s.seat) return ['leave','下車'];
+  if (ctx.officer && !s.foot && s.street && peer && !s.patrol) return ['pull','攔查'];
+  if (s.patrol && !s.foot && s.atRest && s.guest==null) return ['exit','下車'];
+  const near=s.stop;
+  if (canVisit(s,near,ctx.riding)) return ['visit',short[near.id]];
+  if (s.park && lengthTo(ctx.player,s.park)<=4.5) return ['exit','上車'];
+  if (s.foot && s.street && s.nearestDriver()) return ['ask','搭車'];
+  if (!s.foot && s.atRest && s.guest==null) return ['exit','下車'];
+  return null;
+}
 export function makeDesk(s,ctx){
   const {input,ui,player:p,save,car,officer,walking,riding,online,site,commit,state,damage,photo}=ctx;
-  const dock=create('nav','rd-dock','<button class="rd-main" type="button" title="互動 Z">互動</button><button class="rd-quick" type="button" hidden></button>',ui.root);
-  const nav=create('div','rd-nav','<i>↑</i><span></span>',ui.root);nav.hidden=true;
-  const [hub,quick]=dock.children;
+  const dock=create('nav','rd-dock','<button class="rd-nav" type="button" aria-haspopup="dialog" hidden><i>↑</i><span></span></button>'+
+    '<div><button class="rd-main" type="button" aria-haspopup="dialog" title="街頭互動 Z">互動</button><button class="rd-quick" type="button" hidden></button></div>',ui.root);
+  const [nav,actions]=dock.children;
+  const [hub,quick]=actions.children;
+  const report=ui.root.querySelector('.tb[data-tap=KeyR]');
   const footKeys=[];
   for(const [key,label] of [['up','前進'],['down','後退'],['space','快走']]){
     const b=ui.root.querySelector('.tb[data-k='+key+']');
@@ -110,7 +132,7 @@ export function makeDesk(s,ctx){
     if(!walking&&!s.seat)tab.push('<p class="rd-readout">'+(s.park?'步行中 · 距車 '+Math.ceil(lengthTo(p,s.park))+' m':esc(save().plate||'FIN-2026'))+
       (site?'':'　油量 '+Math.ceil(s.fuel)+'%')+(!riding?'　耐久 '+damage.health+'%':'')+'</p>');
     if(s.dest)tab.push(btn('cancel','結束導航 · '+s.dest.name));
-    if(near && s.atRest)tab.push(btn('visit',near.name+' · '+short[near.id],true));
+    if(canVisit(s,near,riding))tab.push(btn('visit',near.name+' · '+short[near.id],true));
     const actions=[];
     if (s.seat || s.guest!=null)actions.push(btn('leave',s.seat?'離開副駕駛座':'結束共乘',true));
     else if(!walking)actions.push(btn('exit',s.park?(lengthTo(p,s.park)>4.5?'找回我的車':'回到車上'):'停車下車',true));
@@ -124,7 +146,8 @@ export function makeDesk(s,ctx){
     if(!s.seat)actions.push(btn('photo','拍照分享'));
     actions.push(btn('week','罰單週報與申訴'),btn('quiz','換你當裁判'));
     tab.push(grid(actions));
-    if(s.street)tab.push('<p>行人或下車後可向 7 公尺內的汽車申請搭乘，雙方停穩才能上下車。'+(officer?'車內可向紅標玩家鳴笛。下車後走到 5 公尺內開單。':'')+'</p>');
+    if(s.street)tab.push('<p>行人或下車後可向 7 公尺內的汽車申請搭乘，雙方停穩才能上下車。'+
+      (officer?'車內可向紅標玩家鳴笛。下車後靠近停妥的車輛，距離 5 公尺內可開單。':walking?'面向 16 公尺內的紅標車輛，'+(input.touch?'點「檢舉」':'按 R')+'送出模擬檢舉。':'')+'</p>');
     else tab.push('<p>加入多人連線可使用快捷對話、搭便車及好友集合。</p>');
     if(!input.touch)tab.push('<p>Z 互動　X 上下車　Y 對話　J 鳴笛攔查</p>');
     tab.push('<h3>畫質</h3>'+grid([btn('auto','自動',!save().quality||save().quality==='auto'),btn('low','流暢優先',save().quality==='low')]));
@@ -152,30 +175,32 @@ export function makeDesk(s,ctx){
     }
   }
   hub.onclick=home;
-  quick.onclick=()=>run(quickOp);
+  // A target may change while a thumb is down. Never fire a replacement action.
+  let pressed;
+  quick.onpointerdown=()=>{pressed=quickOp+quick.textContent;};
+  quick.onclick=e=>{if(quickOp && (!e.detail || pressed===quickOp+quick.textContent))run(quickOp);};
   nav.onclick=home;
   function update(time){
     if(time<refresh)return;refresh=time+140;
-    const near=s.stop;
-    const mode=s.invite?['invite','邀請']:s.seat?['leave','下車']:
-      officer&&!s.foot&&s.street&&ctx.peer()&&!s.patrol?['pull','攔查']:
-      s.patrol&&!s.foot&&s.atRest?['exit','下車']:
-      near&&s.atRest&&(!s.foot||!['wash','shop','lot','fuel'].includes(near.id))?['visit',short[near.id]]:
-      s.park && lengthTo(p,s.park)<=4.5?['exit','上車']:
-      s.foot&&s.nearestDriver()?['ask','搭車']:
-      !s.foot&&s.atRest&&s.guest==null?['exit','下車']:null;
+    const peer=online?.enforce && (officer || (walking && report)) && !s.seat && ctx.peer();
+    report?.classList.toggle('rd-target',!!peer && time>=online.nextAction);
+    const mode=quickAction(s,ctx,peer);
     if(quickOp!==mode?.[0]||quick.textContent!==(mode?.[1]||'')){
       quickOp=mode?.[0];quick.textContent=mode?.[1]||'';quick.hidden=!mode;
     }
     const q=s.target;
-    nav.hidden=!q && !s.dash && (site||walking||s.fuel>=10);
+    const hide=!q && !s.dash && (!!site||walking||s.fuel>=10);
+    if(nav.hidden!==hide)nav.hidden=hide;
+    if(hide)return;
+    let label;
     if(q){
       nav.firstChild.style.transform='rotate('+(-bearing(p,q))+'rad)';
-      nav.lastChild.textContent=q.name+' '+Math.round(lengthTo(p,q))+' m';
-    }else if(!nav.hidden){
-      nav.lastChild.textContent=s.dash?'前擋 · '+Math.round(p.kmh)+' km/h':'油量偏低 · 找加油站';
+      label=q.name+' '+Math.round(lengthTo(p,q))+' m';
+    }else{
+      label=s.dash?'前擋 · '+Math.round(p.kmh)+' km/h':'油量偏低 · 找加油站';
     }
-    nav.firstChild.hidden=!q;
+    if(nav.lastChild.textContent!==label)nav.lastChild.textContent=label;
+    if(nav.firstChild.hidden!==!q)nav.firstChild.hidden=!q;
   }
   let chosen=1;
   function roomTick(){
@@ -209,12 +234,12 @@ export function makeDesk(s,ctx){
     pad.replaceChildren();
     for (const [key,text] of [['left','←'],['right','→'],['down','↓'],['up','↑']]){
       const b=create('button','',text,pad);
+      b.dataset.k=key;
       b.setAttribute('aria-label',({up:'向前',down:'向後',left:'向左',right:'向右'})[key]);
-      b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);input.keys[key]=true;};
-      b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>input.keys[key]=false;
     }
+    input.releaseIndoor=bindDrivingPads(pad,input.keys);
     roomTick();
   }
   return {foot:on=>footKeys.forEach(f=>f(on)),openDialog:dialog,get open(){return dialog.open;},close,home,chat,update,tell,roomTick,counter,indoor:enterRoom,
-    outdoor(){indoor.hidden=true;document.body.classList.remove('rd-inside');}};
+    outdoor(){input.releaseIndoor?.();input.releaseIndoor=null;indoor.hidden=true;document.body.classList.remove('rd-inside');}};
 }

@@ -22,7 +22,7 @@
 .gap-inputs [hidden] { display: none; }
 .gap-speed:not([hidden]) { display: grid; grid-template-columns: 1fr auto; margin-top: 16px; align-items: center; }
 .gap-speed b { color: var(--yellow); font: 900 20px/1.25 var(--sans); }
-.gap-speed input { grid-column: 1/-1; margin: 0; width: 100%; height: 36px; accent-color: var(--yellow); cursor: pointer; }
+.gap-speed input { grid-column: 1/-1; margin: 0; width: 100%; height: 44px; touch-action: pan-y pinch-zoom; accent-color: var(--yellow); cursor: pointer; }
 .site .gap-controls p { color: #d0d5de; margin: 10px 0 0; font-size: 14px; line-height: 1.7; }
 .gap-lab .gap-view {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;

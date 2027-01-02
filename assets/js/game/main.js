@@ -149,10 +149,23 @@ fx.lamps(world.lamps);
 const input = {
   touch: coarse, officer,
   keys: { up: false, down: false, left: false, right: false, space: false },
+  keyboard: new Set(),
   taps: [],
   tap(code) { this.taps.push(code); },
+  read(dt) {
+    const pads = this.releaseIndoor || this.releaseTouch;
+    const keys = pads ? pads.sample(dt) : this.keys;
+    if (!this.keyboard.size) return keys;
+    const merged = { ...keys };
+    for (const code of this.keyboard) merged[KEYMAP[code]] = true;
+    return merged;
+  },
   release() {
     this.releaseTouch?.();
+    this.releaseActions?.();
+    this.releaseIndoor?.();
+    this.releaseLook?.();
+    this.keyboard.clear();
     for (const k in this.keys) this.keys[k] = false;
     this.taps.length = 0;
   },
@@ -160,12 +173,13 @@ const input = {
 const KEYMAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'space' };
 addEventListener('keydown', (e) => {
   if (photos?.open || street?.sheet.open || state.finish || (online && document.querySelector('.crew-dialog[open]'))) return;
-  if (KEYMAP[e.code]) { input.keys[KEYMAP[e.code]] = true; e.preventDefault(); }
+  if (KEYMAP[e.code]) { if (!e.repeat) input.keyboard.add(e.code); e.preventDefault(); }
   else if (!e.repeat) input.tap(e.code);
   if (e.code === 'Tab') e.preventDefault();
 });
-addEventListener('keyup', (e) => { if (KEYMAP[e.code]) input.keys[KEYMAP[e.code]] = false; });
+addEventListener('keyup', e => input.keyboard.delete(e.code));
 addEventListener('blur', () => input.release());
+addEventListener('pagehide', () => input.release());
 document.addEventListener('visibilitychange', () => { if (document.hidden) input.release(); });
 matchMedia('(orientation: portrait)').addEventListener?.('change', () => input.release());
 
@@ -457,11 +471,13 @@ function reportParking() {
   storeSave(save());
 }
 
-function updateWalker(dt) {
-  const p = player, k = input.keys;
+function updateWalker(dt, k) {
+  const p = player;
   const px = p.x, pz = p.z;
-  const step = ((k.up ? 1 : 0) - (k.down ? 1 : 0)) * (k.space ? 5 : 3) * dt;
-  p.h += ((k.left ? 1 : 0) - (k.right ? 1 : 0)) * 1.9 * dt;
+  // On a phone one thumb has to stay free for steering.
+  const forward = k.up || (coarse && k.space && !k.down && !input.keyboard.has('Space'));
+  const step = ((forward ? 1 : 0) - (k.down ? 1 : 0)) * (k.space ? 5 : 3) * dt;
+  p.h += (k.left - k.right) * 1.9 * dt;
   p.x += Math.sin(p.h) * step;
   p.z += Math.cos(p.h) * step;
   collide(p, world.colliders.boxes, world.colliders.circles);
@@ -547,13 +563,12 @@ function repair(dt) {
 }
 
 /* ---------------- player physics ---------------- */
-function updatePlayer(dt) {
-  const k = input.keys;
+function updatePlayer(dt, k) {
   const p = player;
   const frozen = police.state === 'ticket' || state.paused;
-  const up = !frozen && k.up, down = !frozen && k.down;
+  const down = !frozen && k.down, up = !frozen && k.up && !down;
   p.handbrake = !frozen && k.space;
-  let steerT = frozen ? 0 : (k.left ? 1 : 0) - (k.right ? 1 : 0);
+  let steerT = frozen ? 0 : k.left - k.right;
   p.steerIn = steerT;
   if (p.drunk > 0) steerT += Math.sin(world.time * 1.7) * 0.45 + Math.sin(world.time * 3.1) * 0.15;
   p.steer += (steerT - p.steer) * Math.min(1, dt * 7);
@@ -567,7 +582,11 @@ function updatePlayer(dt) {
     p.vf = tour.active ? tour.accelerate(p, delta, zoneAt(p.x, p.z)) : p.vf + delta;
   }
   // 煞車：先停住，按住約 0.4 秒後才開始倒車，「煞車」和「倒車」分得清楚
-  if (down) brakeOrReverse(p, dt, grip);
+  if (down && k.up) {
+    // Overlapping pedals stop in either direction, without engaging reverse.
+    p.vf = Math.sign(p.vf) * Math.max(0, spd - 28 * grip * dt);
+    p.revHold = 0;
+  } else if (down) brakeOrReverse(p, dt, grip);
   else p.revHold = 0;
   if(!site && street.fuel<=0) p.vf=Math.min(p.vf,8);
   p.vf = Math.max(riding ? -1.3 : -9, p.vf);
@@ -987,6 +1006,7 @@ function sitInside(on) {
   sound.inside = on;
   if (on) cockpit.reset();
   else if (was) {
+    input.releaseLook?.();
     const ahead = riding ? 4 : 6, back = riding ? 4 : 7.5;
     camPos.set(player.x - Math.sin(player.h) * back, 3, player.z - Math.cos(player.h) * back);
     camLook.set(player.x + Math.sin(player.h) * ahead, 1.4, player.z + Math.cos(player.h) * ahead);
@@ -1005,15 +1025,16 @@ function seatCamera(dt) {
 }
 if (cockpit) { // look around by dragging on the picture
   let id = null, x = 0, y = 0;
-  canvas.addEventListener('pointerdown', (e) => { if (!state.inside || id != null) return; id = e.pointerId; x = e.clientX; y = e.clientY; cockpit.look.held = true; canvas.setPointerCapture?.(id); });
+  canvas.addEventListener('pointerdown', (e) => { if (!state.inside || state.paused || id != null || e.button !== 0) return; id = e.pointerId; x = e.clientX; y = e.clientY; cockpit.look.held = true; canvas.setPointerCapture?.(id); });
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerId !== id) return;
     const k = 2.6 / Math.max(500, innerWidth), L = cockpit.look;
     L.dragYaw = THREE.MathUtils.clamp(L.dragYaw + (e.clientX - x) * k, -1.35, 1.35); L.dragPitch = THREE.MathUtils.clamp(L.dragPitch + (e.clientY - y) * k * 0.7, -0.5, 0.35);
     x = e.clientX; y = e.clientY;
   });
-  const drop = (e) => { if (e.pointerId === id) { id = null; cockpit.look.held = false; } };
-  canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop);
+  input.releaseLook = () => { id = null; cockpit.look.held = false; };
+  const drop = (e) => { if (e.pointerId === id) input.releaseLook(); };
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(event, drop);
 }
 const camPos = new THREE.Vector3(player.x - 9.5, 3.8, player.z);
 const camLook = new THREE.Vector3(player.x + 6, 1.4, player.z);
@@ -1419,10 +1440,10 @@ function openCamera() {
     },
   });
   previousFov = camera.fov;
-  const street = worldMod.roadNameAt?.(player.x, player.z, player.h)?.zh;
+  const roadLabel = worldMod.roadNameAt?.(player.x, player.z, player.h)?.zh;
   photos.start({
     city: site ? '台北信義區' : '晴空市', taipei: !!site,
-    street: mountainRoad(player.x, player.z) ? zoneAt(player.x, player.z).name : street || zoneAt(player.x, player.z).name,
+    street: mountainRoad(player.x, player.z) ? zoneAt(player.x, player.z).name : roadLabel || zoneAt(player.x, player.z).name,
     light: TOD[state.tod].name,
   });
   state.paused = true;
@@ -1474,8 +1495,9 @@ function frame(now) {
   last = now;
   handleTaps();
   if (photos?.open) { photos.render(); return; }
+  const keys = input.read(dt);
   if (street.room) {
-    street.room.frame(renderer,dt,input.keys);street.sheet.roomTick();return;
+    street.room.frame(renderer,dt,keys);street.sheet.roomTick();return;
   }
   ENV.time.value += dt; frames++;
   const driving = !state.paused && !convoy?.open;
@@ -1494,12 +1516,12 @@ function frame(now) {
   if(street.seat && driving) {
     street.follow();traffic.update(dt,world.time,street.park?[street.park]:[],player);
   } else if (street.foot && driving) {
-    updateWalker(dt);
+    updateWalker(dt, keys);
     traffic.update(dt, world.time, street.park?[street.park]:[player, ...parked], player);
     sound.engine(0,false);
   } else if (driving) {
     repair(dt);
-    if (!damage.wrecked) updatePlayer(dt);
+    if (!damage.wrecked) updatePlayer(dt, keys);
     traffic.condition = conditionOf(cur.night, cur.wet);
     traffic.update(dt, world.time, [player, police.active ? police : { x: 1e5, z: 1e5 }], player);
     // stopping where the police (or an officer at the checkpoint) tell you to is never a parking offence
@@ -1544,7 +1566,7 @@ function frame(now) {
       duty = peer ? peerHint(peer) : '巡邏 ' + citations % 3 + '/3 ・ ' + message;
     }
     ui.hint(damage.wrecked ? '' : routeHint || duty || streetHint(res) || (inRange ? '⚠ 三寶就在附近！按 <kbd>R</kbd> 用行車紀錄器檢舉' : ''));
-    sound.engine(player.speed, !damage.wrecked && input.keys.up);
+    sound.engine(player.speed, !damage.wrecked && keys.up && !keys.down);
     sound.cabin(state.inside ? player.speed : 0, state.inside ? cur.wet : 0);
     if (state.inside && blinkOn !== ((blinkT % 0.8) < 0.4)) { blinkOn = !blinkOn; if (player.sigL || player.sigR) sound.relay(blinkOn); }
     state.radioT = (state.radioT ?? 25) - dt;

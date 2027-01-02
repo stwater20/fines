@@ -70,6 +70,38 @@ function caption(g, { city, street, light, taipei }, frame, brand) {
   g.restore();
 }
 
+// Keep the last position of both thumbs so lifting one resumes orbiting
+// from the remaining thumb, without a jump in angle or camera height.
+export function bindPhotoGesture(canvas, move, range, updateZoom) {
+  const points = new Map();
+  let initialDistance, initialZoom;
+  function distance() {
+    const [a, b] = points.values();
+    return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  }
+  canvas.onpointerdown = e => {
+    if (e.button !== 0 || points.size === 2) return;
+    canvas.setPointerCapture(e.pointerId);
+    points.set(e.pointerId, e);
+    if (points.size === 2) {
+      initialDistance = Math.max(12, distance());
+      initialZoom = range.valueAsNumber;
+    }
+  };
+  canvas.onpointermove = e => {
+    const previous = points.get(e.pointerId);
+    if (!previous) return;
+    points.set(e.pointerId, e);
+    if (points.size === 1) return move(e.clientX - previous.clientX, e.clientY - previous.clientY);
+    const zoom = clamp(Math.round(initialZoom * distance() / initialDistance / 5) * 5, +range.min, +range.max);
+    if (zoom === range.valueAsNumber) return;
+    range.value = String(zoom);
+    updateZoom();
+  };
+  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = e => points.delete(e.pointerId);
+  return () => points.clear();
+}
+
 export function makePhotoMode({ paint, leave, lightDevice, click }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'photo-mode';
@@ -79,10 +111,10 @@ export function makePhotoMode({ paint, leave, lightDevice, click }) {
       <button type="button" data-exit autofocus>返回遊戲 <b aria-hidden="true">×</b></button>
     </header>
     <div class="photo-stage">
-      <canvas tabindex="0" aria-label="拖曳或用方向鍵轉動鏡頭，捲動調整遠近"></canvas>
+      <canvas tabindex="0" aria-label="拖曳或用方向鍵轉動鏡頭，雙指或滾輪調整遠近"></canvas>
     </div>
     <section class="photo-controls" aria-label="相機控制">
-      <p class="photo-help">拖曳畫面轉動鏡頭</p>
+      <p class="photo-help">拖曳畫面轉動鏡頭，雙指或滾輪縮放</p>
       <div class="photo-formats" role="group" aria-label="照片比例">
         ${formats.map(([name], index) => `<button type="button" data-format="${index}">${name}</button>`).join('')}
       </div>
@@ -105,7 +137,7 @@ export function makePhotoMode({ paint, leave, lightDevice, click }) {
   const status = get('.photo-msg'), badge = get('[data-caption]');
   share.hidden = !canShare();
   const brand = new Image();
-  let info, index, pose, dirty, pointer, revision = 0, image, encodeTimer;
+  let info, index, pose, dirty, revision = 0, image, encodeTimer;
   function invalidate() {
     clearTimeout(encodeTimer);
     image = null; revision++;
@@ -145,15 +177,9 @@ export function makePhotoMode({ paint, leave, lightDevice, click }) {
     pose.height = clamp(pose.height + dy * .022, .62, 8);
     invalidate();
   }
-  canvas.onpointerdown = e => {
-    if (!e.isPrimary || e.button !== 0) return;
-    canvas.setPointerCapture(e.pointerId); pointer = e;
-  };
-  canvas.onpointermove = e => {
-    if (pointer?.pointerId !== e.pointerId) return;
-    move(e.clientX - pointer.clientX, e.clientY - pointer.clientY); pointer = e;
-  };
-  canvas.onlostpointercapture = () => { pointer = null; };
+  const release = bindPhotoGesture(canvas, move, range, updateZoom);
+  addEventListener('blur', release);
+  addEventListener('resize', release);
   canvas.onwheel = e => {
     if (e.ctrlKey) return;
     e.preventDefault();
@@ -166,7 +192,8 @@ export function makePhotoMode({ paint, leave, lightDevice, click }) {
   function close() {
     if (!dialog.open) return;
     clearTimeout(encodeTimer);
-    dialog.close(); pointer = image = null; revision++;
+    release();
+    dialog.close(); image = null; revision++;
     canvas.width = canvas.height = 1;
     leave();
   }

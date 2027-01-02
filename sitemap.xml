@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://fines.sectools.tw/</loc><lastmod>2027-01-01</lastmod></url>
-  <url><loc>https://fines.sectools.tw/play/</loc><lastmod>2026-12-31</lastmod></url>
-  <url><loc>https://fines.sectools.tw/taipei/</loc></url>
-  <url><loc>https://fines.sectools.tw/ride/</loc></url>
+  <url><loc>https://fines.sectools.tw/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://fines.sectools.tw/play/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://fines.sectools.tw/taipei/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://fines.sectools.tw/ride/</loc><lastmod>2027-01-02</lastmod></url>
   <url><loc>https://fines.sectools.tw/violations/</loc></url>
   <url><loc>https://fines.sectools.tw/learn/</loc></url>
   <url><loc>https://fines.sectools.tw/stats/</loc></url>
@@ -63,6 +63,6 @@
   <url><loc>https://fines.sectools.tw/freeway/8/</loc><lastmod>2027-01-02</lastmod></url>
   <url><loc>https://fines.sectools.tw/freeway/10/</loc><lastmod>2027-01-02</lastmod></url>
   <url><loc>https://fines.sectools.tw/game-rules/</loc><lastmod>2027-01-01</lastmod></url>
-  <url><loc>https://fines.sectools.tw/privacy/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://fines.sectools.tw/privacy/</loc><lastmod>2027-01-02</lastmod></url>
   <url><loc>https://fines.sectools.tw/disclaimer/</loc></url>
 </urlset>

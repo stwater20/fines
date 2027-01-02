@@ -26,6 +26,15 @@ const RANKS = [
 const app = document.getElementById('quiz-app');
 const N = 6;
 let qs = [], idx = 0, score = 0;
+function reveal(element) {
+  const rect = element.getBoundingClientRect();
+  const top = document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0;
+  if (rect.top >= top && rect.bottom <= innerHeight - 12) return;
+  element.scrollIntoView({
+    block: rect.height > innerHeight - top - 24 ? 'start' : 'nearest',
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+  });
+}
 
 function start() {
   qs = shuffle(VIOLATIONS.slice()).slice(0, N);
@@ -67,6 +76,7 @@ function answer(btn, correct, v) {
     <p>${v.name}依道路交通管理處罰條例 <b>${v.article}</b>，處 <b>${correct.replace('NT$ ', '新臺幣 ')} 元</b>罰鍰。${v.extra ? `${/^(另|可能另)/.test(v.extra) ? '' : '另'}${v.extra}。` : ''}</p>
     <div class="q-act"><a href="../violations/${v.slug}/">看完整解說 →</a><button type="button" class="btn-primary sm" data-act="next"><span>${idx < qs.length - 1 ? '下一題' : '看結果'}</span></button></div>`;
   r.querySelector('[data-act="next"]').focus({ preventScroll: true });
+  reveal(r);
 }
 
 function result() {
@@ -86,5 +96,7 @@ app?.addEventListener('click', (e) => {
   const a = e.target.closest('[data-act]');
   if (!a) return;
   if (a.dataset.act === 'start') start();
-  if (a.dataset.act === 'next') { idx++; render(); app.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  else if (a.dataset.act === 'next') { idx++; render(); }
+  else return;
+  reveal(app);
 });

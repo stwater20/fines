@@ -1,6 +1,7 @@
 import * as T from 'three';
-import { AutoQuality, TIERS } from '../game/quality.js';
+import { AutoQuality, TIERS, TouchBudget, touchSize } from '../game/quality.js';
 import { createBike } from './bike.js';
+import { bindRidePad } from './controls.js';
 import { createWorld } from './world.js';
 import { powertrain, RideSound } from './sound.js';
 import { Trip, lanes } from './trip.js';
@@ -8,16 +9,18 @@ import { FINISH, GATES, lamp, height, offset, yaw, pitch } from './road.js';
 
 const $ = id => document.getElementById(id);
 const body = document.body;
-const renderer = new T.WebGLRenderer({ canvas: $('scene'), antialias: true, powerPreference: 'high-performance' });
+const params = new URLSearchParams(location.search);
+const forceTouch = params.get('controls') === 'touch';
+const mobile = forceTouch || matchMedia('(pointer: coarse)').matches;
+const renderer = new T.WebGLRenderer({ canvas: $('scene'), antialias: !mobile, powerPreference: 'high-performance' });
 renderer.autoClear = false;
 const camera = new T.PerspectiveCamera(60, 1, .16, 850);
 const rear = new T.PerspectiveCamera(30, 3.2, .24, 850);
-const mirror = new T.WebGLRenderTarget(768, 240);
+const mirror = new T.WebGLRenderTarget(mobile ? 512 : 768, mobile ? 160 : 240);
 mirror.texture.colorSpace = T.SRGBColorSpace;
 const world = createWorld(), bike = createBike(mirror.texture);
 const sound = new RideSound(), reduce = matchMedia('(prefers-reduced-motion: reduce)');
-const mobile = matchMedia('(pointer: coarse)').matches;
-const quality = new AutoQuality(mobile ? 2 : 3);
+const quality = mobile ? new TouchBudget() : new AutoQuality();
 const store = 'fines.ride.v1';
 const read = key => { try { return localStorage.getItem(store + key); } catch { return null; } };
 const save = (key, data) => { try { localStorage.setItem(store + key, data); } catch { /* Private browsing. */ } };
@@ -26,6 +29,8 @@ let tier, frame = 0, dirty = true, previous, noticeEnd = 0, trip = new Trip();
 let mode = 'loading';
 const held = new Set();
 const running = () => mode === 'running';
+const gasHeld = () => held.has('gas') || held.has('ArrowUp') || held.has('KeyW');
+const brakeHeld = () => held.has('brake') || held.has('ArrowDown') || held.has('KeyS') || held.has('Space');
 const arrows = [...$('arrows').children];
 const dots = GATES.map(gate => {
   const dot = document.createElement('b');
@@ -41,7 +46,9 @@ function set(id, text) {
 }
 function resize() {
   tier = quality.tier;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, TIERS[tier].dpr, Math.sqrt(3600000 / (innerWidth * innerHeight))));
+  const dpr = mobile ? touchSize(innerWidth, innerHeight, tier ? 1.2 : .86)
+    : Math.min(TIERS[tier].dpr, Math.sqrt(3600000 / (innerWidth * innerHeight)));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, dpr));
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -67,7 +74,8 @@ function render(dt) {
     camera.fov=fov;
     camera.updateProjectionMatrix();
   }
-  if (dirty || frame++ % (tier < 2 ? 4 : 2) === 0) {
+  const mirrorInterval = mobile ? (tier ? 3 : 4) : (tier < 2 ? 4 : 2);
+  if (dirty || frame++ % mirrorInterval === 0) {
     rear.position.set(x,y-.22,1.25-s);
     rear.rotation.set(-pitch(s-4) - .065, yaw(s-4)+Math.PI, 0, 'YXZ');
     renderer.setRenderTarget(mirror);
@@ -87,7 +95,10 @@ function hud() {
   const t = trip, target = t.gate.lane;
   set('next',t.next);
   set('dir',(target == null ? '直行' : lanes[target]+'車道')+' · '+Math.ceil(t.nextDist)+' m');
-  for (const [i,a] of arrows.entries()) a.className = target == null || target === i ? (t.turn ? 'target' : 'here') : '';
+  for (const [i,a] of arrows.entries()) {
+    const cls = target == null || target === i ? (t.turn ? 'target' : 'here') : '';
+    if (a.className !== cls) a.className = cls;
+  }
   set('kmh',String(Math.round(t.kmh)));
   $('kmh').classList.toggle('over', t.kmh > t.limit+.5);
   set('limit',String(t.limit));
@@ -95,8 +106,8 @@ function hud() {
   if (t.lowerLimit) set('slow', Math.ceil(t.lowerLimit[0]-t.s)+' m 後限速 '+t.lowerLimit[1]);
   set('distance',(t.remaining/1000).toFixed(2)+' km');
   set('passed',t.passed+' / 5　'+t.score+' 分');
-  track.style.width = (t.s/FINISH*100)+'%';
-  $('cruise').setAttribute('aria-pressed', String(t.cruise));
+  track.style.transform = 'scaleX(' + t.s / FINISH + ')';
+  if ($('cruise').getAttribute('aria-pressed') !== String(t.cruise)) $('cruise').setAttribute('aria-pressed', String(t.cruise));
   leftBlind.hidden = t.lane === 0 || !t.blocked(t.lane-1);
   rightBlind.hidden = t.lane === 2 || !t.blocked(t.lane+1);
   if (noticeEnd <= t.time) $('notice').hidden = true;
@@ -114,9 +125,24 @@ function showHelp(open) {
   if (open) $('guide').scrollIntoView({block:'nearest'});
   else $('menu').scrollTop = 0;
 }
+const resetPad = bindRidePad($('pad'), held, running, dir => trip.change(dir));
+const touchUI = matchMedia('(any-pointer: coarse), (max-width: 760px), (orientation: landscape) and (max-height: 510px)');
+function syncPad() {
+  resetPad();
+  body.classList.toggle('touch-controls', forceTouch || touchUI.matches);
+}
+syncPad();
+touchUI.addEventListener('change', syncPad);
+const hand = $('hand');
+hand.value = body.dataset.hand = read('.hand') === 'right' ? 'right' : 'left';
+hand.onchange = () => {
+  resetPad();
+  body.dataset.hand = hand.value;
+  save('.hand', hand.value);
+};
 function release() {
+  resetPad();
   held.clear();
-  for (const key of ['gas','brake']) $(key).classList.remove('pressed');
 }
 function menu(next) {
   mode = body.dataset.mode = next;
@@ -159,6 +185,10 @@ function start(reset=false) {
 function pause() { if (running()) menu('paused'); else if (mode === 'paused') start(); }
 function toggleCruise() {
   if (!running()) return;
+  if (!trip.cruise && (gasHeld() || brakeHeld())) {
+    notice('請先放開油門與煞車', true);
+    return;
+  }
   trip.cruise = !trip.cruise;
   notice(trip.cruise ? '已開啟巡航跟車' : '手動油門');
 }
@@ -185,20 +215,9 @@ $('pause').onclick = pause;
 $('full').onclick = fullscreen;
 $('audio').onclick = toggleSound;
 $('cruise').onclick = toggleCruise;
-$('left').onclick = () => trip.change(-1);
-$('right').onclick = () => trip.change(1);
-for (const id of ['gas','brake']) {
-  const btn = $(id);
-  btn.onpointerdown = e => {
-    btn.setPointerCapture(e.pointerId);
-    held.add(id);
-    btn.classList.add('pressed');
-  };
-  btn.onlostpointercapture = () => { held.delete(id); btn.classList.remove('pressed'); };
-}
 const drivingKeys = new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space']);
 addEventListener('keydown', e => {
-  if (e.altKey || e.metaKey || e.ctrlKey) return;
+  if (e.altKey || e.metaKey || e.ctrlKey || e.target === hand) return;
   const code = e.code;
   if (code === 'Space' && e.target.closest('button,a') && !running()) return;
   if (drivingKeys.has(code)) e.preventDefault();
@@ -217,8 +236,11 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => held.delete(e.code));
 addEventListener('resize',resize);
-addEventListener('blur', () => { if (running()) pause(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && running()) pause(); });
+matchMedia('(orientation: portrait)').addEventListener('change', resetPad);
+function suspend() { if (running()) menu('paused'); }
+addEventListener('blur', suspend);
+addEventListener('pagehide', suspend);
+document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); });
 $('scene').addEventListener('webglcontextlost', e => {
   e.preventDefault();
   if (running()) pause();
@@ -226,8 +248,8 @@ $('scene').addEventListener('webglcontextlost', e => {
 $('scene').addEventListener('webglcontextrestored', () => { dirty = true; });
 
 function advance(dt) {
-  const gas = held.has('gas') || held.has('ArrowUp') || held.has('KeyW');
-  const brake = held.has('brake') || held.has('ArrowDown') || held.has('KeyS') || held.has('Space');
+  const tap = dt > 0 && resetPad.takeTap();
+  const gas = gasHeld() || tap === 'gas', brake = brakeHeld() || tap === 'brake';
   for (let left=dt;left>0;left-=1/90) trip.step(Math.min(left,1/90),gas,brake);
   for (const [kind,text] of trip.events.splice(0)) {
     if (kind !== 'warn' && kind !== 'miss') sound.cue(kind);
@@ -261,6 +283,6 @@ resize();
 render(0);
 menu('ready');
 requestAnimationFrame(loop);
-if (new URLSearchParams(location.search).has('debug')) {
+if (params.has('debug')) {
   window.__ride = { get trip(){return trip;}, advance, render, hud, start, pause, renderer };
 }

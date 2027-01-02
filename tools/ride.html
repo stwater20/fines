@@ -31,11 +31,18 @@
     <button id="help" aria-expanded="false">玩法</button>
     <button id="reset" hidden>重來</button>
   </div>
+  <label class="touch hand-pref">按鍵位置
+    <select id="hand">
+      <option value="left">左手換車道</option>
+      <option value="right">右手換車道</option>
+    </select>
+  </label>
   <p id="best" hidden></p>
   <div id="guide" hidden>
     <p>出發後自動跟車、過彎。瞄準綠色路牌下方的車道，每次換一線，方向燈自動亮起。遇到盲點警示，等旁車通過再換。</p>
     <p>起始 50 分。依速限通過指定車道加 10 分，持續超速扣 5 分，碰撞扣 10 分。滿分 100。</p>
     <p>油門或煞車會解除巡航。按「巡航」重新跟車。</p>
+    <p class="touch">一手點箭頭換車道，另一手按住油門或煞車。手指可在兩個踏板間滑動切換，滑出按鍵或放開即鬆手。出發前或暫停時可交換按鍵位置。</p>
     <p class="keys">A / D 換車道　W 油門　S 煞車<br>C 巡航　H 隱藏儀表提示　Esc 暫停</p>
     <small>本關道路與判定均為遊戲模擬。<a href="../game-rules/">遊戲說明</a>　<a href="../">回首頁</a></small>
   </div>

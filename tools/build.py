@@ -37,6 +37,7 @@ BASE_URL = "https://fines.sectools.tw"
 SITE_NAME = "罰單物語"
 SAFETY_SLOGAN = "罰單留在遊戲裡，現實上路請守法。"
 SITE_EN = "FINES"
+MOBILE_RELEASE = "2027-01-02"
 YEAR = REVIEWED[:4]                          # 不用今天的年份，否則跨年時輸出會無故改變
 THEME_COLOR = "#0c0e10"
 PUBLISHED = "2026-12-08"                     # 網站首次上線日（JSON-LD datePublished；較晚新增的頁面用各自的 published）
@@ -329,7 +330,7 @@ def build_home():
     ld = [{
         "@context": "https://schema.org", "@type": "WebSite", "name": SITE_NAME, "alternateName": SITE_EN,
         "url": BASE_URL + "/", "inLanguage": "zh-TW", "description": desc,
-        "publisher": PUBLISHER, "author": AUTHOR, "datePublished": PUBLISHED, "dateModified": max(REVIEWED, distance.CHECKED, ONLINE_RELEASE, freeway.PUBLISHED),
+        "publisher": PUBLISHER, "author": AUTHOR, "datePublished": PUBLISHED, "dateModified": max(REVIEWED, distance.CHECKED, ONLINE_RELEASE, freeway.PUBLISHED, MOBILE_RELEASE),
     }, dict(PUBLISHER, **{"@context": "https://schema.org"}), {
         "@context": "https://schema.org", "@type": "VideoGame", "name": SITE_NAME, "url": BASE_URL + "/play/",
         "genre": ["Driving", "Open world", "Educational"], "gamePlatform": "Web browser", "playMode": ["SinglePlayer", "MultiPlayer"],
@@ -464,16 +465,9 @@ def build_home():
 
 <div id="how">
   <div class="how-inner">
-    <h2 id="how-title">玩法說明</h2>
+    <div class="how-head"><h2 id="how-title">玩法說明</h2>
     <button type="button" class="close-how" aria-label="關閉玩法說明" hidden>×</button>
-    <div class="how-intro">
-      <img src="{asset('assets/img/hero-game-960.jpg')}" width="960" height="600" alt="晴空市中正路的遊戲畫面">
-      <p>先繫上安全帶！第一次來，可以選「晴空集星」，照雷達上的星星走，依序開過夜市、商圈和號誌塔。市區有油門輔助，記得自己打方向燈、煞車停等紅燈。天黑、下雨或進隧道前，先開頭燈。<br>想自己逛就選「自由探索」，也能挑戰連續守法駕駛 500 公尺。遇到警車攔停，依提示停車收單，再到<a href="violations/">違規圖鑑</a>查原因。</p>
     </div>
-    <p class="role-how"><a href="freeway/">全台高速公路</a>　按國道里程練習駕駛。選<a href="freeway/1/">國道一號</a>沿西部南下、走<a href="freeway/3/">國道三號</a>，或從<a href="freeway/5/">國道五號</a>穿越雪山隧道。固定測速資料按行駛方向分開判定。</p>
-    <p class="role-how"><b>街頭互動</b>　點「互動」或按 Z，打開晴空市地圖，停好車再步行逛夜市。也能找朋友共乘、玩「換你當裁判」、查看罰單週報。手機開車不順時，可在這裡選「流暢優先」。</p>
-    <p class="role-how"><a href="play/?role=police">警察巡邏</a>　靠近紅標車輛，距離 40 公尺內按 R 或點「開單」。每班處理 3 件，警車也要守法。<br>汽車重撞會扣耐久，低於或等於 35% 開始冒煙，歸零後爆車，約 4 秒後原地修復。這是遊戲特效，與真實事故判定無關。</p>
-    <p class="role-how"><a href="play/?mode=online">多人連線</a>　在晴空市或<a href="play/?mode=online&amp;map=taipei">真實台北</a>與其他玩家一起上路。全站最多 16 人，優先顯示同地圖最近的 8 位。額滿時可繼續玩單機。點「罰單排行」看同地圖金額榜、切換身分或返回單機。有違規的車友會出現紅標，警察可在 40 公尺內開單，行人可在 16 公尺內面向車輛按 R 或點「檢舉」。同一件違規只計一次。附近車輛能互撞，碰撞和街景損壞由各裝置模擬。<br><a href="ride/">星港夜騎</a>　跟著導航騎過 4.8 公里的晴空高架。按 A、D 變換車道，W 油門，S 煞車，C 切換巡航跟車。<br><a href="taipei/">真實台北</a>　依開放街圖重建的信義區。從市府路出發，跟著導航開到台北 101、國父紀念館等地標，按 G 換目的地，按 C 切換駕駛座與車外視角。<br><a href="play/?mode=tunnel">雪山隧道</a>　繫好安全帶，按住油門往頭城。隧道內保持車道，小型車與前車至少相距 50 公尺。遊戲路程已縮短。<br><a href="play/?role=scooter">機車上路</a>　按 B 或點「安全帽」戴好再出發。看到兩段左轉標誌，先直行到待轉區。<a href="violations/#scooter">看機車罰單</a><br><a href="play/?role=walk">行人檢舉</a>　W／S 前後走，A／D 轉向。靠近紅標車，面向目標按 R 或點「檢舉」。只記錄遊戲成績。</p>
     <div class="modes" hidden>
       <button type="button" aria-controls="keyboard">鍵盤操作</button>
       <button type="button" aria-controls="touch">手機操作</button>
@@ -482,9 +476,19 @@ def build_home():
       {keys_html}
     </dl>
     <div id="touch">
-      <p><b>左手轉向</b>　按住左右箭頭控制方向，上方按鈕可繫安全帶、打左轉燈及檢舉。</p>
-      <p><b>右手加減速</b>　按油門前進，按煞車減速，停穩後繼續按住就能倒車。上方有右轉燈、喇叭及互動鍵。</p>
+      <p><b>市區駕駛</b>　按住箭頭轉向，另一手可在油門和煞車間滑動。停穩後按住煞車即可倒車。在「選單 → 更多」可換手操作。</p>
+      <p><b>步行與拍照</b>　按住「快走」就能往前走，同時用箭頭轉向。從「選單」開啟拍照，單指轉動鏡頭，雙指縮放。</p>
+      <p><b>全台高速公路</b>　輕點方向鍵微調，按住持續轉向。選線或暫停時可改用滑桿，也能換手操作。</p>
+      <p><b>星港夜騎</b>　點箭頭換車道，按住油門或煞車控速。點「巡航」恢復跟車。</p>
     </div>
+    <div class="how-intro">
+      <img src="{asset('assets/img/hero-game-960.jpg')}" width="960" height="600" alt="晴空市中正路的遊戲畫面">
+      <p>先繫上安全帶！第一次來，可以選「晴空集星」，照雷達上的星星走，依序開過夜市、商圈和號誌塔。市區有油門輔助，記得自己打方向燈、煞車停等紅燈。天黑、下雨或進隧道前，先開頭燈。<br>想自己逛就選「自由探索」，也能挑戰連續守法駕駛 500 公尺。遇到警車攔停，依提示停車收單，再到<a href="violations/">違規圖鑑</a>查原因。</p>
+    </div>
+    <p class="role-how"><a href="freeway/">全台高速公路</a>　按國道里程練習駕駛。選<a href="freeway/1/">國道一號</a>沿西部南下、走<a href="freeway/3/">國道三號</a>，或從<a href="freeway/5/">國道五號</a>穿越雪山隧道。固定測速資料按行駛方向分開判定。</p>
+    <p class="role-how"><b>街頭互動</b>　點「互動」或按 Z，打開晴空市地圖，停好車再步行逛夜市。也能找朋友共乘、玩「換你當裁判」、查看罰單週報。手機開車不順時，可在這裡選「流暢優先」。</p>
+    <p class="role-how"><a href="play/?role=police">警察巡邏</a>　靠近紅標車輛，距離 40 公尺內按 R 或點「開單」。每班處理 3 件，警車也要守法。<br>汽車重撞會扣耐久，低於或等於 35% 開始冒煙，歸零後爆車，約 4 秒後原地修復。這是遊戲特效，與真實事故判定無關。</p>
+    <p class="role-how"><a href="play/?mode=online">多人連線</a>　在晴空市或<a href="play/?mode=online&amp;map=taipei">真實台北</a>與其他玩家一起上路。全站最多 16 人，優先顯示同地圖最近的 8 位。額滿時可繼續玩單機。點「罰單排行」看同地圖金額榜、切換身分或返回單機。有違規的車友會出現紅標，警察可在 40 公尺內開單，行人可在 16 公尺內面向車輛按 R 或點「檢舉」。同一件違規只計一次。附近車輛能互撞，碰撞和街景損壞由各裝置模擬。<br><a href="ride/">星港夜騎</a>　跟著導航騎過 4.8 公里的晴空高架。按 A、D 變換車道，W 油門，S 煞車，C 切換巡航跟車。<br><a href="taipei/">真實台北</a>　依開放街圖重建的信義區。從市府路出發，跟著導航開到台北 101、國父紀念館等地標，按 G 換目的地，按 C 切換駕駛座與車外視角。<br><a href="play/?mode=tunnel">雪山隧道</a>　繫好安全帶，按住油門往頭城。隧道內保持車道，小型車與前車至少相距 50 公尺。遊戲路程已縮短。<br><a href="play/?role=scooter">機車上路</a>　按 B 或點「安全帽」戴好再出發。看到兩段左轉標誌，先直行到待轉區。<a href="violations/#scooter">看機車罰單</a><br><a href="play/?role=walk">行人檢舉</a>　W／S 前後走，A／D 轉向。靠近紅標車，面向目標按 R 或點「檢舉」。只記錄遊戲成績。</p>
     <a class="drive-btn" href="play/">{use("i-play")}開始遊戲</a>
   </div>
 </div>
@@ -587,7 +591,7 @@ def build_index():
     <p class="lead">{e(desc)}</p>
     <div class="finder" hidden>
       <label><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg>
-        <input type="search" autocomplete="off" aria-label="搜尋違規、關鍵字或法條" placeholder="搜尋違規、關鍵字或法條">
+        <input type="search" enterkeyhint="search" autocomplete="off" aria-label="搜尋違規、關鍵字或法條" placeholder="搜尋違規、關鍵字或法條">
       </label>
       <button type="button" aria-pressed="false">遊戲收藏 <b></b></button>
       <p role="status"></p>
@@ -1057,6 +1061,8 @@ def build_404():
 def build_notices():
     for slug, (name, kicker, intro, sections) in NOTICES.items():
         updated = max(REVIEWED, ONLINE_RELEASE, freeway.PUBLISHED) if slug in ('game-rules', 'privacy') else REVIEWED
+        if slug == 'privacy':
+            updated = max(updated, MOBILE_RELEASE)
         path = f"/{slug}/"
         related = "".join(f'<a href="../{key}/">{info[0]}</a>' for key, info in NOTICES.items() if key != slug)
         copy = "".join(f'<section><h2>{e(heading)}</h2><p>{text}</p></section>' for heading, text in sections)
@@ -1092,6 +1098,8 @@ def build_sitemap():
         stamps[u] = f"<lastmod>{ONLINE_RELEASE}</lastmod>"
     for u in ["/", "/game-rules/", "/privacy/", "/violations/highway-speed/", "/violations/severe-speeding/", "/violations/following-distance/", "/violations/highway-lane-change/"]:
         stamps[u] = f"<lastmod>{freeway.PUBLISHED}</lastmod>"
+    for u in ("/", "/play/", "/ride/", "/taipei/", "/privacy/"):
+        stamps[u] = f"<lastmod>{MOBILE_RELEASE}</lastmod>"
     for u in freeway.PATHS:
         stamps[u] = f"<lastmod>{freeway.UPDATED}</lastmod>"
     items = "\n".join(f"  <url><loc>{BASE_URL}{u}</loc>{stamps.get(u, '')}</url>" for u in urls)

@@ -872,6 +872,9 @@ body.fast #ui::before {
 #ui .t-side { display: flex; flex-direction: column; gap: 10px; }
 #ui .t-left { align-items: flex-start; }
 #ui .t-right { align-items: flex-end; }
+#ui .touch.right-steer, #ui .right-steer :is(.t-pedals,.t-acts) { flex-direction: row-reverse; }
+#ui .right-steer .t-left { align-items: flex-end; }
+#ui .right-steer .t-right { align-items: flex-start; }
 #ui .t-steer, #ui .t-pedals { display: flex; align-items: flex-end; gap: 10px; }
 #ui .t-acts {
   display: flex; gap: 2px; padding: 4px; border-radius: 999px;
@@ -1063,15 +1066,15 @@ body.fast #ui::before {
   #ui .codex-modal.garage .gk b { font-size: 18px; }
   #ui .codex-modal.garage .gk small { grid-column: 1 / -1; line-height: 1.55; }
   #ui .codex-modal.garage .gk .sw { grid-column: 1 / -1; gap: 6px; margin: 2px 0 0; }
-  #ui .codex-modal.garage .gk .sw button { width: 32px; height: 32px; }
+  #ui .codex-modal.garage .gk .sw button { width: 40px; height: 40px; }
   #ui .codex-modal.garage .gk .use, #ui .codex-modal.garage .gk .using { grid-row: 1; grid-column: 2; align-self: center; }
 
   #ui .gbtn.lg { min-height: 52px; padding: 0 28px; font-size: 18px; }
 }
 
 /* 觸控：HUD 讓出左右下角給觸控按鈕 */
-body.is-touch #ui .hud-bl { bottom: calc(12px + var(--sab) + 72px + 10px + 54px + 12px); left: calc(12px + var(--sal)); }
-body.is-touch #ui .hud-br { bottom: calc(12px + var(--sab) + 104px + 10px + 54px + 12px); right: calc(12px + var(--sar)); }
+body.is-touch #ui .hud-bl { bottom: calc(var(--drive-bl, 160px + var(--sab)) + 10px); left: calc(var(--m) + var(--sal)); }
+body.is-touch #ui .hud-br { bottom: calc(var(--drive-br, 180px + var(--sab)) + 10px); right: calc(var(--m) + var(--sar)); }
 body.is-touch #ui .phone-overlay.on { transform: translateY(-60%); }
 /* 直向手機：通知通道放在頂排（任務／罰鍰）下方；雷達與儀表縮成兩側窄欄，車子露在中間 */
 @media (max-width: 600px) {
@@ -1105,8 +1108,6 @@ body.is-touch #ui .phone-overlay.on { transform: translateY(-60%); }
   body.is-touch #ui .tb.big .ico { width: 28px; height: 28px; }
   body.is-touch #ui .tb.hb { width: 48px; height: 48px; }
   body.is-touch #ui .tb.gas { width: 62px; height: 88px; border-radius: 31px; }
-  body.is-touch #ui .hud-bl { bottom: calc(10px + var(--sab) + 62px + 8px + 52px + 10px); left: calc(10px + var(--sal)); }
-  body.is-touch #ui .hud-br { bottom: calc(10px + var(--sab) + 88px + 8px + 52px + 10px); right: calc(10px + var(--sar)); }
 }
 
 /* 橫向手機（高度 ≤ 520px）：
@@ -1120,8 +1121,6 @@ body.is-touch #ui .phone-overlay.on { transform: translateY(-60%); }
   body.is-touch #ui .tb.act { width: 44px; height: 44px; }
   body.is-touch #ui .t-side { gap: 8px; }
   body.is-touch #ui .t-acts { padding: 3px; gap: 0; }
-  body.is-touch #ui .hud-bl { bottom: calc(10px + var(--sab) + 62px + 8px + 52px + 8px); }
-  body.is-touch #ui .hud-br { bottom: calc(10px + var(--sab) + 84px + 8px + 52px + 8px); }
   #ui .touch { padding-bottom: calc(10px + var(--sab)); }
   #ui .topstack { width: min(420px, calc(100vw - 2 * 184px)); min-width: 0; }
   #ui .lane .note:nth-child(n+2):not(.leaving) { display: none; } /* 橫向高度有限：一次一則 */
@@ -1266,8 +1265,6 @@ body.is-touch #ui .phone-overlay.on { transform: translateY(-60%); }
 #ui .tb.brake .ico, #ui .tb.gas .ico { width: 30px; height: 30px; }
 #ui .tb:not(.act) span { font-size: 13px; }
 
-body.is-touch #ui .hud-bl { bottom: calc(12px + var(--sab) + 80px + 10px + 54px + 12px); }
-body.is-touch #ui .hud-br { bottom: calc(12px + var(--sab) + 116px + 10px + 54px + 12px); }
 /* 直式手機：兩邊的功能列同高，煞車和油門之間不換行。 */
 @media (max-width: 600px) and (orientation: portrait) {
   body.is-touch #ui {
@@ -1279,7 +1276,6 @@ body.is-touch #ui .hud-br { bottom: calc(12px + var(--sab) + 116px + 10px + 54px
   body.is-touch #ui .tb.big .ico { width: 32px; height: 32px; }
   body.is-touch #ui .tb.gas { width: var(--pad); height: var(--gas); border-radius: 38px; }
   body.is-touch #ui .tb.hb { width: clamp(44px,13vw,52px); height: clamp(44px,13vw,52px); }
-  body.is-touch #ui .hud-bl, body.is-touch #ui .hud-br { bottom: calc(var(--sab) + var(--gas) + 84px); }
 }
 /* 橫向手機 */
 @media (max-height: 520px) and (orientation: landscape) {
@@ -1287,8 +1283,6 @@ body.is-touch #ui .hud-br { bottom: calc(12px + var(--sab) + 116px + 10px + 54px
   body.is-touch #ui .tb.big .ico { width: 30px; height: 30px; }
   body.is-touch #ui .tb.gas { width: 70px; height: 96px; border-radius: 35px; }
   body.is-touch #ui .tb.hb { width: 52px; height: 52px; }
-  body.is-touch #ui .hud-bl { bottom: calc(10px + var(--sab) + 70px + 8px + 52px + 8px); }
-  body.is-touch #ui .hud-br { bottom: calc(10px + var(--sab) + 96px + 8px + 52px + 8px); }
 }
 @media (prefers-reduced-transparency: reduce) {
   #ui .tb:not(.act) { background: rgba(245, 248, 252,.94); }
@@ -1337,9 +1331,9 @@ body.is-touch #ui .hud-br { bottom: calc(12px + var(--sab) + 116px + 10px + 54px
   #ui .tour.open .q-full .q-row b { font-size: 12px; white-space: nowrap; }
 }
 @media (max-width: 379px) and (orientation: portrait) {
-  body.is-touch #ui .touch { padding-inline: 6px; gap: 4px; }
-  body.is-touch #ui .tb.act { width: min(44px, 12.5vw); }
-  body.is-touch #ui .tb.act { height: 44px; }
+  body.is-touch #ui .touch { padding-inline: calc(4px + var(--sal)) calc(4px + var(--sar)); gap: 4px; }
+  body.is-touch #ui .touch .t-acts { padding-inline: 0; border-inline: 0; }
+  body.is-touch #ui .tb.act { width: min(44px, calc((100vw - 12px - var(--sal) - var(--sar)) / 7)); height: 44px; }
 }
 
 /* 共用角色選單與行人任務 */
@@ -1461,7 +1455,7 @@ body.cockpit.is-touch #ui .cluster { display: none; }
 @media (orientation: portrait) {
   body.is-touch #ui .view-btn { width: 44px; justify-content: center; padding: 0; border-radius: 50%; }
   body.is-touch #ui .view-btn span { display: none; }
-  body.cockpit.is-touch #ui .hud-bl { top: calc(122px + var(--sat)); bottom: auto; flex-direction: column-reverse; }
+  body.cockpit.is-touch #ui .hud-bl { top: calc(var(--sat) + var(--left-h, 56px) + 20px); bottom: auto; flex-direction: column-reverse; }
   body.cockpit.is-touch #ui .radar .status { display: none; }
   /* The scooter's navigation screen remains on the handlebars in portrait. */
   body.cockpit.is-touch #ui.role-scooter .radar { display: none; }
@@ -1507,7 +1501,6 @@ body.cockpit.is-touch #ui .cluster { display: none; }
 #loading .src { max-width: 34em; margin-top: 14px; font-weight: 500; line-height: 1.7; color: #d9dce4; }
 #loading .src a { margin: 0; padding: 0; border-radius: 0; background: none; color: inherit; text-decoration: underline; }
 #loading h1 { margin: 14px 0 2px; font: 400 28px/1.3 var(--head); font-synthesis: none; }
-@media (orientation: portrait) { body.cockpit.is-touch #ui.xinyi .hud-bl { top: calc(184px + var(--sat)); } } /* the navigation card is taller than the quest chip */
 #loading:has(.go) { background: linear-gradient(rgba(5, 10, 24, .18), rgba(5, 10, 24, .7) 58%, rgba(5, 10, 24, .32)), url(../img/taipei.webp?v=3) 36% 50% / cover, var(--coal); }
 #loading .home { margin-top: 12px; padding: 12px 18px; border-radius: 0; background: none; color: #fff; text-decoration: underline; text-underline-offset: 4px; font-weight: 500; }
 @media (max-height: 510px) {
@@ -1618,13 +1611,13 @@ body.cockpit.is-touch #ui .cluster { display: none; }
 .photo-mode .photo-tools button { padding: 0 6px; }
 .photo-mode .photo-tools [data-flip] { flex: 1.4; }
 .photo-mode label { display: flex; align-items: center; gap: 10px; }
-.photo-mode input { flex: 1; accent-color: var(--acid); min-width: 0; height: 36px; margin: 0; }
+.photo-mode input { flex: 1; accent-color: var(--acid); min-width: 0; height: 44px; margin: 0; touch-action: pan-y; }
 .photo-mode output { width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
 .photo-mode .photo-actions [data-download] { font-weight: 900; color: #111117; background: var(--acid); flex: 2; }
 .photo-mode button:disabled { opacity: .6; cursor: wait; }
 .photo-mode .photo-msg { min-height: 20px; font-size: 13px; color: #ffed8a; text-align: center; }
 @media (max-width: 1023px), (max-height: 520px) {
-  #ui .sh-head .photo-btn { font-size: 14px; padding: 0 10px; }
+  #ui .sh-head .photo-btn { min-height: 44px; font-size: 14px; padding: 0 10px; }
   #ui .codex-modal.garage .photo-btn { display: none; }
   .photo-mode[open] {
     gap: 10px; font-size: 14px; grid-template-columns: minmax(0,1fr) 246px;
@@ -1634,16 +1627,19 @@ body.cockpit.is-touch #ui .cluster { display: none; }
   .photo-mode header { gap: 10px; }
   .photo-mode .photo-place { font-size: 12px; }
   .photo-mode .photo-controls { gap: 7px; }
-  .photo-mode button { min-height: 40px; padding: 0 9px; }
+  .photo-mode button { min-height: 44px; padding: 0 9px; }
+  .photo-mode { touch-action: pan-y; }
+  .photo-mode .photo-controls { align-self: safe center; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 }
-@media (max-width: 730px) and (orientation: portrait), (max-width: 570px) {
-  .photo-mode[open] { grid-template: auto minmax(190px,1fr) auto / 1fr; }
-  .photo-mode .photo-controls { width: min(100%, 460px); margin: auto; }
+@media (max-width: 730px) and (orientation: portrait) {
+  .photo-mode[open] { grid-template: auto minmax(132px,1fr) auto / minmax(0,1fr); }
+  .photo-mode .photo-controls { width: min(100%, 460px); margin: auto; max-height: none; overflow: visible; }
   .photo-mode .photo-help { text-align: center; }
 }
 @media (max-height: 420px) {
   #ui .sh-head .photo-btn .ico, .photo-mode .photo-help { display: none; }
   .photo-mode .photo-controls { gap: 4px; }
+  .photo-mode .photo-msg:empty { display: none; }
 }
 
 /* Touch HUD. Leave the middle of the road free, even with navigation active. */
@@ -1654,11 +1650,23 @@ body.is-touch #ui .tb * { pointer-events: none; }
 body.is-touch #ui .hud-tr { z-index: 4; }
 body.is-touch #ui .view-btn { width: 44px; justify-content: center; padding: 0; border-radius: 50%; }
 body.is-touch #ui .view-btn span { display: none; }
+@media (min-width: 640px), (orientation: landscape) {
+  body.is-touch #ui .topstack, body.is-touch #ui.xinyi .topstack {
+    left: calc(var(--top-left, 186px) + 9px); right: calc(var(--top-right, 176px) + 9px);
+    width: auto; min-width: 0; max-width: 420px;
+  }
+}
 @media (max-width: 639px) and (orientation: portrait) {
   #ui .topstack, #ui.xinyi .topstack, body.is-touch #ui.xinyi .topstack {
     top: calc(var(--m) + var(--sat) + max(68px, var(--left-h, 56px) + 14px));
   }
-  body.is-touch #ui .topstack { right: 51px; width: calc(100vw - 2 * var(--m) - 51px); min-width: 0; }
+  body.is-touch #ui .topstack, body.is-touch #ui.xinyi .topstack {
+    left: calc(var(--m) + var(--sal)); right: calc(var(--m) + var(--sar) + 52px); width: auto; min-width: 0;
+  }
+  body.is-touch #ui.role-walk .topstack { right: calc(var(--m) + var(--sar)); }
+  body.cockpit.is-touch #ui .hud-bl { top: calc(var(--sat) + var(--left-h, 56px) + 98px); }
+  body.is-touch #ui .topstack:has(.note:not(.leaving)) :is(.radio,.hud-hint) { display: none; }
+  body.is-touch #ui .topstack:has(.hud-hint.show) .radio { display: none; }
   body.is-touch #ui .lane .note:nth-child(n+2):not(.leaving) { display: none; }
   body.is-touch #ui .cluster { width: 104px; padding: 6px; border-radius: 19px; }
   body.is-touch #ui .sn small { display: none; }
@@ -1694,7 +1702,7 @@ body.is-touch #ui .view-btn span { display: none; }
   body.is-touch #ui.xinyi .nav-card { grid-template-columns: 32px 1fr; width: 176px; padding: 6px 8px; gap: 4px 8px; }
   body.is-touch #ui.xinyi .nv-ico { width: 32px; height: 32px; }
   body.is-touch #ui.xinyi .nv-goal, body.is-touch #ui.xinyi .nv-bar, body.is-touch #ui.xinyi .belt-tip { display: none; }
-  body.is-touch #ui .topstack, body.is-touch #ui.xinyi .topstack { top: calc(8px + var(--sat)); left: calc(194px + var(--sal)); right: calc(184px + var(--sar)); width: auto; min-width: 0; }
+  body.is-touch #ui .topstack, body.is-touch #ui.xinyi .topstack { top: calc(8px + var(--sat)); }
   body.is-touch #ui .topstack:has(.note:not(.leaving)) .hud-hint { display: none; }
   body.is-touch #ui.xinyi:has(.crew-chip) .status { display: none; }
   body.is-touch #ui.xinyi:has(.crew-chip) .radar-map { width: 68px; height: 68px; }
@@ -1708,8 +1716,6 @@ body.is-touch #ui .view-btn span { display: none; }
 @media (max-height: 375px) and (orientation: landscape) {
   body.is-touch #ui .tb.big { width: 62px; height: 62px; }
   body.is-touch #ui .tb.gas { width: 64px; height: 78px; }
-  body.is-touch #ui .hud-br { bottom: calc(159px + var(--sab)); }
-  body.is-touch #ui .hud-bl { bottom: calc(143px + var(--sab)); }
   body.is-touch #ui .belt-tip { display: none; }
   body.is-touch #ui .speedo { width: 62px; height: 62px; }
   body.is-touch #ui .street { display: none; }
@@ -1721,10 +1727,56 @@ body.is-touch #ui .view-btn span { display: none; }
 }
 @media (max-width: 1023px), (max-height: 520px), (pointer: coarse) {
   #ui .sh-head .gbtn.icon { flex: 0 0 44px; width: 44px; height: 44px; }
+  #ui .switch-role :is(a,strong), #ui .sh-help a { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  #ui .switch-role { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
+  #ui .switch-role :is(a,strong) { padding: 6px 4px; }
+  #ui .switch-role small { grid-column: 1 / -1; text-align: center; }
+  #ui .sh-foot { justify-content: center; padding: 6px 10px; gap: 4px 8px; }
+  #ui .sh-help {
+    flex: 1 1 260px; min-width: 0; flex-wrap: nowrap; gap: 18px; overflow-x: auto;
+    touch-action: pan-x; overscroll-behavior-x: contain; scrollbar-width: thin; justify-content: safe center;
+  }
+  #ui .sh-help a { flex: none; }
   #ui .codex-modal.garage .sh-head { gap: 5px; padding: 6px; }
   #ui .codex-modal.garage .seg button { padding: 0 2px; font-size: 14px; letter-spacing: 0; }
   #ui .codex-modal.garage .seg .lg { display: none; }
   #ui .codex-modal.garage .photo-btn { display: none; }
+}
+/* The browser bar can leave only 280–340px of height in landscape.
+   Preserve the speed and limit, and keep both pedal and menu rows reachable. */
+@media (max-height: 354px) and (orientation: landscape) {
+  body.is-touch #ui .speedo { width: 48px; height: 40px; }
+  body.is-touch #ui .speedo .gauge { display: none; }
+  body.is-touch #ui .spd { padding-top: 0; }
+  body.is-touch #ui .spd b { font-size: 21px; }
+  body.is-touch #ui .signs { flex-direction: row; }
+  body.is-touch #ui .cluster { padding: 4px 6px; }
+  body.is-touch #ui .dash { gap: 3px; }
+  body.is-touch #ui .tb.gas { height: 66px; }
+  body.is-touch #ui .t-side { gap: 6px; }
+  body.is-touch #ui .radar-map { height: 58px; width: 58px; }
+  body.is-touch #ui .t-acts { padding-block: 1px; }
+  body.is-touch #ui .touch { padding-bottom: calc(var(--sab) + 6px); }
+}
+@media (max-height: 310px) and (orientation: landscape) {
+  body.is-touch #ui .radar { display: none; }
+  body.is-touch #ui .money { padding-block: 2px; }
+  body.is-touch #ui .m-total b { font-size: 16px; }
+  body.is-touch #ui .hud-hint { padding: 4px 8px; }
+}
+/* On short screens the thumb row covers part of the 3D dashboard.
+   Keep the live speed and speed limit together above the controls. */
+@media (max-height: 520px), (max-width: 639px) and (orientation: portrait) {
+  body.cockpit.is-touch #ui .cluster { display: block; min-width: 0; width: auto; padding: 5px 7px; border-radius: 17px; }
+  body.cockpit.is-touch #ui .cluster :is(.street, .gauge, .drive-ind) { display: none; }
+  body.cockpit.is-touch #ui .dash { flex-direction: row; align-items: center; gap: 5px; }
+  body.cockpit.is-touch #ui .speedo { width: 44px; height: 38px; }
+  body.cockpit.is-touch #ui .spd { padding-top: 0; }
+  body.cockpit.is-touch #ui .spd b { font-size: 21px; }
+  body.cockpit.is-touch #ui .spd small { margin-top: 2px; font-size: 11px; letter-spacing: 0; }
+  body.cockpit.is-touch #ui .signs { flex-direction: row; gap: 3px; }
+  body.cockpit.is-touch #ui .limit { width: 36px; height: 36px; border-width: 4px; }
+  body.cockpit.is-touch #ui .limit span { font-size: 15px; }
 }
 #ui .integrity { height: 4px; margin: 4px 1px 1px; border-radius: 4px; background: #ffffff32; overflow: hidden; }
 #ui .integrity i { display: block; height: 100%; background: var(--acid); transform-origin: left; transition: transform .23s ease; }

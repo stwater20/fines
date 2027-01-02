@@ -3,7 +3,33 @@ import assert from 'node:assert/strict';
 import { TouchBudget, touchSize } from '../assets/js/game/quality.js';
 import { PLACES, nearestStop, dayKey, weekly, logTicket, review, QUIZ, bearing } from '../assets/js/game/street-data.js';
 import { captureTicket, captureFrame, fileTicket, erasePhotos } from '../assets/js/game/casebook.js';
+import { quickAction } from '../assets/js/game/street-ui.js';
 import { BY_SLUG } from '../assets/js/violations-data.js';
+
+test('street dock prioritizes the passenger and the officer without requiring a keyboard',()=>{
+  const ctx={officer:true,player:{x:0,z:0}};
+  const s={street:true,atRest:true,stop:{id:'mart'}};
+  assert.deepEqual(quickAction(s,ctx,true),['pull','攔查']);
+  assert.deepEqual(quickAction({...s,invite:{}},ctx,true),['invite','邀請']);
+  assert.deepEqual(quickAction({...s,seat:true},ctx,true),['leave','下車']);
+  assert.deepEqual(quickAction({...s,patrol:{}},ctx,true),['exit','下車']);
+  assert.equal(quickAction({...s,guest:1},ctx,false),null);
+  assert.deepEqual(quickAction({...s,street:false},ctx,true),['visit','進店']);
+});
+
+test('street dock filters unavailable services and keeps the way back to a parked car',()=>{
+  const ctx={player:{x:0,z:0}};
+  const s={atRest:true,stop:{id:'lot'}};
+  assert.deepEqual(quickAction(s,ctx),['visit','停車']);
+  assert.deepEqual(quickAction(s,{...ctx,riding:true}),['exit','下車']);
+  assert.equal(quickAction({...s,atRest:false},ctx),null);
+  assert.deepEqual(quickAction({...s,stop:{id:'fest'}},ctx),['exit','下車']);
+  const walker={...s,foot:true,nearestDriver:()=>true};
+  assert.equal(quickAction(walker,ctx),null);
+  assert.deepEqual(quickAction({...walker,stop:{id:'fest'}},ctx),['visit','廟會']);
+  assert.deepEqual(quickAction({...walker,street:true},ctx),['ask','搭車']);
+  assert.deepEqual(quickAction({...walker,street:true,park:{x:4,z:0}},ctx),['exit','上車']);
+});
 
 test('touch quality responds to sustained stutter within 24 real frames and has recovery hysteresis',()=>{
   const governor=new TouchBudget();

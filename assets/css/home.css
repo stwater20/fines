@@ -124,7 +124,7 @@
 .home .photo-tip .i { position: absolute; left: 0; top: .35em; color: var(--acid); width: 1.25em; height: 1.25em; }
 .home .game-still { display: block; width: 100%; height: auto; }
 .home .view-picker:not([hidden]) { display: flex; flex-wrap: wrap; gap: 6px clamp(12px, 3vw, 24px); margin-top: 18px; }
-.home .view-picker button { color: #ccc; background: none; font: 700 17px/2.5 var(--sans); border: 0; border-bottom: 3px solid transparent; cursor: pointer; padding: 0; }
+.home .view-picker button { min-height: 44px; color: #ccc; background: none; font: 700 17px/2.5 var(--sans); border: 0; border-bottom: 3px solid transparent; cursor: pointer; padding: 0; }
 .home .view-picker button[aria-pressed=true], .home .view-picker button:hover { color: var(--acid); border-color: currentColor; }
 .home :is(.academy, .stcard, .s-tile, .vcard, .gcard) {
   background: #fff; border: 1px solid #d7d8d9; box-shadow: none; border-radius: 4px;
@@ -138,14 +138,20 @@
   position: relative; margin: 50px auto; border-radius: 5px; width: min(700px, 93vw);
   background: #f6f5f0; color: var(--ink); border: 3px solid; padding: 0;
 }
-.home dialog#how { margin: auto; max-height: 92dvh; overscroll-behavior: contain; }
+.home dialog#how {
+  margin: auto; max-height: 92vh; max-height: calc(94dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-width: calc(96vw - env(safe-area-inset-left) - env(safe-area-inset-right)); overscroll-behavior: contain;
+}
 .home dialog::backdrop { background: #000b; }
 html:has(dialog[open]) { overflow: hidden; }
-.home .how-inner { padding: 22px 28px 30px; text-align: center; }
-.home #how h2 { margin: 0 0 16px; font-size: 28px; }
+.home .how-inner { padding: 0 28px 30px; text-align: center; }
+.home .how-head { position: sticky; top: 0; z-index: 1; background: #f6f5f0; padding: 12px 0; border-bottom: 1px solid #ccc; }
+.home #how h2 { margin: 0; font-size: 25px; line-height: 36px; }
+.home .how-intro { margin-top: 20px; }
+.home #how .role-how { margin-top: 18px; }
 .home .close-how {
-  position: absolute; right: 12px; top: 12px; background: white; color: inherit;
-  border: 2px solid; border-radius: 50%; width: 40px; height: 40px; font: 700 25px/1 Arial; cursor: pointer;
+  position: absolute; right: 0; top: 8px; background: white; color: inherit;
+  border: 2px solid; border-radius: 50%; width: 44px; height: 44px; font: 700 25px/1 Arial; cursor: pointer;
 }
 .home .how-intro { display: flex; align-items: center; gap: 18px; text-align: left; }
 .home .how-intro img { width: 41%; height: auto; border: 2px solid; border-radius: 3px; }
@@ -189,7 +195,7 @@ html:has(dialog[open]) { overflow: hidden; }
   .home .hero .lead { font-size: clamp(13px, 3.65vw, 17px); letter-spacing: 0; }
   .home .departure:not([hidden]) { position: relative; inset: auto; transform: none; margin: 0 auto 10px; width: min(90%,480px); padding: 3px; }
   .home .departure > span:first-child { display: none; }
-  .home .departure button { font-size: 14px; height: 40px; padding: 0; gap: 5px; flex: 1; }
+  .home .departure button { font-size: 14px; height: 44px; padding: 0; gap: 5px; flex: 1; }
   .home .departure svg { width: 18px; height: 18px; }
   .home .drive-modes { margin: 16px 0 10px; gap: 10px; text-align: left; }
   .home .mode, .home .mode:is(.free-drive,.convoy-link) { padding: .68em .72em; column-gap: .36em; }
@@ -203,7 +209,7 @@ html:has(dialog[open]) { overflow: hidden; }
   .home .gameplay-inner { grid-template-columns: 1fr; gap: 18px; }
   .home .gameplay-inner > div > p { font-size: 15px; }
   .home .home-stats .s-tile { padding: 14px 10px; }
-  .home .how-inner { padding: 18px 14px 24px; }
+  .home .how-inner { padding: 0 14px 24px; }
   .home .how-intro { flex-direction: column; gap: 10px; }
   .home .how-intro img { width: min(100%, 260px); }
   .home .keys:not([hidden]) { grid-template-columns: 1fr; }
